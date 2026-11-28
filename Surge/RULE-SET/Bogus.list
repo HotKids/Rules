@@ -641,7 +641,6 @@ IP-CIDR,193.200.64.20/32,no-resolve
 IP-CIDR,193.200.64.24/32,no-resolve
 IP-CIDR,193.200.64.30/31,no-resolve
 IP-CIDR,193.200.65.61/32,no-resolve
-IP-CIDR,194.26.232.61/32,no-resolve
 IP-CIDR,194.63.140.103/32,no-resolve
 IP-CIDR,194.63.143.61/32,no-resolve
 IP-CIDR,194.63.143.96/32,no-resolve

@@ -85,7 +85,7 @@ http:
     binary-mode: true
     max-size: 0
     timeout: 10
-    argument: '{"purifyComment":1,"logLevel":"4"}'
+    argument: '{"purifyComment":1,"optimizeCdn":0,"cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
     engine: webkit
   - name: Bilibili-bilibili.airborne
     match: ^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.(?:community\.service\.dm\.v1\.DM\/DmSegMobile|app\.view(?:unite)?\.v1\.View\/ViewProgress)$
@@ -107,7 +107,7 @@ http:
     type: response
     require-body: true
     max-size: 0
-    argument: '{"showCreatorHub":0}'
+    argument: '{"showCreatorHub":0,"optimizeCdn":0,"cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
     engine: webkit
   - name: Bilibili-bilibili.live
     match: ^https:\/\/api\.live\.bilibili\.com\/xlive\/(?:app-interface\/v2\/index\/feed|app-room\/v1\/index\/getInfoBy(?:Room|User))\?
@@ -127,7 +127,7 @@ http:
     require-body: true
     binary-mode: true
     max-size: 0
-    argument: '{"displayUpList":"auto","purifyComment":1,"sponsorBlock":"bilibili.airborne","logLevel":"4"}'
+    argument: '{"displayUpList":"auto","purifyComment":1,"sponsorBlock":"bilibili.airborne","optimizeCdn":0,"cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
     engine: webkit
 script-providers:
   Bilibili-bilibili.request:
