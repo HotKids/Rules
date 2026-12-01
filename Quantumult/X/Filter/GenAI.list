@@ -20,53 +20,100 @@ DOMAIN-SUFFIX,gateway.icloud.com,GenAI
 # > Claude
 # https://code.claude.com/docs/en/network-config
 # https://code.claude.com/docs/en/desktop
+# 核心域名（DOMAIN-SUFFIX 已覆盖所有 *.anthropic.com 子域名）
+DOMAIN-SUFFIX,ant.dev,GenAI
+DOMAIN-SUFFIX,antspace.dev,GenAI
 DOMAIN-SUFFIX,anthropic.com,GenAI
-DOMAIN-SUFFIX,clau.de,GenAI
+DOMAIN-SUFFIX,anthropic.team,GenAI
 DOMAIN-SUFFIX,claude.ai,GenAI
 DOMAIN-SUFFIX,claude.app,GenAI
 DOMAIN-SUFFIX,claude.com,GenAI
+DOMAIN-SUFFIX,claude.dev,GenAI
+DOMAIN-SUFFIX,claude.new,GenAI
+DOMAIN-SUFFIX,claude.site,GenAI
+DOMAIN-SUFFIX,clau.de,GenAI
+DOMAIN-SUFFIX,claudepages.dev,GenAI
+DOMAIN-SUFFIX,claudestudio.com,GenAI
+DOMAIN-SUFFIX,claudeacademy.com,GenAI
+DOMAIN-SUFFIX,claudemcpclient.com,GenAI
 DOMAIN-SUFFIX,claudemcpcontent.com,GenAI
 DOMAIN-SUFFIX,claudeusercontent.com,GenAI
+
+# CDN 和静态资源
+DOMAIN,servd-anthropic-website.b-cdn.net,GenAI
+DOMAIN,anthropic.com.cdn.cloudflare.net,GenAI
+
+# 认证 / 内容
+DOMAIN,anthropic.auth0.com,GenAI
+DOMAIN,anthropic-com.ghost.io,GenAI
+
+# 监控和遥测
+DOMAIN-SUFFIX,sentry.io,GenAI
+DOMAIN-SUFFIX,statsigapi.net,GenAI
+DOMAIN,browser-intake-us5-datadoghq.com,GenAI
+DOMAIN-KEYWORD,datadog,GenAI
+DOMAIN-KEYWORD,sift,GenAI
+
+# 客服 / 第三方 widget
+DOMAIN-SUFFIX,intercom.io,GenAI
+DOMAIN-SUFFIX,intercomcdn.com,GenAI
+DOMAIN,cdn.usefathom.com,GenAI
+
+# IP 段 / ASN 兜底
 IP-CIDR,160.79.104.0/21,GenAI,no-resolve
 IP6-CIDR,2607:6bc0::/32,GenAI,no-resolve
+IP-ASN,399358,GenAI,no-resolve
+
+# 兜底规则（geosite + keyword 通配）
+# 除了上面的具体规则，还可以加上以下基于分类和关键词的通配兜底规则，进一步提高漏配域名时的覆盖率：
+# geosite:anthropic
+# keyword:datadog
+# keyword:sentry
+# keyword:sift
+# geosite:category-ntp
 
 # OpenAI
 # > ChatGPT
 # https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps
+DOMAIN,chatgpt.livekit.cloud,GenAI
+DOMAIN,host.livekit.cloud,GenAI
+DOMAIN,turn.livekit.cloud,GenAI
 DOMAIN-SUFFIX,chat.com,GenAI
 DOMAIN-SUFFIX,chatgpt.com,GenAI
 DOMAIN-SUFFIX,livekit.cloud,GenAI
 DOMAIN-SUFFIX,oaistatic.com,GenAI
-DOMAIN-SUFFIX,oaistatsig.com,GenAI
 DOMAIN-SUFFIX,oaiusercontent.com,GenAI
 DOMAIN-SUFFIX,openai.com,GenAI
 DOMAIN-SUFFIX,sora.com,GenAI
-DOMAIN,api-iam.intercom.io,GenAI
 DOMAIN,api.statsig.com,GenAI
-DOMAIN,cdn.openaimerge.com,GenAI
-DOMAIN,chatgpt.livekit.cloud,GenAI
-DOMAIN,host.livekit.cloud,GenAI
+DOMAIN,api-iam.intercom.io,GenAI
 DOMAIN,o33249.ingest.sentry.io,GenAI
 DOMAIN,openai.com.cdn.cloudflare.net,GenAI
 DOMAIN,openaiapi-site.azureedge.net,GenAI
-DOMAIN,openaicomproductionae4b.blob.core.windows.net,GenAI
 DOMAIN,production-openaicom-storage.azureedge.net,GenAI
-DOMAIN,turn.livekit.cloud,GenAI
+DOMAIN,openaicomproductionae4b.blob.core.windows.net,GenAI
 DOMAIN-KEYWORD,openaiapi,GenAI
 DOMAIN-KEYWORD,openaicom,GenAI
+
+# OpenAI 补充
+DOMAIN-SUFFIX,oaistatsig.com,GenAI
+DOMAIN,cdn.openaimerge.com,GenAI
 
 # Cloudflare
 # > AI Gateway
 DOMAIN,gateway.ai.cloudflare.com,GenAI
 
 # Google
+# Google AI Studio
 # > AI Studio
 DOMAIN-SUFFIX,generativeai.google,GenAI
 DOMAIN-SUFFIX,makersuite.google.com,GenAI
 DOMAIN,aistudio.google.com,GenAI
 DOMAIN,alkalicore-pa.clients6.google.com,GenAI
 DOMAIN,alkalimakersuite-pa.clients6.google.com,GenAI
-DOMAIN,aida.googleapis.com,GenAI
+# > Google Colab
+DOMAIN-SUFFIX,colab.dev,GenAI
+DOMAIN,colab.new,GenAI
 # > DeepMind
 DOMAIN-SUFFIX,deepmind.com,GenAI
 DOMAIN-SUFFIX,deepmind.google,GenAI
@@ -81,6 +128,9 @@ DOMAIN,gemini.google.com,GenAI
 DOMAIN-KEYWORD,notebooklm.google,GenAI
 # > Search Labs
 DOMAIN-KEYWORD,labs.google,GenAI
+
+# Google 补充
+DOMAIN,aida.googleapis.com,GenAI
 
 # JetBrains AI
 # https://youtrack.jetbrains.com/articles/SUPPORT-A-297/How-to-allow-access-to-JetBrains-AI-Assistant-Junie-in-the-company-network-firewall-proxy
@@ -125,6 +175,7 @@ DOMAIN-SUFFIX,pplx.ai,GenAI
 DOMAIN,pplx-res.cloudinary.com,GenAI
 
 # xAI
+# xAI by SpaceXSI
 # https://cursor.com/docs/enterprise/network-configuration
 # https://cursor.com/help/troubleshooting/sign-in-domains
 DOMAIN-SUFFIX,cursor-cdn.com,GenAI

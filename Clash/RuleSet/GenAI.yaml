@@ -21,55 +21,102 @@ payload:
   # > Claude
   # https://code.claude.com/docs/en/network-config
   # https://code.claude.com/docs/en/desktop
+  # 核心域名（DOMAIN-SUFFIX 已覆盖所有 *.anthropic.com 子域名）
+  - DOMAIN-SUFFIX,ant.dev
+  - DOMAIN-SUFFIX,antspace.dev
   - DOMAIN-SUFFIX,anthropic.com
-  - DOMAIN-SUFFIX,clau.de
+  - DOMAIN-SUFFIX,anthropic.team
   - DOMAIN-SUFFIX,claude.ai
   - DOMAIN-SUFFIX,claude.app
   - DOMAIN-SUFFIX,claude.com
+  - DOMAIN-SUFFIX,claude.dev
+  - DOMAIN-SUFFIX,claude.new
+  - DOMAIN-SUFFIX,claude.site
+  - DOMAIN-SUFFIX,clau.de
+  - DOMAIN-SUFFIX,claudepages.dev
+  - DOMAIN-SUFFIX,claudestudio.com
+  - DOMAIN-SUFFIX,claudeacademy.com
+  - DOMAIN-SUFFIX,claudemcpclient.com
   - DOMAIN-SUFFIX,claudemcpcontent.com
   - DOMAIN-SUFFIX,claudeusercontent.com
+
+  # CDN 和静态资源
+  - DOMAIN,servd-anthropic-website.b-cdn.net
+  - DOMAIN,anthropic.com.cdn.cloudflare.net
+
+  # 认证 / 内容
+  - DOMAIN,anthropic.auth0.com
+  - DOMAIN,anthropic-com.ghost.io
+
+  # 监控和遥测
+  - DOMAIN-SUFFIX,sentry.io
+  - DOMAIN-SUFFIX,statsigapi.net
+  - DOMAIN,browser-intake-us5-datadoghq.com
+  - DOMAIN-KEYWORD,datadog
+  - DOMAIN-KEYWORD,sift
+
+  # 客服 / 第三方 widget
+  - DOMAIN-SUFFIX,intercom.io
+  - DOMAIN-SUFFIX,intercomcdn.com
+  - DOMAIN,cdn.usefathom.com
+
+  # IP 段 / ASN 兜底
   - IP-CIDR,160.79.104.0/21,no-resolve
   - IP-CIDR6,2607:6bc0::/32,no-resolve
+  - IP-ASN,399358,no-resolve
+
+  # 兜底规则（geosite + keyword 通配）
+  # 除了上面的具体规则，还可以加上以下基于分类和关键词的通配兜底规则，进一步提高漏配域名时的覆盖率：
+  # geosite:anthropic
+  # keyword:datadog
+  # keyword:sentry
+  # keyword:sift
+  # geosite:category-ntp
 
   # OpenAI
   # > ChatGPT
   # https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps
   - AND,((DOMAIN-KEYWORD,openaicom-api-),(DOMAIN-SUFFIX,azurefd.net))
   - AND,((DOMAIN-KEYWORD,chatgpt-async-webps-prod-),(DOMAIN-SUFFIX,webpubsub.azure.com))
+  - DOMAIN,chatgpt.livekit.cloud
+  - DOMAIN,host.livekit.cloud
+  - DOMAIN,turn.livekit.cloud
   - DOMAIN-SUFFIX,chat.com
   - DOMAIN-SUFFIX,chatgpt.com
   - DOMAIN-SUFFIX,livekit.cloud
   - DOMAIN-SUFFIX,oaistatic.com
-  - DOMAIN-SUFFIX,oaistatsig.com
   - DOMAIN-SUFFIX,oaiusercontent.com
   - DOMAIN-SUFFIX,openai.com
   - DOMAIN-SUFFIX,sora.com
-  - DOMAIN,api-iam.intercom.io
   - DOMAIN,api.statsig.com
-  - DOMAIN,cdn.openaimerge.com
-  - DOMAIN,chatgpt.livekit.cloud
-  - DOMAIN,host.livekit.cloud
+  - DOMAIN,api-iam.intercom.io
   - DOMAIN,o33249.ingest.sentry.io
   - DOMAIN,openai.com.cdn.cloudflare.net
   - DOMAIN,openaiapi-site.azureedge.net
-  - DOMAIN,openaicomproductionae4b.blob.core.windows.net
   - DOMAIN,production-openaicom-storage.azureedge.net
-  - DOMAIN,turn.livekit.cloud
+  - DOMAIN,openaicomproductionae4b.blob.core.windows.net
   - DOMAIN-KEYWORD,openaiapi
   - DOMAIN-KEYWORD,openaicom
+
+  # OpenAI 补充
+  - DOMAIN-SUFFIX,oaistatsig.com
+  - DOMAIN,cdn.openaimerge.com
 
   # Cloudflare
   # > AI Gateway
   - DOMAIN,gateway.ai.cloudflare.com
 
   # Google
+  # Google AI Studio
   # > AI Studio
   - DOMAIN-SUFFIX,generativeai.google
   - DOMAIN-SUFFIX,makersuite.google.com
   - DOMAIN,aistudio.google.com
   - DOMAIN,alkalicore-pa.clients6.google.com
   - DOMAIN,alkalimakersuite-pa.clients6.google.com
-  - DOMAIN,aida.googleapis.com
+  # > Google Colab
+  - DOMAIN-SUFFIX,colab.dev
+  - DOMAIN,colab.new
   # > DeepMind
   - DOMAIN-SUFFIX,deepmind.com
   - DOMAIN-SUFFIX,deepmind.google
@@ -84,6 +131,9 @@ payload:
   - DOMAIN-KEYWORD,notebooklm.google
   # > Search Labs
   - DOMAIN-KEYWORD,labs.google
+
+  # Google 补充
+  - DOMAIN,aida.googleapis.com
 
   # JetBrains AI
   # https://youtrack.jetbrains.com/articles/SUPPORT-A-297/How-to-allow-access-to-JetBrains-AI-Assistant-Junie-in-the-company-network-firewall-proxy
@@ -128,6 +178,7 @@ payload:
   - DOMAIN,pplx-res.cloudinary.com
 
   # xAI
+  # xAI by SpaceXSI
   # https://cursor.com/docs/enterprise/network-configuration
   # https://cursor.com/help/troubleshooting/sign-in-domains
   - DOMAIN-SUFFIX,cursor-cdn.com

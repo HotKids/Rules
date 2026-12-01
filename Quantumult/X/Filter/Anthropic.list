@@ -1,4 +1,6 @@
-# > Anthropic
+# > Claude
+# https://code.claude.com/docs/en/network-config
+# https://code.claude.com/docs/en/desktop
 # 核心域名（DOMAIN-SUFFIX 已覆盖所有 *.anthropic.com 子域名）
 DOMAIN-SUFFIX,ant.dev,Anthropic
 DOMAIN-SUFFIX,antspace.dev,Anthropic
