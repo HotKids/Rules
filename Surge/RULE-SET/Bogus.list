@@ -1,6 +1,6 @@
 ### fork from https://raw.githubusercontent.com/SukkaLab/ruleset.skk.moe/master/List/ip/reject.conf
 # > Bogus
-DOMAIN,7h15.ru1353t.1s.m4d3.by.5ukk4w.skk.moe
+DOMAIN,7h15.rul353t.1s.m4d3.by.sukk4w.skk.moe
 IP-CIDR,10.72.25.0/24,no-resolve
 IP-CIDR,39.107.15.115/32,no-resolve
 IP-CIDR,47.89.59.182/32,no-resolve
@@ -472,6 +472,7 @@ IP-CIDR,151.243.18.53/32,no-resolve
 IP-CIDR,153.3.3.226/32,no-resolve
 IP-CIDR,153.153.159.218/32,no-resolve
 IP-CIDR,153.153.176.106/32,no-resolve
+IP-CIDR,154.7.80.158/32,no-resolve
 IP-CIDR,154.199.255.184/32,no-resolve
 IP-CIDR,154.204.32.99/32,no-resolve
 IP-CIDR,154.223.16.232/32,no-resolve
