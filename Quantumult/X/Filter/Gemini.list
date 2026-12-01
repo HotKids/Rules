@@ -1,10 +1,13 @@
-# Google
+# Google AI Studio
 # > AI Studio
 DOMAIN-SUFFIX,generativeai.google,Gemini
 DOMAIN-SUFFIX,makersuite.google.com,Gemini
 DOMAIN,aistudio.google.com,Gemini
 DOMAIN,alkalicore-pa.clients6.google.com,Gemini
 DOMAIN,alkalimakersuite-pa.clients6.google.com,Gemini
+# > Google Colab
+DOMAIN-SUFFIX,colab.dev,Gemini
+DOMAIN,colab.new,Gemini
 # > DeepMind
 DOMAIN-SUFFIX,deepmind.com,Gemini
 DOMAIN-SUFFIX,deepmind.google,Gemini

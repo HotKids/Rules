@@ -8,11 +8,13 @@
         "alkalicore-pa.clients6.google.com",
         "alkalimakersuite-pa.clients6.google.com",
         "bard.google.com",
+        "colab.new",
         "gemini.google.com"
       ]
     },
     {
       "domain_suffix": [
+        "colab.dev",
         "deepmind.com",
         "deepmind.google",
         "geller-pa.googleapis.com",
