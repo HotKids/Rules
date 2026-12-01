@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "rules": [
+    {
+      "domain": [
+        "colab.new"
+      ]
+    },
+    {
+      "domain_suffix": [
+        "colab.dev"
+      ]
+    }
+  ]
+}

@@ -2,11 +2,17 @@
   "version": 2,
   "rules": [
     {
+      "domain": [
+        "colab.new"
+      ]
+    },
+    {
       "domain_suffix": [
         "1e100.net",
         "2mdn.net",
         "app-measurement.net",
         "c.gle",
+        "colab.dev",
         "g.co",
         "ggpht.com",
         "goo.gl",

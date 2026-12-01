@@ -1,0 +1,4 @@
+payload:
+  # > Google Colab
+  - DOMAIN-SUFFIX,colab.dev
+  - DOMAIN,colab.new

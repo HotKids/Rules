@@ -1,5 +1,5 @@
-### fork from https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Google.list
-# > Google
+### fork from https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Google.list & https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Colab.list
+# > Google Colab
 DOMAIN-KEYWORD,gmail,Google
 DOMAIN-KEYWORD,google,Google
 DOMAIN-SUFFIX,1e100.net,Google
@@ -25,3 +25,5 @@ DOMAIN-SUFFIX,yt.be,Google
 DOMAIN-SUFFIX,ytimg.com,Google
 IP-CIDR,74.125.0.0/16,Google,no-resolve
 IP-CIDR,173.194.0.0/16,Google,no-resolve
+DOMAIN-SUFFIX,colab.dev,Google
+DOMAIN,colab.new,Google

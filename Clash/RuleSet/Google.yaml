@@ -1,6 +1,6 @@
 payload:
-  ### fork from https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Google.list
-  # > Google
+  ### fork from https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Google.list & https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Colab.list
+  # > Google Colab
   - DOMAIN-KEYWORD,gmail
   - DOMAIN-KEYWORD,google
   - DOMAIN-SUFFIX,1e100.net
@@ -26,3 +26,5 @@ payload:
   - DOMAIN-SUFFIX,ytimg.com
   - IP-CIDR,74.125.0.0/16,no-resolve
   - IP-CIDR,173.194.0.0/16,no-resolve
+  - DOMAIN-SUFFIX,colab.dev
+  - DOMAIN,colab.new
