@@ -73,3 +73,7 @@ Stash 流媒体卡片默认位于第三方服务页面。移至首页时，须�
 复制 [RULE-SET/](RULE-SET/) 中所需 `.list` 文件的 Raw 地址，以 `RULE-SET,链接,策略名` 引用；策略须已存在于当前配置。
 
 Loon、Surfboard 单独引用规则时，须确认客户端支持所含规则类型。
+
+独立规则集可用一行 `### GenAI` 之类的标签加入同名合集。每个合集占一行，例如在 `PayPal.list` 中加 `### Finance`，同步时就会用 PayPal 的全部规则更新 `Finance.list` 的对应分节。在子文件中编辑这类分节，其余自定义分节直接在合集里维护。
+
+流媒体子项沿用 `### Streaming`、`### Streaming TW`、`### Streaming JP` 和 `### Streaming US`。带地区标签的子项分别汇入对应地区表和总表。只在地区表内手写的分节仅在该地区表生效。

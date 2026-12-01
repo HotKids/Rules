@@ -124,6 +124,7 @@ class SurgeNoResolveTests(unittest.TestCase):
         def streaming(**kwargs):
             events.append('streaming')
             target.write_text('# Keep heading\nIP-CIDR,192.0.2.0/24\n')
+            return []
         def convert(rules):
             events.append('convert')
             self.assertEqual(target.read_text(), '# Keep heading\nIP-CIDR,192.0.2.0/24,no-resolve\n')
@@ -132,7 +133,7 @@ class SurgeNoResolveTests(unittest.TestCase):
                 patch.object(self.runner, 'prefetch_urls', return_value={}), \
                 patch.object(self.runner, 'prepare_qx_modules', return_value=object()), \
                 patch.object(self.runner, 'fetch_external_rules'), patch.object(self.runner, 'fetch_external_modules'), \
-                patch.object(self.runner, 'sync_streaming', side_effect=streaming), \
+                patch.object(self.runner, '_extract_streaming_edits', side_effect=streaming), \
                 patch.object(self.runner, 'convert_all', side_effect=convert), patch.object(self.runner, 'cleanup_stale'):
             self.quiet(self.runner.main)
         self.assertEqual(events, ['streaming', 'convert'])

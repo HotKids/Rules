@@ -1,4 +1,8 @@
 # > Anthropic
+### GenAI
+# > Claude
+// https://code.claude.com/docs/en/network-config
+// https://code.claude.com/docs/en/desktop
 # 核心域名（DOMAIN-SUFFIX 已覆盖所有 *.anthropic.com 子域名）
 DOMAIN-SUFFIX,ant.dev
 DOMAIN-SUFFIX,antspace.dev
@@ -50,11 +54,3 @@ IP-ASN,399358,no-resolve
 # keyword:sentry
 # keyword:sift
 # geosite:category-ntp
-
-
-
-
-clau.de
-claude.ai
-
-

@@ -111,6 +111,124 @@ class StreamingRecoveryTests(unittest.TestCase):
     def test_later_member_push_preserves_failed_regional_edit(self):
         self.assert_pending_preserved('Streaming_US', True)
 
+    def test_manual_total_and_regional_blocks_survive_member_edits_and_schedule(self):
+        # Include a same-named untagged file: a heading alone never declares ownership.
+        self.write('Local', 'DOMAIN,standalone.example\n')
+        manual = '# > Local\n# >> Subsection\nDOMAIN,manual.example\n\n'
+        total = self.path('Streaming').read_text().replace('# > Beta', manual + '# > Beta')
+        self.write('Streaming', 'DOMAIN,preamble.example\n\n' + total)
+        self.write('Streaming_US', self.path('Streaming_US').read_text() + '\n' + manual)
+        self.replace('Beta', 'beta.example', 'edited.example')
+        self.commit('edit local blocks and member together')
+        self.run_sync(self.baseline)
+        self.assertEqual(self.path('Local').read_text(), 'DOMAIN,standalone.example\n')
+        self.assertEqual(self.path('Streaming').read_text(),
+                         'DOMAIN,preamble.example\n\n' + total.replace('beta.example', 'edited.example'))
+        self.assertEqual(self.path('Streaming_US').read_text(),
+                         '# > Beta\nDOMAIN,edited.example\n\n' + manual)
+        self.commit('sync')
+        before = self.snapshot()
+        with patch.dict(os.environ, {'SYNC_EVENT_NAME': 'schedule', 'SYNC_BASE_SHA': ''}):
+            self.r.sync_streaming()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_mixed_regional_edits_reverse_sync_only_tagged_members(self):
+        self.write('Streaming_US', '# > Regional only\nDOMAIN,manual.example\n\n'
+                   '# > Beta\nDOMAIN,regional-edit.example\n')
+        self.commit('regional hand-written and managed rules')
+        self.run_sync(self.baseline)
+        self.assertIn('regional-edit.example', self.path('Beta').read_text())
+        self.assertIn('regional-edit.example', self.path('Streaming').read_text())
+        self.assertNotIn('manual.example', self.path('Streaming').read_text())
+        self.assertFalse(self.path('Regional only').exists())
+
+    def test_retired_member_and_last_region_preserve_only_handwritten_rules(self):
+        manual = '# > Custom\nDOMAIN,manual.example\n'
+        for target in ['Streaming', 'Streaming_US']:
+            self.write(target, self.path(target).read_text() + '\n' + manual)
+        base = self.commit('manual section on both lists')
+        self.path('Beta').unlink()
+        self.commit('remove last US member')
+        self.run_sync(base)
+        self.assertEqual(self.path('Streaming_US').read_text(), manual)
+        self.assertIn(manual, self.path('Streaming').read_text())
+        self.assertNotIn('beta.example', self.path('Streaming').read_text())
+
+    def test_reverse_sync_preserves_other_aggregate_membership_without_exporting_tags(self):
+        self.write('Gaming', '# Gaming\n')
+        self.write('GenAI', '## GenAI\n')
+        self.replace('Beta', '### Streaming US\n', '### Streaming US\n### GenAI\n### Gaming\n')
+        base = self.commit('also include Beta in GenAI')
+        self.replace('Streaming_US', 'beta.example', 'edited.example')
+        self.commit('edit shared member from regional')
+        self.run_sync(base)
+        self.assertEqual(self.path('Beta').read_text(),
+                         '# > Beta\n### Streaming US\n### GenAI\n### Gaming\nDOMAIN,edited.example\n')
+        for name in ['Streaming', 'Streaming_US']:
+            self.assertNotIn('### GenAI', self.path(name).read_text())
+            self.assertNotIn('### Gaming', self.path(name).read_text())
+            self.assertIn('edited.example', self.path(name).read_text())
+
+    def test_edit_to_retired_section_fails_without_losing_aggregate_edit(self):
+        self.path('Beta').unlink()
+        self.replace('Streaming', 'beta.example', 'keep-this-edit.example')
+        self.commit('retire Beta while editing its aggregate section')
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, '同时修改'):
+            self.run_sync(self.baseline)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_main_rebuilds_streaming_from_refreshed_nested_member_in_same_run(self):
+        self.write('WeTV', '# > WeTV\n### Streaming TW\nDOMAIN,wetv.example\n')
+        self.write('Streaming_TW', '# > WeTV\nDOMAIN,wetv.example\n')
+        self.write('Streaming', self.path('Streaming').read_text() + '\n' + self.path('Streaming_TW').read_text())
+        base = self.commit('WeTV belongs to Streaming TW')
+        # Simultaneous regional edits should reach WeTV, then newly tagged rules
+        # should reach WeTV, TW and the total in this same execution.
+        self.replace('Streaming_TW', 'wetv.example', 'edited.example')
+        self.write('Extra', '# > Extra\n### WeTV\nIP-CIDR,192.0.2.0/24\n')
+        self.commit('edit TW and add another source to WeTV')
+        rules = {'surge': [], 'surge_domainset': [], 'clash': [], 'module': []}
+        def main():
+            with patch.object(self.r, 'parse_sync_rules', return_value=rules), \
+                    patch.object(self.r, 'fetch_external_rules'), patch.object(self.r, 'fetch_external_modules'), \
+                    patch.object(self.r, 'convert_all'), patch.object(self.r, 'cleanup_stale'), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.r.main()
+        with self.event(base):
+            main()
+        for name in ['WeTV', 'Streaming_TW', 'Streaming']:
+            actual = self.path(name).read_text()
+            self.assertIn('DOMAIN,edited.example\n', actual)
+            self.assertEqual(actual.count('IP-CIDR,192.0.2.0/24,no-resolve\n'), 1)
+            self.assertNotIn('### WeTV', actual)
+        self.commit('publish')
+        before = self.snapshot()
+        with patch.dict(os.environ, {'SYNC_EVENT_NAME': 'schedule', 'SYNC_BASE_SHA': ''}):
+            main()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_removing_regional_member_preserves_other_aggregate_relationships(self):
+        # Beta belongs to another aggregate; Receiver is itself another member's target.
+        self.write('Gaming', '## Gaming\n')
+        self.replace('Beta', '### Streaming US', '### Streaming US\n### Gaming')
+        self.write('Receiver', '# > Receiver\n### Streaming US\nDOMAIN,receiver.example\n')
+        self.write('Child', '# > Child\n### Receiver\nDOMAIN,child.example\n')
+        for name in ['Streaming', 'Streaming_US']:
+            self.write(name, self.path(name).read_text() + '\n# > Receiver\nDOMAIN,receiver.example\n')
+        base = self.commit('shared regional members')
+        self.write('Streaming_US', '# > Local only\nDOMAIN,local.example\n')
+        self.commit('remove both shared members from the regional')
+        self.run_sync(base)
+        self.r.sync_mixed_rules()
+        self.assertIn('DOMAIN,beta.example', self.path('Gaming').read_text())
+        self.assertIn('DOMAIN,child.example', self.path('Receiver').read_text())
+        self.assertIn('### Gaming', self.path('Beta').read_text())
+        for stem in ['Beta', 'Receiver']:
+            self.assertNotIn('### Streaming', self.path(stem).read_text())
+            self.assertNotIn(f'# > {stem}', self.path('Streaming').read_text())
+        self.assertEqual(self.path('Streaming_US').read_text(), '# > Local only\nDOMAIN,local.example\n')
+
     def test_normal_total_edit_is_applied(self):
         self.replace('Streaming', 'alpha.example', 'edited.example')
         self.commit('edit total')
@@ -187,7 +305,7 @@ class RulesBatchTests(unittest.TestCase):
                 patch.object(self.r, 'prefetch_urls', side_effect=fetch) as download, \
                 patch.object(self.r, 'fetch_external_rules', side_effect=stage('rules')), \
                 patch.object(self.r, 'fetch_external_modules', side_effect=stage('modules')), \
-                patch.object(self.r, 'sync_streaming') as streaming, \
+                patch.object(self.r, '_extract_streaming_edits', return_value=[]) as streaming, \
                 patch.object(self.r, 'convert_all') as convert, \
                 patch.object(self.r, 'cleanup_stale') as cleanup, contextlib.redirect_stdout(io.StringIO()):
             self.r.main()
@@ -208,7 +326,7 @@ class RulesBatchTests(unittest.TestCase):
                 patch.object(_common, 'fetch_url', side_effect=fetch), \
                 patch.object(self.r, 'fetch_external_rules') as rules, \
                 patch.object(self.r, 'fetch_external_modules') as modules, \
-                patch.object(self.r, 'sync_streaming') as streaming, \
+                patch.object(self.r, '_extract_streaming_edits', return_value=[]) as streaming, \
                 contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(_common.DownloadBatchError):
                 self.r.main()

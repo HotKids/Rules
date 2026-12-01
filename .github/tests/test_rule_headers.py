@@ -103,6 +103,36 @@ class RuleHeaderTests(unittest.TestCase):
                 target = self.fetch('Services/LocalName', sources)
                 self.assertEqual(target.read_text().splitlines()[1], '# > LocalName')
 
+    def test_locally_tagged_upstream_member_survives_two_refreshes(self):
+        (self.runner.SURGE_DIR / 'Finance.list').write_text('# > PayPal\n')
+        (self.runner.SURGE_DIR / 'Another.list').write_text('# > Other\n')
+        url = 'https://example.invalid/paypal'
+        member = self.fetch('PayPal', {url: 'DOMAIN,old.invalid\n'})
+        member.write_text(member.read_text() + '### Finance\n')
+        source = '### Another\n# > PayPal\nDOMAIN,new.invalid\n'
+        for _ in range(2):
+            self.fetch('PayPal', {url: source})
+            self.assertEqual(member.read_text(),
+                             f'### fork from {url}\n### Finance\n# > PayPal\nDOMAIN,new.invalid\n')
+        self.runner.cleanup_stale({'surge': [], 'surge_domainset': [], 'clash': []})
+        self.assertTrue(member.exists())
+
+    def test_upstream_mixed_target_keeps_only_local_tail_on_refresh(self):
+        url = 'https://example.invalid/google'
+        target = self.fetch('Google', {url: 'DOMAIN,kept.invalid\nDOMAIN,removed.invalid\n'})
+        local = '# > Personal\nDOMAIN,handwritten.invalid\n'
+        target.write_text(target.read_text() + local)
+        (self.runner.SURGE_DIR / 'Colab.list').write_text('### Google\n# > Colab\nDOMAIN,colab.invalid\n')
+        # A shortening upstream is also a prefix of the old file. The recorded hash
+        # distinguishes an upstream deletion from the following handwritten section.
+        self.fetch('Google', {url: 'DOMAIN,kept.invalid\n'})
+        boundary = self.runner.LOCAL_RULES_BOUNDARY + '\n'
+        self.assertEqual(target.read_text().partition(boundary)[2], local)
+        self.assertNotIn('removed.invalid', target.read_text())
+        self.fetch('Google', {url: 'DOMAIN,next.invalid\n'})
+        self.assertEqual(target.read_text(), f'### fork from {url}\n# > Google\nDOMAIN,next.invalid\n'
+                         + boundary + local)
+
 
 if __name__ == '__main__':
     unittest.main()
