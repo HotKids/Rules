@@ -1277,7 +1277,9 @@ def fetch_external_rules(rules=None, prefetched=None):
         fork_urls: list[str] = []
         rule_lines: list[str] = []
         seen_rules: set[str] = set()
-        section_names: list[str] = []  # 各来源的 # > Name，最终拼成 A & B
+        section_names: list[str] = []  # 单来源保留原有标题；多来源另作分节小标题
+        target_name = name.rsplit("/", 1)[-1]
+        merged = len(urls) > 1
         removal = surge_removals.get(name, set())  # #!remove= 要剔除的域名
 
         for url in urls:
@@ -1293,20 +1295,27 @@ def fetch_external_rules(rules=None, prefetched=None):
             if not normalized:
                 raise ValueError(f"{name} 规则内容为空，中止同步: {url}")
             fork_urls.append(url)
+            sections: list[tuple[str, list[str]]] = [("", [])]
             for line in normalized.splitlines():
                 if re.match(r"^#\s*>(?!>)\s*\S", line):
                     display = re.sub(r"^#\s*>\s*", "", line).strip()
                     if display not in section_names:
                         section_names.append(display)
+                    sections.append((display, []))
                 elif line not in seen_rules:
                     if removal and _removal_domain(line) in removal:
                         continue  # #!remove= 命中，剔除该域名
                     seen_rules.add(line)
-                    rule_lines.append(line)
+                    sections[-1][1].append(line)
+            for display, lines in sections:
+                # 只给有保留规则、且与合集不同名的来源分节，避免重复或空标题。
+                if merged and display and display != target_name and any(not line.startswith("#") for line in lines):
+                    rule_lines.append(f"# > {display}")
+                rule_lines.extend(lines)
 
         if not rule_lines:
             raise ValueError(f"{name} 全部来源没有有效规则，中止同步")
-        header = " & ".join(section_names) if section_names else name.rsplit("/", 1)[-1]
+        header = " & ".join(section_names) if not merged and section_names else target_name
         rule_lines.insert(0, f"# > {header}")
 
         content = "### fork from " + " & ".join(fork_urls) + "\n" + "\n".join(rule_lines) + "\n"
