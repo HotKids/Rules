@@ -1,7 +1,9 @@
 /**
  * 流媒体与 AI 服务检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 2.3 (2026-11-09)
+ * @version 2.3.1 (2026-12-02)
  * @changelog (latest 3 versions)
+ * - 2.3.1 (2026-12-02)
+ *   修复 Surge 的 Viu 失效与恢复通知，面板仍仅在可用时显示 Viu。
  * - 2.3 (2026-11-09)
  *   适配 Stash 独立卡片、汇总、长按节点检测及统一日志收集；统一 NO / ER / TO 状态显示。
  *   完善 Gemini 的 Stash iOS 检测与限时匿名兜底；香港网页可用时显示 HK | API: NO。
@@ -42,7 +44,7 @@ function finishPanel({ backgroundColor, ...panel }) {
 
 // 全局配置常量
 const CONFIG = {
-  VERSION: "2.3",
+  VERSION: "2.3.1",
   UA: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   TIMEOUT: 8000,
   CHROME_VERSION: "131.0.6778"
@@ -1146,15 +1148,15 @@ async function runServiceTile(service) {
     }
     const viu = await viuPromise;
 
+    if (args.notify === "true" && args.mode !== "collapsed") {
+      try { notifyUnlockChanges(viu ? services.concat({ name: "Viu", result: viu }) : services); }
+      catch { MediaLog.log("[media-check] 通知或状态存储失败，继续显示面板。"); }
+    }
     // Surge 的 Viu 保持原顺序及仅可用时显示的规则。
     if (viu && viu.status === STATUS.OK) {
       services.splice(4, 0, { name: "Viu", result: viu });
     }
 
-    if (args.notify === "true" && args.mode !== "collapsed") {
-      try { notifyUnlockChanges(services); }
-      catch { MediaLog.log("[media-check] 通知或状态存储失败，继续显示面板。"); }
-    }
     if (monitor) {
       $done({});
       return;

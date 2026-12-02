@@ -170,11 +170,11 @@ test('IPPure diagnostics identify IPv6 info against the panel IPv4 and expose th
   assert.match(log,/返回地址: 2001:db8::44; 地址族=IPv6/);
   assert.match(log,/info=2001:db8::44; 面板出口IPv4=198\.51\.100\.10; 不一致/);
   assert.match(log,/HTTP=400; Content-Type=text\/plain; 正文类型=\[object String\]/);
-  assert.match(log,/Too many redirects/);assert.match(log,/正文 IP 候选: 未取得，无法确认地址族/);
+  assert.match(log,/Too many redirects/);assert.match(log,/返回地址: 未取得有效 IP/);
   assert.deepEqual(r.requests.filter(o=>o.url.startsWith('https://my.ippure.com/')).map(o=>o.url),[
     'https://my.ippure.com/v1/info','https://my.ippure.com/v1/card'
   ]);
-  assert.match(r.output.content,/IP 类型：机房 IP \| 原生 IP/);
+  assert.match(r.output.content,/IP 类型：住宅 IP \| 未知/);
   assert.equal(store.has('ipTypeCache'),false);
 });
 
@@ -206,122 +206,119 @@ test('IPPure diagnostics mark missing IPs and mask response addresses and creden
     const log=r.logs.filter(line=>line.startsWith('IPPure ')).join('\n');
     assert.match(log,/返回地址: 未返回有效 IP; 地址族=无法确认/);
     assert.match(log,/IPPure IP 对照: info=未取得 IP; .*无法确认/);
-    assert.match(log,/响应摘要: .*"code":429.*rate limit/);
-    assert.match(log,/正文 IP 候选: .*\(IPv4\).*\(IPv6\)/);
+    if (mask===1) assert.match(log,/响应摘要: .*"code":429.*rate limit/);
+    else assert.doesNotMatch(log,/正文摘要|响应摘要/);
     assert.doesNotMatch(log,/198\.51\.100\.41|2001:db8::41|HEADER-COOKIE/);
     for(const value of privateValues)assert.equal(log.includes(value),false,value);
     if(mask===1)assert.match(log,/198\.\*\*\*\.\*\*\*\.41/);
     else assert.doesNotMatch(log,/198\.51\.100\.10|2001:|198\.\*\*\*\.\*\*\*\.41/);
     const bodySummary=r.logs.find(line=>line.startsWith('IPPure /v1/card 正文摘要: '));
-    assert.ok(bodySummary.length<=630);
+    if(mask===1)assert.ok(bodySummary.length<=630);
   }
 });
 
-test('Surge preserves the historical info predicate and card classification defaults',async()=>{
-  for(const [info,expected] of [
-    [{isResidential:false},/IP 类型：机房 IP \| 原生 IP/],
-    [{isResidential:'false',isBroadcast:'false'},/IP 类型：住宅 IP \| 广播 IP/]
-  ]) {
-    const r=await ipPanel({client:'surge',now:100000000,ippureData:info});
-    assert.match(r.output.content,expected);
-    assert.equal(r.requests.some(o=>o.url==='https://my.ippure.com/v1/card'),false);
-  }
-  for(const [body,expected] of [
-    ['访客 IP 信息卡片',/IP 类型：机房 IP \| 原生 IP/],
-    ['Residential visitor',/IP 类型：住宅 IP \| 原生 IP/],
-    ['Announced IPv4',/IP 类型：机房 IP \| 广播 IP/]
-  ]) {
-    const r=await ipPanel({client:'surge',now:100000000,ippureData:{},intercept(o,cb){
-      if(o.url==='https://my.ippure.com/v1/card') {cb(null,{status:200},body);return true;}
-    }});
-    assert.match(r.output.content,expected);
-    assert.ok(r.store.has('ipTypeCache'));
-  }
-});
+// Mirror the SVG text labels returned by IPPure. Only the address field identifies the visitor.
+function purityCard(ip, tags, score=42, extra='') {
+  const fields=['IP地址：',ip,'IP风险系数：',score+'% 微风险','IP标签：',...tags];
+  return '<svg xmlns="http://www.w3.org/2000/svg">'+extra+
+    fields.map(text=>'<text x="20">\n'+text+'\n</text>').join('')+'</svg>';
+}
 
-test('Surge caches complete explicit IPPure card classifications after an info failure',async()=>{
-  for(const [body,ipType,ipSrc] of [
-    ['住宅 IP · 原生 IP','住宅 IP','原生 IP'],
-    ['机房 IP · 广播 IP','机房 IP','广播 IP']
-  ]) {
-    const store=new Map();
-    const r=await ipPanel({client:'surge',store,now:100000000,intercept(o,cb){
-      if(o.url==='https://my.ippure.com/v1/info') {cb(null,{status:503},'unavailable');return true;}
-      if(o.url==='https://my.ippure.com/v1/card') {cb(null,{status:200},body);return true;}
+test('Surge accepts verified IPv4 card fields after info fails and shares one request for score and type',async()=>{
+  for(const tags of [['住宅 IP','原生 IP'],['机房 IP','广播 IP']]) {
+    const store=new Map(),ip='198.51.100.10';
+    const r=await ipPanel({client:'surge',store,now:100000000,argument:'risk_api=ippure',intercept(o,cb){
+      if(o.url.endsWith('/v1/info')) {cb(null,{status:503},'unavailable');return true;}
+      if(o.url.endsWith('/v1/card')) {cb(null,{status:200},purityCard(ip,tags,0));return true;}
     }});
-    assert.ok(r.output.content.includes('IP 类型：'+ipType+' | '+ipSrc));
-    const saved=JSON.parse(store.get('ipTypeCache'));
-    assert.equal(saved.ipType,ipType);assert.equal(saved.ipSrc,ipSrc);
-  }
-});
-
-test('Surge card fallback displays classification bodies from failed callbacks without caching them',async()=>{
-  for(const error of [null,'native client error']) {
-    const store=new Map();
-    const r=await ipPanel({client:'surge',store,now:100000000,ippureData:{},intercept(o,cb){
-      if(o.url==='https://my.ippure.com/v1/card') {
-        cb(error,{status:400,headers:{'Content-Type':'image/svg+xml'}},'<svg><text>机房 IP · 广播 IP</text></svg>');return true;
-      }
-    }});
-    const pureRequests=r.requests.filter(o=>o.url.startsWith('https://my.ippure.com/'));
-    assert.deepEqual(pureRequests.map(o=>o.url),[
+    assert.deepEqual(r.requests.filter(o=>o.url.startsWith('https://my.ippure.com/')).map(o=>o.url),[
       'https://my.ippure.com/v1/info','https://my.ippure.com/v1/card'
     ]);
-    assert.match(r.output.content,/IP 类型：机房 IP \| 广播 IP/);
-    assert.equal(store.has('ipTypeCache'),false);
+    assert.ok(r.output.content.includes('IP 类型：'+tags.join(' | ')));
+    assert.match(r.output.content,/0% 极度纯净 \(IPPure\)/);
+    const saved=JSON.parse(store.get('ipTypeCache'));
+    assert.equal(saved.ipType,tags[0]);assert.equal(saved.ipSrc,tags[1]);
+    assert.equal(JSON.parse(store.get('riskScoreCache')).score,0);
   }
 });
 
-test('Surge failed card responses cannot cache a score or complete an event',async()=>{
-  const store=new Map();
-  const r=await ipPanel({client:'surge',store,now:100000000,virtualTimers:true,
-    argument:'TYPE=EVENT&event_delay=0.001&risk_api=ippure',ippureData:{},intercept(o,cb){
-      if(o.url==='https://my.ippure.com/v1/card') {
-        cb(null,{status:400},'机房 IP · 广播 IP · 42% 微风险');return true;
-      }
-    }});
-  assert.match(r.notifications[0][2],/风控：42% 微风险 \(IPPure\) \| 类型：机房 IP · 广播 IP/);
-  for(const key of ['ipTypeCache','riskScoreCache','lastNetworkInfoEvent'])assert.equal(store.has(key),false,key);
-});
-
-test('Surge keeps info before card and rejects non-2xx info classifications',async()=>{
-  const valid=await ipPanel({client:'surge',now:100000000,
-    ippureData:{isResidential:false,isBroadcast:false}});
-  assert.match(valid.output.content,/IP 类型：机房 IP \| 原生 IP/);
-  assert.equal(valid.requests.some(o=>o.url==='https://my.ippure.com/v1/card'),false);
-  const fallback=await ipPanel({client:'surge',now:100000000,intercept(o,cb){
-    if(o.url==='https://my.ippure.com/v1/info') {
-      cb(null,{status:400},JSON.stringify({isResidential:false,isBroadcast:false}));return true;
-    }
-    if(o.url==='https://my.ippure.com/v1/card') {cb(null,{status:200},'住宅 IP · 广播 IP');return true;}
-  }});
-  assert.match(fallback.output.content,/IP 类型：住宅 IP \| 广播 IP/);
-});
-
-test('Surge card fallback keeps failed responses uncached despite historical display defaults',async()=>{
-  for(const body of [
-    'Too many redirects\nPlease go to https://my.ippure.com/v1/card manually',
-    '<html>Hosting service unavailable; try an alternative endpoint</html>',
-    JSON.stringify({error:'upstream unavailable'}),'',undefined
+test('Surge rejects 400, maintenance pages and ambiguous or wrong-address cards before ProxyCheck',async()=>{
+  const ip='198.51.100.10',other='2001:db8::44',tags=['机房 IP','广播 IP'];
+  for(const [status,error,body] of [
+    [400,null,'Too many redirects'],[400,null,purityCard(ip,tags)], [200,'native error',purityCard(ip,tags)],
+    [200,null,'<html>Maintenance, hosting</html>'], [200,null,''],[200,null,'住宅 IP · 广播 IP'],
+    [200,null,purityCard(other,tags,94,'<title>'+ip+'</title>')],
+    [200,null,purityCard('',tags)],
   ]) {
-    const store=new Map();
-    const r=await ipPanel({client:'surge',store,now:100000000,ippureData:{},intercept(o,cb){
-      if(o.url==='https://my.ippure.com/v1/card') {cb('native client error',{status:400},body);return true;}
-    }});
-    assert.match(r.output.content,body ? /IP 类型：机房 IP \| 原生 IP/ : /IP 类型：住宅 IP \| 未知/);
-    assert.equal(store.has('ipTypeCache'),false);
+    const r=await ipPanel({client:'surge',now:100000000,argument:'risk_api=ippure',
+      ippureData:{ip:other,fraudScore:94,isResidential:false,isBroadcast:true},intercept(o,cb){
+        if(o.url.endsWith('/v1/card')) {cb(error,{status},body);return true;}
+      }});
+    assert.match(r.output.content,/IP 类型：住宅 IP \| 未知/);
+    assert.ok(r.requests.some(o=>o.url.includes('proxycheck')));
+    assert.equal(r.store.has('ipTypeCache'),false);
+    const risk=JSON.parse(r.store.get('riskScoreCache'));
+    assert.equal(risk.source,'ProxyCheck');
+    assert.notEqual(risk.score,94);
   }
 });
 
-test('Surge uses the historical info source default before reaching card',async()=>{
-  const store=new Map();
-  const r=await ipPanel({client:'surge',store,now:100000000,ippureData:{isResidential:false},intercept(o,cb){
-    if(o.url==='https://my.ippure.com/v1/card') {cb(null,{status:200},'原生 IP');return true;}
+test('Surge keeps verified partial fields and treats missing or nonboolean source values as unknown',async()=>{
+  const ip='198.51.100.10';
+  for(const invalid of [undefined,null,'false']) {
+    const result=await ipPanel({client:'surge',ippureData:{ip,isResidential:false,isBroadcast:invalid}});
+    assert.match(result.output.content,/IP 类型：机房 IP \| 未知/);
+    assert.equal(result.store.has('ipTypeCache'),false);
+    assert.ok(result.requests.some(o=>o.url.endsWith('/v1/card')));
+  }
+  const result=await ipPanel({client:'surge',argument:'risk_api=ippure',ippureData:{ip,fraudScore:8,isResidential:true},intercept(o,cb){
+    if(o.url.endsWith('/v1/card')) {cb(null,{status:200},purityCard(ip,['原生 IP']));return true;}
   }});
-  assert.match(r.output.content,/IP 类型：机房 IP \| 原生 IP/);
-  assert.equal(r.requests.some(o=>o.url==='https://my.ippure.com/v1/card'),false);
-  const saved=JSON.parse(store.get('ipTypeCache'));
-  assert.equal(saved.ipType,'机房 IP');assert.equal(saved.ipSrc,'原生 IP');
+  assert.match(result.output.content,/IP 类型：住宅 IP \| 原生 IP/);
+  assert.equal(result.requests.some(o=>o.url.includes('proxycheck')),false);
+});
+
+test('Surge complete info is never used without a matching address and legacy verified-looking caches are refreshed',async()=>{
+  const ip='198.51.100.10',ts=100000;
+  for(const address of [undefined,'198.51.100.11','2001:db8::44']) {
+    const store=new Map(Object.entries({
+      ipTypeCache:JSON.stringify({ip,ts,ipType:'住宅 IP',ipSrc:'原生 IP'}),
+      riskScoreCache:JSON.stringify({ip,ts,source:'IPPure',score:94,api:'ippure',hasKey:false}),
+      lastNetworkInfoEvent:JSON.stringify({localIP:'203.0.113.2',outIP:ip,outIPv6:null,complete:true})
+    }));
+    const r=await ipPanel({client:'surge',now:ts*1000,store,virtualTimers:true,
+      argument:'TYPE=EVENT&event_delay=0.001&risk_api=ippure',
+      ippureData:{ip:address,isResidential:true,isBroadcast:false,fraudScore:94},intercept(o,cb) {
+        if(o.url.endsWith('/v1/card')) {cb(null,{status:200},purityCard(ip,['广播 IP','机房 IP'],40));return true;}
+      }});
+    assert.match(r.notifications[0][2],/40% 一般 \(IPPure\).*机房 IP · 广播 IP/);
+    assert.ok(r.requests.some(o=>o.url.endsWith('/v1/card')));
+    assert.equal(JSON.parse(store.get('riskScoreCache')).score,40);
+    assert.equal(JSON.parse(store.get('ipTypeCache')).ipSrc,'广播 IP');
+  }
+});
+
+test('Surge failed card responses cannot supply a score or complete an event',async()=>{
+  const r=await ipPanel({client:'surge',now:100000000,virtualTimers:true,
+    argument:'TYPE=EVENT&event_delay=0.001&risk_api=ippure',ippureData:{},intercept(o,cb){
+      if(o.url.endsWith('/v1/card')) {cb(null,{status:400},purityCard('198.51.100.10',['机房 IP','广播 IP']));return true;}
+    }});
+  assert.match(r.notifications[0][2],/风控：12% 极度纯净 \(ProxyCheck\) \| 类型：住宅 IP · 未知/);
+  for(const key of ['ipTypeCache','lastNetworkInfoEvent'])assert.equal(r.store.has(key),false,key);
+});
+
+test('Surge mask_ip=2 hides rDNS and IPs in panel, diagnostic data and default logs',async()=>{
+  const ip='198.51.100.10', reverseDNS='host-198-51-100-10.example';
+  const r=await ipPanel({client:'surge',now:100000000,argument:'mask_ip=2',outIPv6:'2001:db8::44',
+    recentRequests:[{URL:'https://ipinfo.io/test/json',policyName:'Node 192.0.2.1',remoteAddress:'192.0.2.1:443 (Proxy)'}],
+    ippureData:{ip,message:reverseDNS},intercept(o,cb) {
+      if(o.url.endsWith('/v1/card')) {cb(null,{status:400},'Error for '+reverseDNS);return true;}
+      if(o.url.includes('ipinfo.io')) {cb(null,{status:200},JSON.stringify({country:'SG',hostname:reverseDNS}));return true;}
+    }});
+  assert.match(r.output.content,/rDNS：\[已隐藏\]/);
+  const visible=[r.output.title,r.output.content,...r.logs].join('\n');
+  for(const value of [ip,'203.0.113.2','192.0.2.1','2001:db8::44',reverseDNS])
+    assert.equal(visible.includes(value),false,value);
 });
 
 test('Surge all-failed type and risk probes remain visibly unknown without caching',async()=>{
@@ -1270,7 +1267,7 @@ test('Surge EVENT retries an unknown type on the same IP and deduplicates only a
 test('Surge EVENT retries an unknown risk score even when its IP type is complete',async()=>{
   const store=new Map();
   const options={client:'surge',argument:'TYPE=EVENT&event_delay=0.001',virtualTimers:true,store};
-  const failed=await ipPanel({...options,ippureData:{isResidential:true,isBroadcast:false},intercept(o,cb){
+  const failed=await ipPanel({...options,ippureData:{ip:'198.51.100.10',isResidential:true,isBroadcast:false},intercept(o,cb){
     if(/proxycheck|scamalytics/.test(o.url)) {cb(null,{status:503},'unavailable');return true;}
   }});
   assert.match(failed.notifications[0][2],/风控：未知（检测失败） \| 类型：住宅 IP · 原生 IP/);
@@ -2417,6 +2414,16 @@ test('Reddit distinguishes rate limiting, explicit blocks and unknown responses'
     assert.equal((await tile('reddit',{status,body})).output.content,expected);
   }
 });
+test('Surge Viu changes SG → NO → SG notify twice while NO stays hidden',async()=>{
+  const store=new Map(), options={client:'surge',store,argument:'mode=home&viu=true&notify=true'};
+  for (const [location,notification] of [['sg',null],['no-service','Viu 解锁失效'],['sg','Viu 已解锁']]) {
+    const r=await tile('all',o=>o.url==='https://www.viu.com/' ?
+      {url:'https://www.viu.com/ott/'+location+'/',body:'Page'}:{status:500,body:''},options);
+    assert.equal(r.output.content.includes('Viu'),location==='sg');
+    assert.deepEqual(r.notifications.map(n=>n[2].includes(notification)),notification ? [true] : []);
+  }
+});
+
 test('Surge Viu recognizes final region and no-service before body country links',async()=>{
   // Invoke the real optional checker without making unrelated service requests.
   const source=read('media-check.js');
@@ -2597,7 +2604,7 @@ test('IP language never translates user policy names or provider organization na
 test('IP language does not rewrite risk and type caches or change their identity and Taiwan flag settings',async()=>{
   const now=100000000,ip='198.51.100.10';
   const cached={riskScoreCache:JSON.stringify({ip,score:12,source:'ProxyCheck',api:'',hasKey:false,ts:now/1000-60}),
-    ipTypeCache:JSON.stringify({ip,ipType:'机房 IP',ipSrc:'广播 IP',ts:now/1000-60})};
+    ipTypeCache:JSON.stringify({version:2,ip,ipType:'机房 IP',ipSrc:'广播 IP',ts:now/1000-60})};
   const store=new Map(Object.entries(cached));
   for(const lang of ['zh-Hans','zh-Hant','en']) {
     const r=await ipPanel({client:'surge',store,now,

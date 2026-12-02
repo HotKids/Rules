@@ -1,7 +1,9 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.0 (2026-11-09)
+ * @version 6.5.1 (2026-12-02)
  * @changelog (latest 3 versions)
+ * - 6.5.1 (2026-12-02)
+ *   Surge 核验 IPPure 的出口地址和卡片字段，错误或不完整结果继续回退；修复打码后的 rDNS 与日志显示。
  * - 6.5.0 (2026-11-09)
  *   新增简体、繁体和英文显示；自动地区来源随语言选择，保留自定义来源。
  *   统一面板、卡片及通知文案；繁体自动地名在显示层转换，内部状态与缓存保持原格式。
@@ -58,7 +60,8 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.0",
+  VERSION: "6.5.1",
+  surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
                        // 避免面板自动刷新（update-interval，默认 600s）反复消耗 IPQS 等按次计费额度
@@ -135,6 +138,7 @@ class IPLog {
     let text;
     try { text = values.map(value => IPLog.text(value)).join(" "); }
     catch { text = "[ip-security] 日志内容无法格式化"; }
+    if (args.maskIP === 2) text = redactAddresses(text, 2);
     if (!isStash || args.log !== "shared" || args.task === "logs") {
       IPLog.native(text);
       return;
@@ -227,8 +231,6 @@ function parseArguments() {
     const v = String(val).trim();
     return (v === "" || v.toLowerCase() === "null") ? "" : v;
   }
-
-  if (!isStash) IPLog.log("参数解析: risk_api=" + JSON.stringify(arg.risk_api) + " ipqs_key=" + (arg.ipqs_key ? "已设置" : "未设置"));
 
   // notify 参数：默认 true，仅当明确设为 "false" 时关闭通知
   const notifyVal = clean(arg.notify).toLowerCase();
@@ -411,6 +413,7 @@ function displayDNSGeo(value) {
 }
 
 
+if (!isStash) IPLog.log("参数解析: risk_api=" + JSON.stringify(args.riskApi) + " ipqs_key=" + (args.ipqsKey ? "已设置" : "未设置"));
 if (!(isStash && args.task === "logs")) IPLog.log("触发类型: " + (args.isEvent ? "EVENT" : "MANUAL") + ", risk_api: " + (args.riskApi || "fallback") + ", 本地: " + args.localGeoApi + ", 通知: " + args.notify);
 
 // ==================== 全局状态控制 ====================
@@ -422,6 +425,11 @@ function done(o) {
   if (finished) return;
   finished = true;
   if (watchdog !== null && typeof clearTimeout === "function") clearTimeout(watchdog);
+  // 策略、运营商及 DNS 名称也可能直接使用 IP 字面量。
+  if (args.maskIP === 2) {
+    if (o.title) o.title = redactAddresses(o.title, 2);
+    if (o.content) o.content = redactAddresses(o.content, 2);
+  }
   if (isStash && (args.task === "monitor" || args.task === "logs")) {
     $done({});
   } else if (isStash) {
@@ -579,13 +587,15 @@ async function getStashControlContext() {
 // 不跨刷新缓存此响应，避免节点切换后沿用另一个出口。
 let _ippureInfoP = null, _ippureCardP = null, _ippureCardFailed = false;
 // 仅用于诊断输出；遵循 IP 打码参数，并隐藏响应中的凭据或跳转参数。
+function redactAddresses(text, mode) {
+  return text.replace(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}/gi,
+    value => stashCacheIP(value) ? maskIP(value, mode) : value);
+}
 function ippureLogText(value) {
   const text = typeof value === "string" ? value : value?.byteLength !== undefined ? "[二进制正文]" : JSON.stringify(value);
-  return (text || "").slice(0, 2400)
+  return redactAddresses((text || "").slice(0, 2400)
     .replace(/("[^"\r\n]*(?:token|secret|password|key|cookie|authorization)[^"\r\n]*"\s*:\s*")[^"]*/gi, "$1[已隐藏]")
-    .replace(/([?&][^=\s"'<>]+=)[^&\s"'<>]*/g, "$1[已隐藏]")
-    .replace(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}/gi,
-      value => stashCacheIP(value) ? maskIP(value, args.maskIP) : value)
+    .replace(/([?&][^=\s"'<>]+=)[^&\s"'<>]*/g, "$1[已隐藏]"), args.maskIP)
     .replace(/[\r\n\t]+/g, " ").slice(0, 600);
 }
 function getIPPureInfo() {
@@ -594,15 +604,34 @@ function getIPPureInfo() {
     if (!isStash) IPLog.log("IPPure /v1/info 返回地址: " + (ip ? maskIP(ip, args.maskIP) : "未返回有效 IP") +
       "; 地址族=" + (ip ? (ip.includes(":") ? "IPv6" : "IPv4") : "无法确认"));
     IPLog.log(info ? "IPPure /v1/info 分类字段: " + JSON.stringify({
-      isResidential: info.isResidential, isBroadcast: info.isBroadcast
+      isResidential: typeof info.isResidential === "boolean" ? info.isResidential : undefined,
+      isBroadcast: typeof info.isBroadcast === "boolean" ? info.isBroadcast : undefined
     }).slice(0, 200) : "IPPure /v1/info 未取得有效 JSON 响应");
-    if (!isStash && info && info.isResidential === undefined) IPLog.log("IPPure /v1/info 响应摘要: " + ippureLogText(info));
+    if (!isStash && args.maskIP !== 2 && info && info.isResidential === undefined) IPLog.log("IPPure /v1/info 响应摘要: " + ippureLogText(info));
     return info;
   }));
 }
-function getIPPureCard() {
-  if (isStash) return _ippureCardP || (_ippureCardP = httpRaw(CONFIG.urls.ipTypeCard));
-  // Surge card 直接读取原生回调正文；HTTP 错误仍保留正文，失败标记用于阻止缓存。
+// IPPure 的 SVG 把 IP 地址、标签、风险系数分别放在标注过的 <text> 元素里。
+function parseIPPureCard(body) {
+  if (typeof body !== "string" || !/^\s*(?:<\?xml[^>]*>\s*)?<svg(?:\s|>)/i.test(body)) return null;
+  const fields = Array.from(body.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi),
+    match => match[1].replace(/<[^>]*>/g, "").trim());
+  const address = fields.findIndex(text => /^(?:IP\s*(?:地址|位址|address)|IP)\s*[:：]?$/i.test(text));
+  const ip = address >= 0 ? stashCacheIP(fields[address + 1]) : "";
+  if (!ip) return null;
+  const tagIndex = fields.findIndex(text => /^(?:IP\s*(?:标签|標籤|tags?))\s*[:：]?$/i.test(text));
+  const tags = tagIndex < 0 ? [] : fields.slice(tagIndex + 1, tagIndex + 3);
+  const residential = tags.some(text => /^(?:住宅|residential)\s*(?:IP)?$/i.test(text));
+  const hosting = tags.some(text => /^(?:机房|機房|data\s*center|hosting)\s*(?:IP)?$/i.test(text));
+  const broadcast = tags.some(text => /^(?:广播|廣播|broadcast|announced)\s*(?:IP)?$/i.test(text));
+  const native = tags.some(text => /^(?:原生|native)\s*(?:IP)?$/i.test(text));
+  const risk = fields.findIndex(text => /^(?:IP\s*(?:风险系数|風險係數|risk(?:\s*score)?))\s*[:：]?$/i.test(text));
+  const score = risk >= 0 && fields[risk + 1]?.match(/^(\d{1,3})\s*%(?:\s|$)/);
+  return { ip, score: score && Number(score[1]) <= 100 ? Number(score[1]) : null,
+    ipType: residential === hosting ? null : residential ? "住宅 IP" : "机房 IP",
+    ipSrc: broadcast === native ? null : broadcast ? "广播 IP" : "原生 IP" };
+}
+function getIPPureCard(ip) {
   return _ippureCardP || (_ippureCardP = new Promise(resolve => {
     try {
       $httpClient.get({ url: CONFIG.urls.ipTypeCard }, (error, response, data) => {
@@ -610,10 +639,14 @@ function getIPPureCard() {
         const contentType = Object.entries(response?.headers || {}).find(([name]) => name.toLowerCase() === "content-type")?.[1] || "未提供";
         IPLog.log("IPPure /v1/card 响应: HTTP=" + (status || 0) + "; Content-Type=" + contentType +
           "; 正文类型=" + Object.prototype.toString.call(data) + "; 长度=" + (data?.length || data?.byteLength || 0));
-        IPLog.log("IPPure /v1/card 正文摘要: " + ippureLogText(data));
-        _ippureCardFailed = !!error || !(status >= 200 && status < 300);
-        if (_ippureCardFailed) logHTTPFailure(CONFIG.urls.ipTypeCard, status, error);
-        resolve(data || null);
+        if (args.maskIP !== 2) IPLog.log("IPPure /v1/card 正文摘要: " + ippureLogText(data));
+        const success = !error && status >= 200 && status < 300;
+        if (!success) logHTTPFailure(CONFIG.urls.ipTypeCard, status, error);
+        const card = success ? parseIPPureCard(data) : null;
+        IPLog.log("IPPure /v1/card 返回地址: " + (card ? maskIP(card.ip, args.maskIP) : "未取得有效 IP") +
+          "; 面板出口IPv4=" + maskIP(ip, args.maskIP) + "; " + (card?.ip === ip ? "一致" : "无法确认目标"));
+        _ippureCardFailed = !card || card.ip !== ip;
+        resolve(_ippureCardFailed ? null : card);
       });
     } catch (error) {
       _ippureCardFailed = true;
@@ -986,7 +1019,7 @@ async function getRiskScore(ip) {
     try {
       const c = JSON.parse(cached);
       const age = Math.floor(Date.now() / 1000) - (c.ts || 0);
-      if (c.ip === ip && (c.api || "") === api && !!c.hasKey === hasKey &&
+      if (c.ip === ip && (c.source !== "IPPure" || c.version === CONFIG.surgeCacheVersion) && (c.api || "") === api && !!c.hasKey === hasKey &&
           Number.isFinite(c.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
           typeof c.score === "number" && Number.isFinite(c.score) && c.score >= 0 && c.score <= 100 &&
           ["IPQS", "ProxyCheck", "IPPure", "Scamalytics"].includes(c.source)) {
@@ -1001,8 +1034,8 @@ async function getRiskScore(ip) {
     score = Number(score);
     if (!Number.isFinite(score) || score < 0 || score > 100) return null;
     IPLog.log("风险评分：采用 " + source);
-    if (isStash || source === "IPPure" && _ippureCardFailed) return { score, source };
-    $persistentStore.write(JSON.stringify({ ip, score, source, api, hasKey, ts: Math.floor(Date.now() / 1000) }), CONFIG.storeKeys.riskCache);
+    if (isStash) return { score, source };
+    $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, ip, score, source, api, hasKey, ts: Math.floor(Date.now() / 1000) }), CONFIG.storeKeys.riskCache);
     IPLog.log("风险评分已缓存: " + score + "% (" + source + ")");
     return { score, source };
   }
@@ -1011,29 +1044,28 @@ async function getRiskScore(ip) {
     if (!args.ipqsKey) return null;
     const data = await httpJSON(CONFIG.urls.ipqs(args.ipqsKey, ip));
     if (data?.success && data?.fraud_score !== undefined) return saveAndReturn(data.fraud_score, "IPQS");
-    IPLog.log("IPQS 失败: " + (data ? "success=" + data.success + " message=" + (data.message || "") : "请求失败"));
+    IPLog.log("IPQS 失败: " + (data ? "success=" + data.success + (args.maskIP === 2 ? "" : " message=" + (data.message || "")) : "请求失败"));
     return null;
   }
 
   async function tryProxyCheck() {
     const data = await getProxyCheck(ip);
     if (data?.[ip]?.risk !== undefined) return saveAndReturn(data[ip].risk, "ProxyCheck");
-    IPLog.log("ProxyCheck 失败: " + (data ? JSON.stringify(data).slice(0, 100) : "请求失败"));
+    IPLog.log("ProxyCheck 失败: " + (data ? "无有效评分" : "请求失败"));
     return null;
   }
 
   async function tryIPPure() {
     const info = await getIPPureInfo();
     // IPPure 查询访问者自身；不能把另一路出口的评分套到指定 IP 上。
-    if (isStash && stashCacheIP(info?.ip) !== ip) return null;
-    if (info?.fraudScore !== undefined) return saveAndReturn(info.fraudScore, "IPPure");
-    if (isStash) return null; // card HTML 没有可核验的目标 IP。
-    IPLog.log("IPPure /v1/info 无 fraudScore，回落到 /v1/card");
-    const html = await getIPPureCard();
-    if (html) {
-      const m = html.match(/(\d+)\s*%\s*(极度纯净|纯净|一般|微风险|一般风险|极度风险)/);
-      if (m) return saveAndReturn(Number(m[1]), "IPPure");
+    if (info && stashCacheIP(info.ip) === ip) {
+      const result = saveAndReturn(info.fraudScore, "IPPure");
+      if (result) return result;
     }
+    if (isStash) return null;
+    IPLog.log("IPPure /v1/info 未确认目标评分，回落到 /v1/card");
+    const card = await getIPPureCard(ip);
+    if (card?.score != null) return saveAndReturn(card.score, "IPPure");
     IPLog.log("IPPure 风险评分获取失败");
     return null;
   }
@@ -1078,10 +1110,10 @@ async function getIPType(ip) {
     try {
       const c = JSON.parse(cached);
       const age = Math.floor(Date.now() / 1000) - (c.ts || 0);
-      if (c.ip === ip && Number.isFinite(c.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
+      if (c.version === CONFIG.surgeCacheVersion && c.ip === ip && Number.isFinite(c.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
           complete(c.ipType, c.ipSrc)) {
         IPLog.log("IP 类型命中缓存: " + c.ipType + " | " + c.ipSrc + "，已缓存 " + age + "s");
-        IPLog.log("IPPure 地址族: 本次命中类型缓存，未请求接口；缓存未保存原响应 IP，无法确认");
+        IPLog.log("IPPure 地址族: 本次命中已核对目标 IP 的类型缓存");
         return { ipType: c.ipType, ipSrc: c.ipSrc };
       }
     } catch (e) {}
@@ -1089,7 +1121,7 @@ async function getIPType(ip) {
 
   function saveAndReturn(ipType, ipSrc) {
     if (complete(ipType, ipSrc) && !_ippureCardFailed) {
-      $persistentStore.write(JSON.stringify({ ip, ipType, ipSrc, ts: Math.floor(Date.now() / 1000) }), CONFIG.storeKeys.ipTypeCache);
+      $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, ip, ipType, ipSrc, ts: Math.floor(Date.now() / 1000) }), CONFIG.storeKeys.ipTypeCache);
     } else {
       IPLog.log("IP 类型、来源或请求未确认，仅展示本次结果（不缓存）");
     }
@@ -1100,39 +1132,25 @@ async function getIPType(ip) {
   const infoIP = stashCacheIP(info?.ip);
   IPLog.log("IPPure IP 对照: info=" + (infoIP ? maskIP(infoIP, args.maskIP) : "未取得 IP") +
     "; 面板出口IPv4=" + maskIP(ip, args.maskIP) + "; " + (infoIP ? (infoIP === ip ? "一致" : "不一致") : "无法确认"));
-  if (info && info.isResidential !== undefined) {
-    IPLog.log("IPPure /v1/info 返回 IP 类型数据");
-    return saveAndReturn(
-      info.isResidential ? "住宅 IP" : "机房 IP",
-      info.isBroadcast ? "广播 IP" : "原生 IP"
-    );
-  }
-  IPLog.log("IPPure /v1/info 未返回 IP 类型，回落到 /v1/card");
+  const matched = infoIP === ip ? info : null;
+  let ipType = typeof matched?.isResidential === "boolean" ? (matched.isResidential ? "住宅 IP" : "机房 IP") : null;
+  let ipSrc = typeof matched?.isBroadcast === "boolean" ? (matched.isBroadcast ? "广播 IP" : "原生 IP") : null;
+  if (ipType && ipSrc) return saveAndReturn(ipType, ipSrc);
 
-  const html = await getIPPureCard();
-  const cardIPs = typeof html === "string" ? [...new Set((html.match(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}/gi) || [])
-    .map(value => stashCacheIP(value)).filter(Boolean))].slice(0, 4) : [];
-  IPLog.log("IPPure /v1/card 正文 IP 候选: " + (cardIPs.length ? cardIPs.map(value =>
-    maskIP(value, args.maskIP) + " (" + (value.includes(":") ? "IPv6" : "IPv4") + ")").join(", ") : "未取得，无法确认地址族") +
-    "; 面板出口IPv4=" + maskIP(ip, args.maskIP));
-  if (html) {
-    const ipType = /住宅|[Rr]esidential/.test(html) ? "住宅 IP" : "机房 IP";
-    const ipSrc = /广播|[Bb]roadcast|[Aa]nnounced/.test(html) ? "广播 IP" : "原生 IP";
-    IPLog.log("IPPure /v1/card 抓取结果: " + ipType + " | " + ipSrc);
-    return saveAndReturn(ipType, ipSrc);
+  IPLog.log("IPPure /v1/info 未确认目标类型或来源，回落到 /v1/card");
+  const card = await getIPPureCard(ip);
+  ipType = ipType || card?.ipType;
+  ipSrc = ipSrc || card?.ipSrc;
+  if (!ipType) {
+    const pc = await getProxyCheck(ip);
+    const pcType = pc?.[ip]?.type;
+    if (typeof pcType === "string") {
+      if (/^(residential|wireless|mobile)$/i.test(pcType)) ipType = "住宅 IP";
+      if (/^(hosting|business|datacenter|data cent(?:er|re))$/i.test(pcType)) ipType = "机房 IP";
+      if (ipType) IPLog.log("ProxyCheck type 回退: " + pcType + " → " + ipType);
+    }
   }
-
-  // IPPure 全部失败后读取 ProxyCheck type；本轮已有请求则复用，否则发起一次。
-  const pc = await getProxyCheck(ip);
-  const pcType = pc?.[ip]?.type;
-  if (pcType) {
-    const ipType = /residential|wireless|mobile/i.test(pcType) ? "住宅 IP" : "机房 IP";
-    IPLog.log("ProxyCheck type 回退: " + pcType + " → " + ipType);
-    return saveAndReturn(ipType, "未知");
-  }
-
-  IPLog.log("IPPure/ProxyCheck 所有接口均失败");
-  return { ipType: "未知", ipSrc: "未知" };
+  return saveAndReturn(ipType || "未知", ipSrc || "未知");
 }
 
 // ==================== DNS 泄露检测 ====================
@@ -1182,7 +1200,7 @@ async function getTrafficStats() {
     IPLog.log("流量统计获取失败");
     return null;
   }
-  IPLog.log("流量统计原始数据: " + JSON.stringify(data).slice(0, 300));
+  if (args.maskIP !== 2) IPLog.log("流量统计原始数据: " + JSON.stringify(data).slice(0, 300));
 
   // Surge 返回 interface 为嵌套字典 { en0: {...}, pdp_ip0: {...}, lo0: {...} }
   let network = null;
@@ -1313,7 +1331,7 @@ function checkIPChange(localIP, outIP, outIPv6) {
     try { lastData = JSON.parse(lastEvent); } catch (e) {}
   }
 
-  if (lastData.complete === true && localIP === lastData.localIP && outIP === lastData.outIP && outIPv6 === lastData.outIPv6) {
+  if (lastData.version === CONFIG.surgeCacheVersion && lastData.complete === true && localIP === lastData.localIP && outIP === lastData.outIP && outIPv6 === lastData.outIPv6) {
     IPLog.log("网络信息未变化，跳过");
     return false;
   }
@@ -1457,7 +1475,7 @@ function buildOutboundSection(outIP, outIPv6, outInfo, maskMode, reverseDNS) {
   }
   lines.push(field("地区", displayGeo(outInfo?.country_code, "remote", outInfo?.city, outInfo?.region, geoLabel(outInfo))));
   lines.push(field("运营商", renderASNOrganization(outInfo)));
-  if (reverseDNS) lines.push(field("rDNS", reverseDNS));
+  if (reverseDNS) lines.push(field("rDNS", maskMode ? t("[已隐藏]") : reverseDNS));
   return lines;
 }
 
@@ -1522,7 +1540,9 @@ function sendNetworkChangeNotification({ localZh, policy, localIP, outIP, entran
     const leakedNames = [...new Set(dnsLeak.resolvers.filter(r => r.isChina).map(r => r.name))];
     bodyLines.push(t("⚠️ DNS 泄露!") + " " + leakedNames.join(", "));
   }
-  $notification.post(title, subtitle, bodyLines.join("\n"));
+  const body = bodyLines.join("\n");
+  $notification.post(maskMode === 2 ? redactAddresses(title, 2) : title, subtitle,
+    maskMode === 2 ? redactAddresses(body, 2) : body);
   IPLog.log("=== 已发送通知 ===");
 }
 
@@ -1804,7 +1824,7 @@ async function runStashTile() {
     ]);
     const localInfo = localGeo.info, localZh = localGeo.source !== "ipsb";
     const outInfo = outGeo.info, reverseDNS = outGeo.reverseDNS;
-    if (reverseDNS) IPLog.log("反向 DNS: " + reverseDNS);
+    if (reverseDNS) IPLog.log("反向 DNS: " + (args.maskIP ? t("[已隐藏]") : reverseDNS));
 
     // 请求完成后查询 recent，提高捕获概率；记录仍可能缺失，内部会重试并降级。
     const { policy, entranceIP } = await getPolicyAndEntrance();
@@ -1862,7 +1882,7 @@ async function runStashTile() {
       // 类型 / 来源或评分未知时不能记为已完成，否则相同 IP 的下次事件无法重试。
       if (!_ippureCardFailed && typeof riskInfo.score === "number" && Number.isFinite(riskInfo.score) && riskInfo.score >= 0 && riskInfo.score <= 100 &&
           ["住宅 IP", "机房 IP"].includes(ipType) && ["广播 IP", "原生 IP"].includes(ipSrc)) {
-        $persistentStore.write(JSON.stringify({ localIP, outIP, outIPv6, complete: true }), CONFIG.storeKeys.lastEvent);
+        $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, localIP, outIP, outIPv6, complete: true }), CONFIG.storeKeys.lastEvent);
       } else {
         IPLog.log("风险评分、类型或来源未确认，不保存事件完成记录，下次事件重新检测");
       }
