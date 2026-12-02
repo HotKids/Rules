@@ -5,7 +5,7 @@ Surge RULE-SET 同步脚本
 功能：
 1. 统一下载 sync-rules.txt 规则与模块，再生成各自的产物
 2. 地区合集 ↔ 独立子项双向同步
-3. 独立子项 → 重建 Streaming.list
+3. 按 ### 标签双向同步独立子项和本地合集，保留手写分节
 4. Surge → QX / Clash / sing-box 格式转换（# >> Clash 条目已由 Step 1 直接写入，跳过）
 5. 按生成归属与内容指纹清理已删除来源的产物
 """
@@ -22,6 +22,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from _common import write_if_changed, prefetch_urls
+from mixed_history import read_mixed_history
+from mixed_sections import MixedSections
 from module_convert import GENERATED_HEADER, module_targets, merge_modules, render_surge, render_stash, apply_stash_ca, _rule_parts
 from config_sync.parser import parse_surge_profile
 from qx_scripts import prepare_qx_modules
@@ -243,7 +245,19 @@ def _member_sections(stems):
     return owners
 
 
-def _extract_members(path, regions, *, remove_missing=False):
+def _extract_members(path, regions, *, remove_missing=False, staged=None):
+    """Stage member updates in memory when requested. A None value means deletion."""
+    def update(member, content):
+        if staged is not None:
+            if content is None or member.read_bytes() != content.encode("utf-8"):
+                staged[member] = content
+                return True
+            return False
+        if content is None:
+            member.unlink()
+            return True
+        return write_if_changed(member, content)
+
     owners = _member_sections(regions)
     contents: dict[str, list[str]] = {}
     for heading, lines in parse_sections(path.read_text(encoding="utf-8")).items():
@@ -252,7 +266,9 @@ def _extract_members(path, regions, *, remove_missing=False):
             continue  # aggregate-only section
         if stem in contents:
             contents[stem].append("")
-        contents.setdefault(stem, []).extend(lines)
+        contents.setdefault(stem, []).extend(line for line in lines
+                                             if not is_local_aggregate_tag(line)
+                                             and not STREAMING_PLACEHOLDER_RE.fullmatch(line.strip()))
     for stem, lines in contents.items():
         out_lines = _inject_placeholder(lines, regions[stem])
         other_tags = [line for line in (read_standalone(stem) or "").splitlines()
@@ -260,7 +276,7 @@ def _extract_members(path, regions, *, remove_missing=False):
         if other_tags:
             index = next(i for i, line in enumerate(out_lines) if STREAMING_PLACEHOLDER_RE.match(line.strip()))
             out_lines[index + 1:index + 1] = other_tags
-        if write_if_changed(SURGE_DIR / f"{stem}.list", "\n".join(out_lines) + "\n"):
+        if update(SURGE_DIR / f"{stem}.list", "\n".join(out_lines) + "\n"):
             print(f"  ✓ {path.name} → {stem}.list")
     missing = regions.keys() - contents.keys() if remove_missing else set()
     if missing:
@@ -277,12 +293,13 @@ def _extract_members(path, regions, *, remove_missing=False):
         for stem in missing:
             member = SURGE_DIR / f"{stem}.list"
             if member in shared:
-                lines = member.read_text(encoding="utf-8").splitlines(keepends=True)
-                write_if_changed(member, "".join(line for line in lines
-                                 if not STREAMING_PLACEHOLDER_RE.fullmatch(line.strip())))
+                lines = member.read_bytes().decode("utf-8").splitlines(keepends=True)
+                update(member, "".join(line for line in lines
+                                       if not STREAMING_PLACEHOLDER_RE.fullmatch(line.strip())))
             else:
-                member.unlink()
+                update(member, None)
             print(f"  ✓ {path.name} 移除成员 {stem}")
+    return missing
 
 
 def _streaming_sections(text: str) -> dict[str, list[str]]:
@@ -378,7 +395,7 @@ def _assert_no_prior_streaming_edits(base, changed, aggregates, placeholders):
                              "请重跑原失败任务，或先对齐合集与成员，未执行覆盖")
 
 
-def _extract_streaming_edits(*, prechecked: bool = False) -> list[tuple[Path, list[str], set[str]]]:
+def _extract_streaming_edits(*, prechecked: bool = False, staged=None) -> list[tuple[Path, list[str], set[str]]]:
     """Streaming 三层双向同步：总合集 ↔ 地区合集 ↔ 独立子项，以独立子项为枢纽。
 
     同步方向由 push 完整范围与工作区改动决定（本地可用 SYNC_BASE_SHA）：
@@ -452,19 +469,22 @@ def _extract_streaming_edits(*, prechecked: bool = False) -> list[tuple[Path, li
             _assert_consistent_aggregate(path, stems)
 
     # ── 阶段一：将"被直接编辑的上层合集"落实到独立子项 ──────────────────
+    removed = set()
     if streaming_changed and not member_changed and not any_reg_changed:
         print("  [方向] 总合集 → 独立子项")
-        _extract_members(streaming_path, all_regions)
+        _extract_members(streaming_path, all_regions, staged=staged)
     else:
         for name, (path, stems, region) in regionals.items():
             existing = [s for s in stems if (SURGE_DIR / f"{s}.list").exists()]
             if region in changed_regions and existing and not any(
                     rel(SURGE_DIR / f"{s}.list") in changed for s in existing):
                 print(f"  [方向] {name} → 独立子项")
-                _extract_members(path, dict.fromkeys(existing, region), remove_missing=True)
+                removed.update(_extract_members(path, dict.fromkeys(existing, region),
+                                                remove_missing=True, staged=staged))
 
     # Keep the old ownership while the member files may still be regenerated.
-    active = scan_streaming_placeholders()
+    active = {region: [stem for stem in members if stem not in removed]
+              for region, members in placeholders.items()}
     rebuilds = [(path, active.get(region, []), owned_before[region])
                 for path, _, region in regionals.values()]
     active_stems = sorted({stem for members in active.values() for stem in members})
@@ -575,106 +595,24 @@ def is_local_aggregate_tag(line: str) -> bool:
     return local_aggregate_target(line) is not None
 
 
-def _render_mixed_rules(target, original, sources, known_paths):
-    """Keep the existing section order, separators and unmanaged sections verbatim."""
-    new_line = "\r\n" if "\r\n" in original else "\n"
-    boundary = re.search(r"^" + re.escape(LOCAL_RULES_BOUNDARY) + r"(?:\r?\n|$)", original, re.M)
-    if original.startswith("### fork from ") and not boundary:
-        raise ValueError(f"Missing local rules boundary in upstream target {target}")
-    start = boundary.end() if boundary else 0
-    prefix, local = original[:start], original[start:]
-    def is_tag(line):
-        return (STREAMING_PLACEHOLDER_RE.fullmatch(line.strip()) or
-                local_aggregate_target(line, known_paths) is not None)
-
-    prepared = []
-    for path, content in sources.items():
-        lines = [s for s in content.splitlines()
-                 if not is_tag(s) and s.strip() != LOCAL_RULES_BOUNDARY and not s.startswith("### fork from ")]
-        if not any(s.strip() and not s.lstrip().startswith(("#", "//", ";")) for s in lines):
-            raise ValueError(f"Empty aggregate source: {path}")
-        title = "Google" if (target.stem, path.stem) == ("GenAI", "Gemini") else path.stem
-        first = next((i for i, s in enumerate(lines) if re.match(r"^# (?:> )?[^># \t]", s)), None)
-        source_title = re.sub(r"^# (?:> )?", "", lines[first]).strip() if first is not None else ""
-        prepared.append((title, source_title, first, lines))
-
-    # Prefer the level with matching service names. A plain '# Description' may precede flat '# >' sections.
-    by_style = {"# ": set(), "# > ": set()}
-    for style, text in re.findall(r"^(# (?:> )?)([^># \t\r\n][^\r\n]*)", local, re.M):
-        by_style[style].add(text.strip())
-    preferred = {item[0] for item in prepared}
-    aliases = {item[1] for item in prepared}
-    def score(style):
-        names = by_style[style]
-        return len(names & preferred), len(names & aliases)
-
-    flat, plain = "# > ", "# "
-    if score(plain) == score(flat) == (0, 0):
-        # One plain introduction followed by product sections is a common flat-list layout.
-        heading = plain if by_style[plain] and (not by_style[flat] or len(by_style[plain]) > 1) else flat
-    else:
-        heading = max((plain, flat), key=score)
-    parts = re.split(r"(^" + re.escape(heading) + r"[^># \t\r\n][^\r\n]*(?:\r?\n|$))", local, flags=re.M)
-    names = by_style[heading]
-    bodies = {}
-    for title, source_title, first, lines in prepared:
-        if first is not None:
-            if title not in names and source_title in names:
-                title = source_title
-            if source_title == title:
-                del lines[first]
-        if title in bodies:
-            raise ValueError(f"Multiple sources for {target.name} section {title}")
-        body = []
-        for line in lines:
-            if line.startswith("# > ") and heading == "# > ":
-                line = "# >> " + line[4:]
-            elif line.startswith("# ") and not line.startswith("# >"):
-                line = "// " + line[2:]
-            body.append(line)
-        bodies[title] = new_line.join(body).strip("\r\n")
-
-    used = set()
-    for i in range(1, len(parts), 2):
-        title = parts[i][len(heading):].strip()
-        if title not in bodies:
-            continue
-        if title in used:
-            raise ValueError(f"Repeated section in {target}: {title}")
-        used.add(title)
-        old = parts[i + 1]
-        own_tags = [line for line in old.splitlines() if is_tag(line)]
-        separator = re.search(r"(?:^[ \t]*\r?\n)*\Z", old, flags=re.M)[0]
-        if not parts[i].endswith("\n"):
-            parts[i] += new_line
-        parts[i + 1] = new_line.join([*own_tags, bodies[title]]) + new_line + separator
-
-    result = prefix + "".join(parts)
-    for title in sorted(bodies.keys() - used):
-        if result and not result.endswith(new_line):
-            result += new_line
-        if result and not result.endswith(new_line * 2):
-            result += new_line
-        result += heading + title + new_line + bodies[title] + new_line
-    return result
-
-
-def sync_mixed_rules(rules=None) -> None:
-    """Discover marked members once, then build every aggregate from leaves to roots."""
-    paths = sorted(SURGE_DIR.rglob("*.list"))
-    known_paths = set(paths)
+def _mixed_texts():
     texts = {}
-    graph = defaultdict(list)
-    domainsets = {SURGE_DIR / (e["name"] + ".list") for e in (rules or {}).get("surge_domainset", [])}
-    for path in paths:
+    for path in sorted(SURGE_DIR.rglob("*.list")):
         if path.is_symlink() or not path.resolve().is_relative_to(SURGE_DIR.resolve()):
             raise ValueError(f"Unsafe aggregate source: {path}")
         texts[path] = path.read_bytes().decode("utf-8")
+    return texts
+
+
+def _mixed_graph(texts, rules):
+    graph = defaultdict(list)
+    domainsets = {SURGE_DIR / (e["name"] + ".list") for e in (rules or {}).get("surge_domainset", [])}
+    for path, text in texts.items():
         if path.parent == SURGE_DIR and re.fullmatch(r"Streaming(?:_[A-Z]+)?", path.stem):
             continue
         targets = set()
-        for line in texts[path].splitlines():
-            target = local_aggregate_target(line, known_paths)
+        for line in text.splitlines():
+            target = local_aggregate_target(line, texts)
             if target is None:
                 continue
             if target in targets:
@@ -683,16 +621,109 @@ def sync_mixed_rules(rules=None) -> None:
                 raise ValueError(f"Cannot mix DOMAIN-SET and RULE-SET: {path.name} → {target.name}")
             targets.add(target)
             graph[target].append(path)
+    return graph
 
-    # TopologicalSorter validates the graph before any local target is written.
-    planned = {}
-    for target in TopologicalSorter(graph).static_order():
-        if target in graph:
-            sources = {path: planned.get(path, texts[path]) for path in graph[target]}
-            planned[target] = _render_mixed_rules(target, texts[target], sources, known_paths)
-    for path, content in planned.items():
-        if content != texts[path] and write_if_changed(path, content):
-            print(f"  ✓ 独立子项 → {path.name}")
+
+def _mixed_layout(target, texts, sources):
+    def is_tag(line):
+        return STREAMING_PLACEHOLDER_RE.fullmatch(line.strip()) or local_aggregate_target(line, texts) is not None
+    return MixedSections(target, texts[target], {p: texts[p] for p in sources}, is_tag, LOCAL_RULES_BOUNDARY)
+
+
+def _merge_upstream_tail(layout, member, section, before, current):
+    """Apply a local edit without rolling back a concurrently refreshed upstream prefix."""
+    delimiter = re.compile(r"^" + re.escape(LOCAL_RULES_BOUNDARY) + r"(?:\r?\n|$)", re.M)
+    old_boundary = delimiter.search(before)
+    new_boundary = delimiter.search(current)
+    if not old_boundary or not new_boundary:
+        raise ValueError(f"{member.name}: 上游镜像不接受从合集回写")
+    desired = layout.restore(member, section, before)
+    local = desired[old_boundary.end():]
+    if current[new_boundary.end():] not in (before[old_boundary.end():], local):
+        raise ValueError(f"{member.name}: 本地分节有不同修改，未执行覆盖")
+    return current[:new_boundary.end()] + local
+
+
+def _project_parent_edits(current, baseline, graph, order, rules):
+    """Propagate edited sections down the graph in memory before rebuilding any output."""
+    if baseline is None:
+        return
+    previous = _mixed_graph(baseline, None)
+    upstream = {SURGE_DIR / (entry["name"] + ".list")
+                for kind in ("surge", "surge_domainset") for entry in (rules or {}).get(kind, [])}
+    for target in reversed(order):
+        if target not in graph or target not in baseline:
+            continue
+        new_members = set(graph[target]).difference(previous.get(target, ()))
+        old_target = baseline[target]
+        if new_members and old_target != current[target] and (
+                not old_target.startswith("### fork from ") or LOCAL_RULES_BOUNDARY in old_target.splitlines()):
+            # Adding a tag adopts a matching handwritten section. Never discard a
+            # concurrent edit to that section when the new member supplies different rules.
+            layout = _mixed_layout(target, current, graph[target])
+            old_bodies, new_bodies = layout.sections(old_target), layout.sections()
+            for member in sorted(new_members):
+                if old_bodies[member] != new_bodies[member] and new_bodies[member] != layout.member_body(member):
+                    raise ValueError(f"{target.name} / {member.name}: 新增标签与分节修改冲突")
+        if target not in previous:
+            continue
+        layout = _mixed_layout(target, baseline, previous[target])
+        old = layout.sections()
+        edited = layout.sections(current[target])
+        for member in graph[target]:
+            if member not in old:
+                continue
+            old_section = old[member]
+            section = edited[member]
+            if old_section is None and section is None and not os.environ.get("SYNC_EVENT_NAME"):
+                continue  # Initialize locally authored, unbuilt targets.
+            was = layout.member_body(member)
+            now = layout.member_body(member, current[member])
+            if section == now:
+                continue  # Both edits agree, or a pending edit was already reconciled.
+            if old_section != was:
+                raise ValueError(f"{target.name} / {member.name}: 先前的分节修改尚未同步，"
+                                 "请重跑原 push 或对齐两侧内容")
+            if section == old_section:
+                continue  # Only the source changed; the forward pass will rebuild this section.
+            if section is None:
+                raise ValueError(f"{target.name}: 删除或改名 {member.name} 分节前，请移除成员标签")
+            if member in upstream:
+                current[member] = _merge_upstream_tail(layout, member, section, baseline[member], current[member])
+            elif now == was:
+                current[member] = layout.restore(member, section, current[member])
+            else:
+                raise ValueError(f"{target.name} / {member.name}: 同一分节有不同修改，未执行覆盖")
+
+
+def _mixed_plan(texts, baseline, rules, *, forward=True):
+    graph = _mixed_graph(texts, rules)
+    order = tuple(TopologicalSorter(graph).static_order())
+    planned = dict(texts)
+    _project_parent_edits(planned, baseline, graph, order, rules)
+    if forward:
+        for target in order:
+            if target in graph:
+                planned[target] = _mixed_layout(target, planned, graph[target]).render()
+    return {path: text for path, text in planned.items() if text != texts[path]}
+
+
+def sync_mixed_rules(rules=None, *, baseline=None, staged=None):
+    texts = _mixed_texts()
+    if baseline is None:
+        baseline = read_mixed_history(REPO_ROOT, SURGE_DIR, texts)
+    combined = dict(staged or {})
+    for path, content in combined.items():
+        if content is None:
+            texts.pop(path, None)
+        else:
+            texts[path] = content
+    combined.update(_mixed_plan(texts, baseline, rules))
+    for path, content in combined.items():
+        if content is None:
+            path.unlink()
+        elif write_if_changed(path, content):
+            print(f"  ✓ 标签分节同步 → {path.name}")
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -1741,6 +1772,11 @@ def main():
     _check_idle_streaming()
 
     rules = parse_sync_rules()
+    # Read the push baseline before upstream refreshes or Streaming extraction.
+    # Check direct edits early; reconcile again against the final inputs below.
+    initial = _mixed_texts()
+    baseline = read_mixed_history(REPO_ROOT, SURGE_DIR, initial)
+    _mixed_plan(initial, baseline, rules, forward=False)
     urls = [entry["url"] for section in ("surge", "surge_domainset", "clash", "module")
             for entry in rules.get(section, [])]
     # Complete one deduplicated batch before any rule or module output is written.
@@ -1761,9 +1797,10 @@ def main():
 
     # Apply direct aggregate edits once, then use the final member files for both
     # Streaming levels. A member can itself be built from other tagged sources.
-    rebuilds = _extract_streaming_edits(prechecked=True)
+    staged = {}
+    rebuilds = _extract_streaming_edits(prechecked=True, staged=staged)
+    sync_mixed_rules(rules, baseline=baseline, staged=staged)
     normalize_local_surge_cidrs()
-    sync_mixed_rules(rules)
     _finish_streaming(rebuilds)
 
     # Step 4: Surge → QX / Clash / sing-box

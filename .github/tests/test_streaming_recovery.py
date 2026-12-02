@@ -281,7 +281,12 @@ class StreamingRecoveryTests(unittest.TestCase):
 class RulesBatchTests(unittest.TestCase):
     def setUp(self):
         self.r = load_generator()
-        self.rules = {'surge': [{'url': 'https://example.invalid/rule'}],
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.r.REPO_ROOT = Path(temp.name)
+        self.r.SURGE_DIR = self.r.REPO_ROOT / 'Surge/RULE-SET'
+        self.r.SURGE_DIR.mkdir(parents=True)
+        self.rules = {'surge': [{'url': 'https://example.invalid/rule', 'name': 'Fixture'}],
                       'surge_domainset': [], 'clash': [],
                       'module': [{'url': 'https://example.invalid/module'}]}
 
@@ -312,7 +317,7 @@ class RulesBatchTests(unittest.TestCase):
         parse.assert_called_once_with()
         download.assert_called_once()
         self.assertEqual(events, ['download', 'rules', 'modules'])
-        streaming.assert_called_once_with(prechecked=True)
+        streaming.assert_called_once_with(prechecked=True, staged={})
         convert.assert_called_once_with(self.rules)
         cleanup.assert_called_once_with(self.rules)
 
