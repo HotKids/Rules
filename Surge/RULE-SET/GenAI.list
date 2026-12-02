@@ -113,7 +113,7 @@ DOMAIN-SUFFIX,makersuite.google.com
 DOMAIN,aistudio.google.com
 DOMAIN,alkalicore-pa.clients6.google.com
 DOMAIN,alkalimakersuite-pa.clients6.google.com
-# > Google Colab
+# > Colab
 DOMAIN-SUFFIX,colab.dev
 DOMAIN,colab.new
 # > DeepMind
@@ -126,6 +126,7 @@ DOMAIN-SUFFIX,generativelanguage.googleapis.com
 DOMAIN,ai.google.dev
 DOMAIN,bard.google.com
 DOMAIN,gemini.google.com
+DOMAIN,robinfrontend-pa.googleapis.com
 # > NotebookLM
 DOMAIN-KEYWORD,notebooklm.google
 # > Search Labs

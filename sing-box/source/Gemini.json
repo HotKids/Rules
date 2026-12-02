@@ -9,7 +9,8 @@
         "alkalimakersuite-pa.clients6.google.com",
         "bard.google.com",
         "colab.new",
-        "gemini.google.com"
+        "gemini.google.com",
+        "robinfrontend-pa.googleapis.com"
       ]
     },
     {
