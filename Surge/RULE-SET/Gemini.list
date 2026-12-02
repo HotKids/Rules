@@ -19,6 +19,7 @@ DOMAIN-SUFFIX,generativelanguage.googleapis.com
 DOMAIN,ai.google.dev
 DOMAIN,bard.google.com
 DOMAIN,gemini.google.com
+DOMAIN,robinfrontend-pa.googleapis.com
 # > NotebookLM
 DOMAIN-KEYWORD,notebooklm.google
 # > Search Labs
