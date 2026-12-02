@@ -652,17 +652,20 @@ def _project_parent_edits(current, baseline, graph, order, rules):
     upstream = {SURGE_DIR / (entry["name"] + ".list")
                 for kind in ("surge", "surge_domainset") for entry in (rules or {}).get(kind, [])}
     for target in reversed(order):
-        if target not in graph or target not in baseline:
+        if target not in graph:
             continue
         new_members = set(graph[target]).difference(previous.get(target, ()))
-        old_target = baseline[target]
+        old_target = baseline.get(target, "")
+        initial_target = baseline.get(target, current[target])
         if new_members and old_target != current[target] and (
-                not old_target.startswith("### fork from ") or LOCAL_RULES_BOUNDARY in old_target.splitlines()):
+                not initial_target.startswith("### fork from ") or LOCAL_RULES_BOUNDARY in initial_target.splitlines()):
             # Adding a tag adopts a matching handwritten section. Never discard a
             # concurrent edit to that section when the new member supplies different rules.
             layout = _mixed_layout(target, current, graph[target])
             old_bodies, new_bodies = layout.sections(old_target), layout.sections()
             for member in sorted(new_members):
+                if target not in baseline and not new_bodies[member]:
+                    continue  # A new empty section is a placeholder for its first projection.
                 if old_bodies[member] != new_bodies[member] and new_bodies[member] != layout.member_body(member):
                     raise ValueError(f"{target.name} / {member.name}: 新增标签与分节修改冲突")
         if target not in previous:

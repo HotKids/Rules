@@ -221,6 +221,29 @@ class MixedDirectionTests(unittest.TestCase):
         self.commit('Add the first member while the catalog is also edited')
         self.assert_conflict(base=base)
 
+    def test_new_target_preserves_handwritten_input_when_member_is_first_linked(self):
+        self.edit('Meta', 'DOMAIN,independent.example', '### Catalog\nDOMAIN,independent.example')
+        self.write('Catalog', '# > Meta\nDOMAIN,handwritten.example\n')
+        self.commit('Create a new target with different rules for the same section')
+        self.assert_conflict()
+        self.write('Catalog', '# > Meta\n// retain this note\n')
+        self.commit('Keep only the handwritten note')
+        self.assert_conflict()
+
+    def test_new_targets_accept_missing_empty_or_matching_member_sections(self):
+        rule = 'DOMAIN,independent.example\n'
+        targets = {'Missing': '## Catalog\n', 'Empty': '# > Meta\n  \n',
+                   'Matching': '# > Meta\n' + rule}
+        self.write('Meta', ''.join('### ' + name + '\n' for name in targets) + rule)
+        for name, initial in targets.items():
+            self.write(name, initial)
+        self.commit('Initialize three new catalogs')
+        self.sync()
+        for name in targets:
+            with self.subTest(name=name):
+                self.assertEqual(self.read(name).count(rule), 1)
+                self.assertIn('# > Meta\n', self.read(name))
+
     def test_schedule_and_later_unrelated_push_do_not_discard_a_pending_parent_edit(self):
         self.edit('GenAI', 'old.example', 'pending.example')
         pending = self.commit('Aggregate edit whose workflow has not published')
