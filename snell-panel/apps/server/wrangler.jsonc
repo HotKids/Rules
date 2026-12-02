@@ -22,7 +22,7 @@
   ],
   "vars": {
     "SNELL_V5_VERSION": "v5.0.1",
-    "SNELL_V6_VERSION": "v6.0.0b4",
+    "SNELL_V6_VERSION": "v6.0.0",
     "ENVIRONMENT": "production"
   },
   // Bundle the provisioner as a text module so GET /install.sh can serve it.

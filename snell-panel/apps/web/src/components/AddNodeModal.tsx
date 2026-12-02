@@ -9,7 +9,7 @@ import {
   Switch,
   TextField,
 } from "@heroui/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DEFAULT_SS2022_METHOD,
   SS2022_METHODS,
@@ -38,6 +38,14 @@ export function AddNodeModal({
   const [port, setPort] = useState("");
   const [tfo, setTfo] = useState(true);
   const [error, setError] = useState("");
+
+  const { data: builds } = useQuery({
+    queryKey: ["snell-versions"],
+    queryFn: api.versions,
+    enabled: isOpen && protocol === "snell",
+  });
+  const v6Label = builds?.v6 ? `V6 (${builds.v6})` : "V6";
+  const v5Label = builds?.v5 ? `V5 (${builds.v5})` : "V5";
 
   function reset() {
     setProtocol("snell");
@@ -125,12 +133,12 @@ export function AddNodeModal({
                   </Select.Trigger>
                   <Select.Popover>
                     <ListBox>
-                      <ListBox.Item id="6" textValue="V6">
-                        V6 (latest beta)
+                      <ListBox.Item id="6" textValue={v6Label}>
+                        {v6Label}
                         <ListBox.ItemIndicator />
                       </ListBox.Item>
-                      <ListBox.Item id="5" textValue="V5">
-                        V5 (stable)
+                      <ListBox.Item id="5" textValue={v5Label}>
+                        {v5Label}
                         <ListBox.ItemIndicator />
                       </ListBox.Item>
                     </ListBox>

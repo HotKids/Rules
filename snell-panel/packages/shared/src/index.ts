@@ -231,7 +231,7 @@ export interface RegisterResponse {
 }
 
 export interface SnellVersionsResponse {
-  /** Exact "latest" build per family, e.g. "v5.0.1" / "v6.0.0b4". */
+  /** Configured build per protocol family, e.g. "v5.0.1" / "v6.0.0". */
   v5: string;
   v6: string;
 }

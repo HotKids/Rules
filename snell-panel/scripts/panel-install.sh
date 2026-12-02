@@ -68,7 +68,7 @@ norm(){
   case "$PROTO" in ss|shadowsocks|shadowsocks-rust) PROTO=ss2022;; snell|ss2022);; *) die "Unsupported protocol: $PROTO";; esac
   if [ "$PROTO" = snell ]; then
     VER=${VER:-6}; [ "$VER" = 5 ] || [ "$VER" = 6 ] || die "Snell version must be 5 or 6"
-    [ -n "$SNVER" ] || { [ "$VER" = 6 ] && SNVER=v6.0.0b4 || SNVER=v5.0.1; }
+    [ -n "$SNVER" ] || { [ "$VER" = 6 ] && SNVER=v6.0.0 || SNVER=v5.0.1; }
   else
     VER=2022; METHOD=${METHOD:-2022-blake3-aes-128-gcm}
     case "$METHOD" in 2022-blake3-aes-128-gcm|2022-blake3-aes-256-gcm|2022-blake3-chacha20-poly1305|2022-blake3-chacha8-poly1305);; *) die "Unsupported SS2022 method: $METHOD";; esac
@@ -177,11 +177,20 @@ meta(){
 metaget(){ [ -f "$1" ] && grep "^$2=" "$1"|head -1|cut -d= -f2- || true; }
 detect(){ [ -f "$SSMETA" ] || [ -f "$SSUNIT" ] && { echo ss2022; return; }; [ -f "$SNMETA" ] || [ -f "$SNUNIT" ] && { echo snell; return; }; echo snell; }
 
-verify_install(){ [ -n "$API" ] && [ -n "$ID" ] && [ -n "$TOKEN" ] || return 0; curl -fsS "$API/api/nodes/$ID/verify-token?token=$TOKEN" >/dev/null; }
+verify_install(){
+  [ -n "$API" ] && [ -n "$ID" ] && [ -n "$TOKEN" ] || return 0
+  local response success='^[[:space:]]*\{[[:space:]]*"ok"[[:space:]]*:[[:space:]]*true[[:space:]]*\}[[:space:]]*$'
+  response=$(curl -fsS -w '\n%{http_code}' "$API/api/nodes/$ID/verify-token?token=$TOKEN") || return $?
+  [[ ${response##*$'\n'} == 200 && ${response%$'\n'*} =~ $success ]]
+}
+notify_failed(){
+  [ -n "$API" ] && [ -n "$ID" ] && [ -n "$TOKEN" ] &&
+    curl -fsS -m 15 -X POST "$API/api/nodes/$ID/install-failed?token=$TOKEN" \
+      -H "Content-Type: application/json" -d "{\"error\":\"$(esc "$1")\"}" >/dev/null 2>&1 || true
+}
 report_failed(){
-  rc=$?; [ "$rc" -eq 0 ] && return 0
-  msg=$(esc "install failed at line ${BASH_LINENO[0]} with exit code $rc")
-  [ -n "$API" ] && [ -n "$ID" ] && [ -n "$TOKEN" ] && curl -fsS -X POST "$API/api/nodes/$ID/install-failed?token=$TOKEN" -H "Content-Type: application/json" -d "{\"error\":\"$msg\"}" >/dev/null 2>&1 || true
+  local rc=$?; [ "$rc" -eq 0 ] && return 0
+  notify_failed "install failed at line ${BASH_LINENO[0]} with exit code $rc"
   exit "$rc"
 }
 register(){
@@ -189,7 +198,7 @@ register(){
   mj= ij=; [ "$PROTO" = ss2022 ] && mj=",\"method\":\"$(esc "$METHOD")\""; [ -n "$IP" ] && ij=",\"ip\":\"$(esc "$IP")\""
   data="{\"protocol\":\"$PROTO\",\"port\":$PORT,\"psk\":\"$(esc "$PSK")\",\"version\":\"$VER\"$mj$ij}"
   # 捕获响应以取出长期心跳 token（register 成功才会返回）；curl -f 保证 HTTP 错误时非零退出
-  resp=$(curl -fsS -X POST "$API/api/nodes/$ID/register?token=$TOKEN" -H "Content-Type: application/json" -d "$data")
+  resp=$(curl -fsS -X POST "$API/api/nodes/$ID/register?token=$TOKEN" -H "Content-Type: application/json" -d "$data") || return $?
   HB_TOKEN=$(printf %s "$resp" | grep -o '"heartbeat_token":"[^"]*"' | head -1 | cut -d'"' -f4)
   HB_INTERVAL=$(printf %s "$resp" | grep -o '"heartbeat_interval":[0-9]*' | head -1 | cut -d: -f2)
 }
@@ -257,20 +266,88 @@ uninstall_node(){
   systemctl daemon-reload; remove_heartbeat; del_panel; ok "Removed $PROTO"
 }
 
-upgrade_node(){
-  root; PROTO=snell; VER=6; norm; deps; [ -f "$SNCONF" ] || die "No Snell config at $SNCONF"
-  PORT=$(grep -E '^[[:space:]]*listen' "$SNCONF"|head -1|sed -E 's/.*:([0-9]+).*/\1/')
-  PSK=$(grep -E '^[[:space:]]*psk' "$SNCONF"|head -1|cut -d= -f2-|tr -d ' ')
-  [ -n "$PORT" ] && [ -n "$PSK" ] || die "Could not read existing Snell port/psk"
-  IP=${IP:-$(metaget "$SNMETA" report_ip)}; ID=${ID:-$(metaget "$SNMETA" node_id)}; API=${API:-$(metaget "$SNMETA" api_url)}
-  backup "$SNBIN"; backup "$SNCONF"; backup "$SNUNIT"; dl_snell; write_conf; write_unit; systemctl restart "$SNSVC"; openport "$PORT" tcp; meta
-  # 注册失败不能吞掉：VPS 已是 V6，但面板仍记 V5，订阅会给 V6 服务器下发 V5 协议导致断连。
-  if [ -n "$TOKEN" ]; then register || die "Snell 已升级到 V6，但向面板注册失败（token 可能已过期）；面板仍显示旧版本，请在面板重试升级或手动更新该节点"; setup_heartbeat; fi
-  ok "Upgraded Snell to V6"
-}
-
 status_node(){ [ -n "$PROTO" ] || { systemctl status "$SNSVC" --no-pager || true; systemctl status "$SSSVC" --no-pager || true; exit 0; }; norm; [ "$PROTO" = ss2022 ] && systemctl status "$SSSVC" --no-pager || systemctl status "$SNSVC" --no-pager; }
 restart_node(){ root; [ -n "$PROTO" ] || PROTO=$(detect); norm; [ "$PROTO" = ss2022 ] && systemctl restart "$SSSVC" || systemctl restart "$SNSVC"; ok "Restarted $PROTO"; }
+
+# Write the migrated INI to the supplied staging file; return the panel's single
+# advertised port and PSK separately so multi-address listen directives stay intact.
+stage_v6_config(){
+  awk -v output="$2" '
+    function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+    function finish_section() {
+      if (in_server && !has_preference) print "dns-ip-preference = default" > output
+    }
+    /^[[:space:]]*\[[^]]+\][[:space:]]*([#;].*)?$/ {
+      finish_section()
+      header = trim($0); sub(/\].*$/, "]", header)
+      in_server = (tolower(header) == "[snell-server]")
+      if (in_server) sections++
+    }
+    in_server && /^[[:space:]]*[[:alnum:]_-]+[[:space:]]*=/ {
+      eq = index($0, "=")
+      key = tolower(trim(substr($0, 1, eq - 1)))
+      value = trim(substr($0, eq + 1))
+      if (key == "obfs" || key == "obfs-opts" || key == "ipv6") {
+        if (match(value, /[[:space:]]+[#;]/)) print trim(substr(value, RSTART)) > output
+        next
+      }
+      if (key == "dns-ip-preference") has_preference = 1
+      if (key == "listen" && port == "") {
+        sub(/[[:space:]]+[#;].*$/, "", value)
+        sub(/,.*/, "", value)
+        if (value ~ /:[0-9]+[[:space:]]*$/) { sub(/^.*:/, "", value); port = trim(value) }
+      }
+      if (key == "psk") {
+        sub(/[[:space:]]+[#;].*$/, "", value)
+        psk = value
+      }
+    }
+    { print $0 > output }
+    END {
+      finish_section()
+      if (sections != 1 || psk == "" || port + 0 < 1 || port + 0 > 65535) exit 1
+      print port + 0
+      print psk
+    }
+  ' "$1"
+}
+
+finish_upgrade(){
+  local rc=$1 staged=$2 pending=$3
+  if [ -n "$staged" ]; then rm -f -- "$staged" || true; fi
+  if [ "$rc" -ne 0 ] && [ "$pending" = true ]; then
+    notify_failed "upgrade failed with exit code $rc"
+  fi
+  exit "$rc"
+}
+
+upgrade_node() (
+  local PROTO=snell VER=6 panel_args="${TOKEN}${API}${ID}" config staged= values pending=false
+  root; norm
+  [ -f "$SNCONF" ] || die "No Snell config at $SNCONF"
+  IP=${IP:-$(metaget "$SNMETA" report_ip)}; ID=${ID:-$(metaget "$SNMETA" node_id)}; API=${API:-$(metaget "$SNMETA" api_url)}
+  trap 'finish_upgrade "$?" "$staged" "$pending"' EXIT
+  if [ -n "$panel_args" ]; then
+    need --token "$TOKEN"; need --api-url "$API"; need --node-id "$ID"
+    verify_install || die "Upgrade token verification failed"
+    pending=true
+  fi
+  config=$(readlink -f -- "$SNCONF")
+  staged=$(mktemp -- "${config}.upgrade.XXXXXX")
+  values=$(stage_v6_config "$config" "$staged") || die "Invalid [snell-server] listen or psk in $SNCONF"
+  PORT=${values%%$'\n'*}; PSK=${values#*$'\n'}
+  deps
+  backup "$SNBIN"; backup "$config"; backup "$SNUNIT"
+  dl_snell; mv -f -- "$staged" "$config"; write_unit
+  systemctl restart "$SNSVC"; systemctl is-active --quiet "$SNSVC"; openport "$PORT" tcp; meta
+  # 注册失败不能吞掉：VPS 已是 V6，但面板仍记 V5，订阅会给 V6 服务器下发 V5 协议导致断连。
+  if [ -n "$TOKEN" ]; then
+    register || die "Snell 已升级到 V6，但向面板注册失败（token 可能已过期）；面板仍显示旧版本，请在面板重试升级或手动更新该节点"
+    pending=false
+    setup_heartbeat
+  fi
+  ok "Upgraded Snell to V6"
+)
 
 case "$ACT" in
   install|provision|setup) install_node;;

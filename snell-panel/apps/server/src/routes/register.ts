@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { HEARTBEAT_INTERVAL_SECONDS, heartbeatSchema, installFailedSchema, registerNodeSchema, type NodeProtocol } from "@snell-panel/shared";
 import { nodes, type NodeInsert, type NodeRow } from "../db/schema";
 import type { AppEnv } from "../env";
@@ -61,9 +61,15 @@ router.get("/:id/verify-token", async (c) => {
   if (!row) return c.json({ ok: false, error: "missing" }, 401);
 
   const ts = nowSeconds();
-  const res = await validateToken(db, token, id, ts, [expectedPurpose(row.status)]);
+  const purpose = expectedPurpose(row.status);
+  const res = await validateToken(db, token, id, ts, [purpose]);
   if (!res.ok) return c.json({ ok: false, error: res.reason }, 401);
-  await db.update(nodes).set({ status: "installing", installStartedAt: ts, lastError: null }).where(eq(nodes.nodeId, id));
+  // Registration checks the same token purpose after this transition.
+  const started = await db.update(nodes)
+    .set({ status: purpose === "upgrade" ? "upgrading" : "installing", installStartedAt: ts, lastError: null })
+    .where(and(eq(nodes.nodeId, id), eq(nodes.status, row.status)))
+    .returning({ id: nodes.nodeId });
+  if (!started.length) return c.json({ ok: false, error: "Node status changed; retry preflight" }, 409);
   return c.json({ ok: true });
 });
 

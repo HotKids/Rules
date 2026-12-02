@@ -1,10 +1,9 @@
 import type { SnellVersion, SnellVersionsResponse } from "@snell-panel/shared";
 import type { Bindings } from "../env";
 
-// Defaults match the constants in OpenSnell's installer. Override per-deployment
-// with the SNELL_V5_VERSION / SNELL_V6_VERSION Worker vars.
+// Keep the fallbacks in sync with wrangler.jsonc and scripts/panel-install.sh.
 const DEFAULT_V5 = "v5.0.1";
-const DEFAULT_V6 = "v6.0.0b4";
+const DEFAULT_V6 = "v6.0.0";
 
 export function resolveVersions(env: Bindings): SnellVersionsResponse {
   return {
@@ -13,7 +12,7 @@ export function resolveVersions(env: Bindings): SnellVersionsResponse {
   };
 }
 
-/** Resolve a version family ('5' | '6') to its exact "latest" build string. */
+/** Resolve a version family ('5' | '6') to its configured build. */
 export function snellVersionFor(env: Bindings, family: SnellVersion): string {
   const v = resolveVersions(env);
   return family === "6" ? v.v6 : v.v5;

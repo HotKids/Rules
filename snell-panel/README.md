@@ -27,6 +27,8 @@ cd snell-panel
 2. 点击节点的 **Provision**，在对应 Linux 服务器上以 root 身份执行安装命令。服务器需使用 systemd，并可访问面板及软件下载地址。
 3. 节点显示 **active** 后，点击 **Subscription**，选择 Surge、Shadowrocket 或 Mihomo 格式，将订阅链接导入客户端。
 
+Snell V6 默认构建为 `v6.0.0`。可在 Worker 配置中设置 `SNELL_V6_VERSION` 指定其他构建。面板会在新生成的安装和升级命令中使用该版本，已有节点需在服务器上执行升级操作。
+
 订阅仅包含已启用且安装成功的节点，支持名称筛选、旗帜显示及 Surge `underlying-proxy` 设置。客户端须支持所选协议、版本和加密方式。
 
 节点菜单提供改名、隐藏、中转记录及 Snell V5 升级 V6 命令。安装与升级命令均需在服务器执行，中转端口转发需另行配置。

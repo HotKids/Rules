@@ -25,7 +25,7 @@ called out:
    copy-paste command to run on the server, which then back-fills `ip/port/psk` and flips
    the node to *active*.
 3. **Config-migrating upgrade** — replace the old "jump upgrade" with an in-place upgrade
-   that works across the V5→V6 config break (validate PSK, strip removed keys, swap binary,
+   that works across the V5→V6 config break (preserve the PSK, strip removed keys, swap the binary,
    re-report to the panel). V4↔V5 are compatible, so V4→V6 uses the same path.
 
 ### Non-goals
@@ -188,14 +188,13 @@ bash <(curl -fsSL https://panel.example.com/install.sh) install \
   --token <ONE_TIME_TOKEN> \
   --protocol snell \
   --version 6 \
-  --snell-version v6.0.0b4          # backend injects exact "latest" for the family
+  --snell-version v6.0.0 \
   [--ip <PREFILL_IP>] [--port <PREFILL_PORT>] [--name <NODE_NAME>]
 ```
 
-"Latest V5/V6" is owned centrally by Worker vars `SNELL_V5_VERSION` (default `v5.0.1`) and
-`SNELL_V6_VERSION` (default `v6.0.0b4`) — matching the provisioner's defaults.
-The backend resolves family→exact version and passes `--snell-version`, so bumping a
-version is an env change, not a script edit.
+The Worker resolves the build for each protocol family from `SNELL_V5_VERSION`
+(default `v5.0.1`) and `SNELL_V6_VERSION` (default `v6.0.0`) and passes it to the
+provisioner via `--snell-version`.
 
 Flow: **create draft (pending)** → **Install** mints a token and returns the command →
 operator runs it → script installs Snell or SS2022 + registers → node becomes **active** with real
@@ -210,7 +209,7 @@ provisioner with `--protocol snell|ss2022`, served as `/install.sh`.
 
 **Snell.** Reused patterns: 32-char `gen_psk`, arch
 detection for both Surge and OpenSnell binaries, `download_surge <version>` (handles
-`v5.0.1` and `v6.0.0b4`; v6 has no armv7l build), version-branched config builder, systemd
+`v5.0.1` and `v6.0.0`; v6 has no armv7l build), version-branched config builder, systemd
 unit, firewall, geo fetch, and a `META_FILE` at `/etc/snell/.install_meta`. Paths:
 `SNELL_BIN=/usr/local/bin/snell-server`, `SNELL_DIR=/etc/snell`,
 `SNELL_SERVICE_NAME=snell-server`.
@@ -221,7 +220,7 @@ write `/etc/ss-rust/config.json`, install `ss-rust.service`, set `mode: tcp_and_
 open TCP + UDP ports, enable `fast_open`, and generate base64 keys with 16 bytes for
 `2022-blake3-aes-128-gcm` or 32 bytes for the other SS2022 methods.
 
-Binary source per `--version`: **V6** → Surge official `v6.0.0b4` (closed beta, Linux only);
+Binary source per `--version`: **V6** → Surge official `v6.0.0` for Linux;
 **V5** → Surge official `v5.0.1` (default) or OpenSnell GPLv3 (optional `--variant opensnell`,
 all-arch).
 
@@ -233,16 +232,16 @@ protocol config → systemd unit → firewall → persist meta.
 clicks Delete); the script does a best-effort `DELETE /api/nodes/:id` when a credential is
 available.
 
-**upgrade (V4/V5 → V6)** — the redesigned feature:
+**Upgrade to V6**
 
-1. **Validate PSK** for V6 (16–255 bytes). If non-compliant, regenerate a compliant PSK and
-   mark it changed.
-2. **Migrate the config in place**: strip keys removed in V6 (`obfs`, `obfs-opts`, `ipv6`),
-   ensure `dns-ip-preference = default`, keep `listen`/`psk`; update meta.
-3. **Swap the binary** to V6 (`download_surge v6.0.0b4`); fix systemd `ExecStart`.
-4. **Restart**, then **re-report** to the panel (re-`register` / `PATCH`) with `version=6`
-   and the new PSK if it changed. Because subscriptions are generated from the DB, a PSK
-   change propagates to clients automatically once the node re-reports.
+1. For a panel-issued command, verify the one-time token before changing the host.
+2. Read the listening port and existing PSK from `[snell-server]`. Remove `obfs`,
+   `obfs-opts`, and `ipv6` from that section. Add `dns-ip-preference = default` when
+   the key is missing. Preserve listening addresses, credentials, and other settings.
+3. Back up the binary, configuration, and unit. Install the selected V6 build and
+   atomically replace the configuration with the migrated copy.
+4. Restart the service and check that it is active. A panel-issued upgrade then
+   registers the existing credentials and the new protocol version with the panel.
 
 ---
 
@@ -292,9 +291,9 @@ Screens:
   keeps those exact values.
 - **Tokens**: install token is single-use + expiring; `ACCESS_TOKEN` ≠ `API_TOKEN`; the
   command exposes neither long-lived secret.
-- **Upgrade**: run `upgrade --to 6` on a sample V5 config with `obfs`/`ipv6` and a too-short
-  PSK → keys stripped, `dns-ip-preference` added, PSK regenerated, binary swapped, panel
-  re-reports `version=6` + new PSK.
+- **Upgrade**: run `upgrade` against a sample V5 config with an IPv6 listener and the
+  legacy obfuscation settings. Check that the listener and PSK survive migration,
+  and that the panel receives `version=6` after the service starts.
 
 ---
 
