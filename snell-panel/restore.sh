@@ -11,9 +11,10 @@ main() {
   local file="${1:-}"
   [[ -n "$file" ]] || fail "Usage: ./restore.sh backups/<file.sql>"
   [[ -f "$file" ]] || fail "SQL file not found: $file"
+  file="$(cd -- "$(dirname -- "$file")" && pwd -P)/$(basename -- "$file")"
   warn "This will execute SQL against the remote D1 database: $(current_database_id)"
   confirm "Continue restoring $file?" "N" || fail "Restore cancelled."
-  wrangler d1 execute "$PROJECT_NAME" --remote --file "$file"
+  wrangler d1 execute DB --remote --file "$file"
   success "Restore complete."
 }
 

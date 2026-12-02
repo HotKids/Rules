@@ -61,7 +61,7 @@ router.get("/:id/verify-token", async (c) => {
   if (!row) return c.json({ ok: false, error: "missing" }, 401);
 
   const ts = nowSeconds();
-  const purpose = expectedPurpose(row.status);
+  const purpose = expectedPurpose(row);
   const res = await validateToken(db, token, id, ts, [purpose]);
   if (!res.ok) return c.json({ ok: false, error: res.reason }, 401);
   // Registration checks the same token purpose after this transition.
@@ -90,7 +90,7 @@ router.post("/:id/register", zValidator("json", registerNodeSchema), async (c) =
   // The token's purpose must match the node's lifecycle: a pending node expects
   // an 'install' token, an active/upgrading node an 'upgrade' token.
   const ts = nowSeconds();
-  if (!(await authorizeNode(c, db, id, expectedPurpose(row.status), ts, { consume: true }))) {
+  if (!(await authorizeNode(c, db, id, expectedPurpose(row), ts, { consume: true }))) {
     return c.json({ error: "Unauthorized" }, 401);
   }
 
@@ -119,6 +119,7 @@ router.post("/:id/register", zValidator("json", registerNodeSchema), async (c) =
       isp: geo.isp,
       asn: geo.asn,
       registeredAt: ts,
+      failedOperation: null,
     })
     .where(eq(nodes.nodeId, id));
 
@@ -141,11 +142,19 @@ router.post("/:id/install-failed", zValidator("json", installFailedSchema), asyn
   const ts = nowSeconds();
   const row = await getNode(db, id);
   if (!row) return c.json({ error: "Node not found" }, 404);
-  if (!(await authorizeNode(c, db, id, expectedPurpose(row.status), ts))) {
+  if (!(await authorizeNode(c, db, id, expectedPurpose(row), ts))) {
     return c.json({ error: "Unauthorized" }, 401);
   }
   const input = c.req.valid("json");
-  await db.update(nodes).set({ status: "failed", installFinishedAt: ts, lastError: input.error }).where(eq(nodes.nodeId, id));
+  // Older installers report the operation in their error message only.
+  const operation = input.operation ?? (
+    input.error.startsWith("upgrade failed") ? "upgrade" :
+    input.error.startsWith("install failed") ? "install" : expectedPurpose(row)
+  );
+  if (operation === "upgrade" && row.protocol !== "snell") return c.json({ error: "Protocol mismatch" }, 400);
+  await db.update(nodes)
+    .set({ status: "failed", failedOperation: operation, installFinishedAt: ts, lastError: input.error })
+    .where(and(eq(nodes.nodeId, id), eq(nodes.status, row.status)));
   return c.json({ ok: true });
 });
 
@@ -164,15 +173,17 @@ router.post("/:id/heartbeat", zValidator("json", heartbeatSchema), async (c) => 
   // Heartbeats own the active/failed distinction, but must not resurrect a node
   // the admin disabled, nor clobber a transient install/upgrade in flight — in
   // those states we only refresh liveness timestamps, leaving status as-is.
-  const ownsStatus = row.status === "active" || row.status === "failed";
+  const ownsStatus = row.status === "active" || (row.status === "failed" && !row.failedOperation);
   const patch: Partial<NodeInsert> = {
     lastSeenAt: ts,
     lastCheckAt: ts,
-    lastError: input.error ?? null,
     ...reportedIpPort(row, input.ip, input.port),
   };
-  if (ownsStatus) patch.status = input.service_active ? "active" : "failed";
-  await db.update(nodes).set(patch).where(eq(nodes.nodeId, id));
+  if (ownsStatus) {
+    patch.status = input.service_active ? "active" : "failed";
+    patch.lastError = input.error ?? null;
+  }
+  await db.update(nodes).set(patch).where(and(eq(nodes.nodeId, id), eq(nodes.status, row.status)));
   return c.json({ ok: true });
 });
 

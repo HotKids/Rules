@@ -10,6 +10,8 @@ build/
 apps/web/dist/
 
 # Cloudflare / Wrangler
+/apps/server/wrangler.local.jsonc
+/apps/server/wrangler.local.jsonc.tmp-*
 .wrangler/
 # ...but commit the root deploy-config redirect, so `wrangler deploy` works from
 # the monorepo root (where Workers Builds / one-click deploy run it).

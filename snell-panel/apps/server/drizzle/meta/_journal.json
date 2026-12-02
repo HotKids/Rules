@@ -36,6 +36,13 @@
       "when": 1783502400000,
       "tag": "0004_node_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796169600000,
+      "tag": "0005_failed_operation",
+      "breakpoints": true
     }
   ]
 }

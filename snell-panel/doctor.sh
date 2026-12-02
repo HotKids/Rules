@@ -15,10 +15,12 @@ main() {
   command_exists bun && (cd "$SERVER_DIR" && bunx wrangler --version >/dev/null 2>&1) && check_ok "Wrangler is available via bunx." || check_fail "Wrangler is not available."
 
   if command_exists bun; then
-    if wrangler whoami >/dev/null 2>&1; then
+    if wrangler_login_state; then
       check_ok "Wrangler login is valid."
-    else
+    elif [[ $? == 1 ]]; then
       check_fail "Wrangler is not logged in. Run: cd apps/server && bunx wrangler login"
+    else
+      check_fail "Could not query Wrangler authentication status."
     fi
   fi
 
@@ -35,7 +37,7 @@ main() {
   fi
 
   [[ -d "$SERVER_DIR/drizzle" ]] && check_ok "Migration directory exists: apps/server/drizzle" || check_fail "Missing apps/server/drizzle migrations directory."
-  if command_exists bun && wrangler d1 migrations list "$PROJECT_NAME" --remote >/dev/null 2>&1; then
+  if command_exists bun && wrangler d1 migrations list DB --remote >/dev/null 2>&1; then
     check_ok "Remote D1 migrations are queryable."
   else
     check_fail "Could not query remote D1 migrations."

@@ -43,6 +43,7 @@ export function toNodeDTO(n: NodeRow): NodeDTO {
     last_seen_at: n.lastSeenAt,
     last_check_at: n.lastCheckAt,
     last_error: n.lastError,
+    failed_operation: n.failedOperation,
     vendor: n.vendor,
     region: n.region,
     tags: parseTags(n.tags),

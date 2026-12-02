@@ -19,6 +19,7 @@ ensure_clean_worktree() {
 pull_latest_code() {
   local repo_root branch
   if repo_root="$(git -C "$PANEL_ROOT" rev-parse --show-toplevel 2>/dev/null)"; then
+    WRANGLER_CONFIG="$(node "$PANEL_ROOT/scripts/deployment-config.cjs" migrate)"
     ensure_clean_worktree "$repo_root"
     branch="$(git -C "$repo_root" rev-parse --abbrev-ref HEAD)"
     [[ "$branch" != "HEAD" ]] || fail "Current Git checkout is detached HEAD. Checkout a branch before update."
@@ -38,26 +39,31 @@ pull_latest_code() {
     fail "Current directory is not a Git checkout, so code can't be pulled automatically. Deploy via 'git clone', or set UPDATE_REPO_URL to a remote repo to re-clone."
   fi
 
-  local current_dir parent_dir backup_dir new_root
+  local current_dir parent_dir backup_dir checkout new_root
   current_dir="$(basename "$PANEL_ROOT")"
   parent_dir="$(dirname "$PANEL_ROOT")"
-  backup_dir="$parent_dir/$current_dir.bak-$(date +%Y%m%d%H%M%S)"
-  new_root="$parent_dir/$current_dir"
-
-  info "Current directory is not a Git checkout; cloning from UPDATE_REPO_URL."
-  info "Moving current directory to $backup_dir"
-  mv "$PANEL_ROOT" "$backup_dir"
-
-  info "Cloning $UPDATE_REPO_URL into $new_root"
-  (cd "$parent_dir" && git clone "$UPDATE_REPO_URL" "$current_dir")
-
-  if [[ -f "$backup_dir/apps/server/wrangler.jsonc" && -f "$new_root/apps/server/wrangler.jsonc" ]]; then
-    info "Preserving existing apps/server/wrangler.jsonc from backup."
-    cp "$backup_dir/apps/server/wrangler.jsonc" "$new_root/apps/server/wrangler.jsonc"
+  backup_dir="$parent_dir/$current_dir.bak-$(date +%Y%m%d-%H%M%S)-$$"
+  [[ ! -e "$backup_dir" ]] || fail "Backup directory already exists."
+  checkout="$(mktemp -d "$parent_dir/.$current_dir.source.XXXXXX")"
+  if ! git clone -- "$UPDATE_REPO_URL" "$checkout"; then
+    rm -rf -- "$checkout"
+    fail "Could not clone the update. The current deployment is still available."
   fi
-
-  cd "$new_root"
-  refresh_project_paths "$new_root"
+  new_root="$checkout"
+  if [[ -f "$checkout/snell-panel/apps/server/wrangler.jsonc" ]]; then new_root="$checkout/snell-panel"; fi
+  if [[ ! -f "$new_root/apps/server/wrangler.jsonc" ]] ||
+      ! node "$new_root/scripts/deployment-config.cjs" import "$SERVER_DIR" >/dev/null; then
+    rm -rf -- "$checkout"
+    fail "Could not prepare the new deployment configuration. The current deployment is still available."
+  fi
+  mv -- "$PANEL_ROOT" "$backup_dir"
+  if ! ln -s -- "$new_root" "$PANEL_ROOT"; then
+    mv -- "$backup_dir" "$PANEL_ROOT"
+    rm -rf -- "$checkout"
+    fail "Could not switch to the new checkout. The original deployment has been restored."
+  fi
+  cd -- "$PANEL_ROOT"
+  refresh_project_paths "$PANEL_ROOT"
   success "Repository cloned. Backup kept at $backup_dir"
 }
 
@@ -71,8 +77,7 @@ main() {
   install_dependencies
   ensure_wrangler_login
   ensure_d1_database
-  info "Applying remote migrations through package script..."
-  (cd "$PANEL_ROOT" && bun run --filter '@snell-panel/server' db:migrate:remote)
+  apply_remote_migrations
 
   if confirm "Overwrite ACCESS_TOKEN/API_TOKEN secrets during this update?" "N"; then
     configure_secrets

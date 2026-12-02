@@ -11,7 +11,7 @@ main() {
   mkdir -p "$PANEL_ROOT/backups"
   local file="$PANEL_ROOT/backups/snell-panel-$(date +%Y%m%d-%H%M%S).sql"
   info "Exporting remote D1 database to $file..."
-  wrangler d1 export "$PROJECT_NAME" --remote --output "$file"
+  wrangler d1 export DB --remote --output "$file"
   success "Backup complete: $file"
 }
 

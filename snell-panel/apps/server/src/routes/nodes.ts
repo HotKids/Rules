@@ -138,13 +138,16 @@ router.get("/:id/install", requireAccess, async (c) => {
   const db = c.get("db");
   const row = await getNode(db, c.req.param("id"));
   if (!row) return c.json({ error: "Node not found" }, 404);
+  if (row.status === "failed" && row.failedOperation === "upgrade") {
+    return c.json({ error: "Retry the failed upgrade operation for this node" }, 409);
+  }
 
   const protocol = (row.protocol ?? "snell") as NodeProtocol;
   const version = (protocol === "ss2022" ? "2022" : row.version) as NodeVersion;
   // Mint the token with the purpose the node's lifecycle will actually check at
   // verify-token/register (expectedPurpose): re-provisioning an already-active
   // node expects an 'upgrade' token, so a hardcoded 'install' would be rejected.
-  const { token, expiresAt } = await mintToken(db, row.nodeId, expectedPurpose(row.status), now());
+  const { token, expiresAt } = await mintToken(db, row.nodeId, expectedPurpose(row), now());
   const command = buildCommand({
     apiUrl: new URL(c.req.url).origin,
     node: row,
@@ -162,13 +165,14 @@ router.get("/:id/upgrade", requireAccess, async (c) => {
   const db = c.get("db");
   const row = await getNode(db, c.req.param("id"));
   if (!row) return c.json({ error: "Node not found" }, 404);
+  if (row.status === "failed" && row.failedOperation === "install") {
+    return c.json({ error: "Retry the failed install operation for this node" }, 409);
+  }
   if ((row.protocol ?? "snell") !== "snell") {
     return c.json({ error: "Only Snell nodes can be upgraded to V6" }, 400);
   }
 
-  // Purpose follows the node's lifecycle (expectedPurpose), not the endpoint name:
-  // upgrading a non-active node (e.g. failed) expects an 'install' token.
-  const { token, expiresAt } = await mintToken(db, row.nodeId, expectedPurpose(row.status), now());
+  const { token, expiresAt } = await mintToken(db, row.nodeId, expectedPurpose(row), now());
   const command = buildCommand({
     apiUrl: new URL(c.req.url).origin,
     node: row,

@@ -32,8 +32,8 @@ jobs:
       - run: bun run typecheck
       - run: bun test apps/server/test/provisioning.test.js
       - run: bun run build
-      - name: Test Snell upgrade offline
-        run: python3 -m unittest discover -s tests -p 'test_upgrade.py'
+      - name: Test Snell deployment and upgrade offline
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Ensure ShellCheck is installed
         run: |
           if ! command -v shellcheck >/dev/null 2>&1; then

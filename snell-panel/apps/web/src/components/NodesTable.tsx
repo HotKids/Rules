@@ -56,6 +56,11 @@ function RowActions({
           Provision
         </Button>
       )}
+      {n.status === "failed" && n.failed_operation && (
+        <Button size="sm" variant="primary" onPress={n.failed_operation === "upgrade" ? () => onMenu("upgrade") : onInstall}>
+          {n.failed_operation === "upgrade" ? "Retry upgrade" : "Retry install"}
+        </Button>
+      )}
       <Dropdown>
         <Button size="sm" variant="outline" aria-label="More actions" className="px-2">
           <MoreIcon />

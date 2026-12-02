@@ -32,6 +32,7 @@ export const nodes = sqliteTable(
     installStartedAt: integer("install_started_at"),
     installFinishedAt: integer("install_finished_at"),
     lastError: text("last_error"),
+    failedOperation: text("failed_operation", { enum: ["install", "upgrade"] }),
     lastSeenAt: integer("last_seen_at"),
     lastCheckAt: integer("last_check_at"),
     vendor: text("vendor"),

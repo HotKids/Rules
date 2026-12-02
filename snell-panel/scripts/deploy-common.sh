@@ -4,7 +4,6 @@ PROJECT_NAME="snell-panel"
 PANEL_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER_DIR="$PANEL_ROOT/apps/server"
 WRANGLER_CONFIG="$SERVER_DIR/wrangler.jsonc"
-PLACEHOLDER_DB_ID="replace-with-your-d1-database-id"
 LAST_WORKER_URL=""
 SHOW_SECRETS=0
 HEALTH_CHECK_RESULT="not run"
@@ -68,7 +67,8 @@ run_cmd() {
 
 require_project() {
   [[ -d "$SERVER_DIR" ]] || fail "apps/server not found. Keep these scripts inside Rules/snell-panel."
-  [[ -f "$WRANGLER_CONFIG" ]] || fail "Missing apps/server/wrangler.jsonc."
+  [[ -f "$SERVER_DIR/wrangler.jsonc" ]] || fail "Missing apps/server/wrangler.jsonc."
+  WRANGLER_CONFIG="$(node "$PANEL_ROOT/scripts/deployment-config.cjs")"
 }
 
 install_with_apt() {
@@ -116,14 +116,26 @@ ensure_wrangler() { info "Checking Wrangler availability via bunx..."; wrangler 
 ensure_runtime_tools() { ensure_git; ensure_bun; ensure_node; ensure_curl; ensure_openssl; ensure_wrangler; }
 install_dependencies() { info "Installing Bun workspace dependencies..."; (cd "$PANEL_ROOT" && run_cmd bun install); }
 
-wrangler() { (cd "$SERVER_DIR" && bunx wrangler "$@"); }
-wrangler_with_config() { (cd "$PANEL_ROOT" && bunx wrangler "$@" -c apps/server/wrangler.jsonc); }
+wrangler() { (cd "$SERVER_DIR" && bunx wrangler "$@" -c "$WRANGLER_CONFIG"); }
 
 is_headless() { [[ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" || -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; }
 
+# Return 0 when authenticated, 1 when explicitly logged out, 2 on query failure.
+wrangler_login_state() {
+  local response rc=0
+  response="$(wrangler whoami --json)" || rc=$?
+  printf '%s' "$response" | node -e '
+    try {
+      const {loggedIn} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      process.exitCode = loggedIn === false ? 1 : loggedIn === true && process.argv[1] === "0" ? 0 : 2;
+    } catch { process.exitCode = 2; }
+  ' "$rc"
+}
+
 ensure_wrangler_login() {
   info "Validating Cloudflare Wrangler authentication with 'wrangler whoami'..."
-  if wrangler whoami; then success "Wrangler authentication is valid."; return; fi
+  if wrangler_login_state; then success "Wrangler authentication is valid."; return;
+  elif [[ $? != 1 ]]; then fail "Could not query Wrangler authentication status."; fi
   if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
     fail "CLOUDFLARE_API_TOKEN is set but 'wrangler whoami' failed. Check the token permissions."
   fi
@@ -141,39 +153,16 @@ If you continue with OAuth:
 MSG
   fi
   run_cmd wrangler login
-  wrangler whoami >/dev/null || fail "Wrangler login did not produce a valid authenticated session."
+  wrangler_login_state || fail "Wrangler login did not produce a valid authenticated session."
   success "Wrangler authentication is valid."
 }
 
-current_database_id() {
-  # Read the first database_id from apps/server/wrangler.jsonc. The key is a
-  # quoted JSON key ("database_id":), so allow an optional closing quote between
-  # the name and the `:`/`=` — otherwise the pattern never matches JSON and the
-  # configured id is silently reported as missing. Placeholder filtering is left
-  # to has_database_id().
-  node - "$WRANGLER_CONFIG" <<'NODE'
-const fs = require("fs");
-const file = process.argv[2];
-const text = fs.readFileSync(file, "utf8");
-const ids = [...text.matchAll(/database_id["']?\s*[:=]\s*["']([^"']+)["']/g)]
-  .map((m) => m[1])
-  .filter(Boolean);
-console.log(ids[0] || "");
-NODE
-}
-
-current_database_name() {
-  sed -nE 's/.*"database_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$WRANGLER_CONFIG" | head -n 1
-}
-
-has_database_id() { local database_id; database_id="$(current_database_id)"; [[ -n "$database_id" && "$database_id" != "$PLACEHOLDER_DB_ID" ]]; }
+current_database_id() { node "$PANEL_ROOT/scripts/deployment-config.cjs" id; }
+has_database_id() { local id; id="$(current_database_id)" && [[ -n "$id" ]]; }
 
 write_database_id() {
-  local database_id="$1"
-  [[ -n "$database_id" ]] || fail "database_id cannot be empty."
-  DATABASE_ID="$database_id" perl -0pi -e 's/("database_id"\s*:\s*")[^"]*(")/$1$ENV{DATABASE_ID}$2/s' "$WRANGLER_CONFIG"
-  [[ "$(current_database_id)" == "$database_id" ]] || fail "Failed to write database_id into apps/server/wrangler.jsonc."
-  success "database_id saved to apps/server/wrangler.jsonc."
+  WRANGLER_CONFIG="$(node "$PANEL_ROOT/scripts/deployment-config.cjs" set "$1")" || return 1
+  success "D1 binding saved to apps/server/wrangler.local.jsonc."
 }
 
 extract_database_id() { sed -nE 's/.*database_id[[:space:]]*=[[:space:]]*"?([0-9a-fA-F-]{20,})"?.*/\1/p; s/.*"database_id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1; }
@@ -184,7 +173,7 @@ ensure_d1_database() {
   if confirm "Reuse an existing D1 database_id?" "N"; then local manual_id; read -r -p "Existing D1 database_id: " manual_id; write_database_id "$manual_id"; return; fi
   info "Creating D1 database '$PROJECT_NAME' from apps/server..."
   local output status database_id
-  set +e; output="$(wrangler d1 create "$PROJECT_NAME" 2>&1)"; status=$?; set -e
+  set +e; output="$(wrangler d1 create "$PROJECT_NAME" --no-update-config 2>&1)"; status=$?; set -e
   printf '%s\n' "$output"
   if [[ "$status" -ne 0 ]]; then
     warn "D1 creation failed. This usually means the database already exists or the account lacks permission."
@@ -193,21 +182,21 @@ ensure_d1_database() {
     write_database_id "$database_id"; return
   fi
   database_id="$(printf '%s\n' "$output" | extract_database_id)"
-  [[ -n "$database_id" ]] || fail "Could not parse database_id from Wrangler output. Paste it into apps/server/wrangler.jsonc and rerun."
+  [[ -n "$database_id" ]] || fail "Could not parse the database ID. Rerun and choose to reuse the existing D1 ID."
   write_database_id "$database_id"
 }
 
-apply_remote_migrations() { info "Applying remote D1 migrations from apps/server..."; run_cmd wrangler d1 migrations apply "$PROJECT_NAME" --remote; }
+apply_remote_migrations() { info "Applying remote D1 migrations from apps/server..."; run_cmd wrangler d1 migrations apply DB --remote; }
 
 generate_token() { if command_exists openssl; then openssl rand -hex 24; elif [[ -r /proc/sys/kernel/random/uuid ]]; then printf '%s%s\n' "$(cat /proc/sys/kernel/random/uuid | tr -d -)" "$(cat /proc/sys/kernel/random/uuid | tr -d -)" | cut -c 1-48; elif command_exists shasum; then printf '%s-%s\n' "$(date +%s%N)" "$RANDOM" | shasum -a 256 | awk '{print substr($1, 1, 48)}'; else printf '%s%s%s\n' "$(date +%s)" "$RANDOM" "$RANDOM"; fi; }
 mask_secret() { local value="$1"; local len=${#value}; (( len <= 4 )) && printf '********' || printf '************%s' "${value: -4}"; }
 
-read_secret_value() { local name="$1" value=""; if confirm "Auto-generate $name?" "Y"; then value="$(generate_token)"; printf '\033[1;32m[DONE]\033[0m %s generated automatically. It will be masked in the final summary unless --show-secrets is used.\n' "$name" >&2; else read -r -s -p "Enter $name: " value; printf '\n'; fi; [[ -n "$value" ]] || fail "$name cannot be empty."; printf '%s' "$value"; }
+read_secret_value() { local name="$1" value=""; if confirm "Auto-generate $name?" "Y"; then value="$(generate_token)"; printf '\033[1;32m[DONE]\033[0m %s generated automatically. It will be masked in the final summary unless --show-secrets is used.\n' "$name" >&2; else read -r -s -p "Enter $name: " value; printf '\n' >&2; fi; [[ -n "$value" ]] || fail "$name cannot be empty."; printf '%s' "$value"; }
 put_secret() { local name="$1" value="$2"; info "Uploading secret $name from apps/server..."; printf '%s' "$value" | wrangler secret put "$name"; }
 configure_secrets() { local access_token api_token; access_token="$(read_secret_value ACCESS_TOKEN)"; api_token="$(read_secret_value API_TOKEN)"; put_secret ACCESS_TOKEN "$access_token"; put_secret API_TOKEN "$api_token"; export SNELL_PANEL_ACCESS_TOKEN="$access_token" SNELL_PANEL_API_TOKEN="$api_token"; }
 build_panel() { info "Building web frontend..."; (cd "$PANEL_ROOT" && run_cmd bun run build); }
 extract_worker_url() { sed -nE 's#.*(https://[^[:space:]]+\.workers\.dev).*#\1#p; s#.*(https://[^[:space:]]+)#\1#p' | tail -n 1; }
-deploy_worker() { info "Deploying Worker..."; local output status; set +e; output="$(cd "$PANEL_ROOT" && bunx wrangler deploy -c apps/server/wrangler.jsonc 2>&1)"; status=$?; set -e; printf '%s\n' "$output"; [[ "$status" -eq 0 ]] || return "$status"; LAST_WORKER_URL="$(printf '%s\n' "$output" | extract_worker_url)"; }
+deploy_worker() { info "Deploying Worker..."; local output status; set +e; output="$(wrangler deploy 2>&1)"; status=$?; set -e; printf '%s\n' "$output"; [[ "$status" -eq 0 ]] || return "$status"; LAST_WORKER_URL="$(printf '%s\n' "$output" | extract_worker_url)"; }
 
 health_check_worker() {
   local url="${1:-$LAST_WORKER_URL}" headers body status content_type
@@ -237,7 +226,7 @@ print_token_line() { local name="$1" value="$2"; if [[ "$SHOW_SECRETS" -eq 1 ]];
 print_status() {
   local mode="$1" worker_url="${LAST_WORKER_URL:-}"
   printf '\n\033[1;32m%s complete.\033[0m\n' "$mode"
-  printf 'Project: snell-panel\nWrangler config: apps/server/wrangler.jsonc\nD1 database_id: %s\n' "$(current_database_id)"
+  printf 'Project: snell-panel\nWrangler config: %s\nD1 database_id: %s\n' "$WRANGLER_CONFIG" "$(current_database_id)"
   [[ -n "$worker_url" ]] && printf 'Worker URL: %s\nAPI Base URL: %s/api\n' "$worker_url" "$worker_url" || printf 'Worker URL: check the Wrangler deploy output above.\n'
   printf 'Migrations: applied remotely\nSecrets: ACCESS_TOKEN/API_TOKEN configured remotely (Cloudflare secrets are write-only)\nHealth check: %s\n' "$HEALTH_CHECK_RESULT"
   [[ -n "${SNELL_PANEL_ACCESS_TOKEN:-}" ]] && print_token_line ACCESS_TOKEN "$SNELL_PANEL_ACCESS_TOKEN"
@@ -246,8 +235,8 @@ print_status() {
   cat <<'NEXT'
 Next commands:
   Update:   ./update.sh
-  Redeploy: bun run build && bunx wrangler deploy -c apps/server/wrangler.jsonc
-  Logs:     cd apps/server && bunx wrangler tail
+  Redeploy: bun run deploy
+  Logs:     cd apps/server && bunx wrangler tail -c wrangler.local.jsonc
   Doctor:   ./doctor.sh
 NEXT
 }

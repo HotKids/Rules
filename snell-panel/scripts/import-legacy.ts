@@ -8,7 +8,7 @@
  *
  * Usage:
  *   bun scripts/import-legacy.ts "https://old-panel/entries?token=..." > import.sql
- *   bunx wrangler d1 execute snell-panel --remote --file=import.sql   # from repo root
+ *   bunx wrangler d1 execute DB --remote -c apps/server/wrangler.local.jsonc --file=import.sql   # from snell-panel
  */
 
 interface LegacyEntry {

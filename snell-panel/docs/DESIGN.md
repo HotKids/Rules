@@ -274,7 +274,7 @@ Screens:
   `not_found_handling: "single-page-application"` and `run_worker_first` for `/api/*` and
   `/install.sh`; `d1_databases` binding; `vars` `SNELL_V5_VERSION` / `SNELL_V6_VERSION`;
   secrets `ACCESS_TOKEN` / `API_TOKEN` via `wrangler secret put`.
-- Build & deploy: `bun run --filter web build` then `bunx wrangler deploy`.
+- Build & deploy: `bun run deploy` uses the deployment binding and the current template.
 - **One-time data migration** (Supabase Postgres → D1): export `entries`, map to `nodes`
   (`status='active'`, keep `version`/`tfo`, `*_prefilled=0`), import with
   `wrangler d1 execute --file`. A small helper script + README cover this.

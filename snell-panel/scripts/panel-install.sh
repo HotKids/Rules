@@ -186,11 +186,11 @@ verify_install(){
 notify_failed(){
   [ -n "$API" ] && [ -n "$ID" ] && [ -n "$TOKEN" ] &&
     curl -fsS -m 15 -X POST "$API/api/nodes/$ID/install-failed?token=$TOKEN" \
-      -H "Content-Type: application/json" -d "{\"error\":\"$(esc "$1")\"}" >/dev/null 2>&1 || true
+      -H "Content-Type: application/json" -d "{\"error\":\"$(esc "$1")\",\"operation\":\"$2\"}" >/dev/null 2>&1 || true
 }
 report_failed(){
   local rc=$?; [ "$rc" -eq 0 ] && return 0
-  notify_failed "install failed at line ${BASH_LINENO[0]} with exit code $rc"
+  notify_failed "install failed at line ${BASH_LINENO[0]} with exit code $rc" install
   exit "$rc"
 }
 register(){
@@ -316,7 +316,7 @@ finish_upgrade(){
   local rc=$1 staged=$2 pending=$3
   if [ -n "$staged" ]; then rm -f -- "$staged" || true; fi
   if [ "$rc" -ne 0 ] && [ "$pending" = true ]; then
-    notify_failed "upgrade failed with exit code $rc"
+    notify_failed "upgrade failed with exit code $rc" upgrade
   fi
   exit "$rc"
 }

@@ -68,6 +68,7 @@ export interface NodeDTO {
   last_seen_at: number | null;
   last_check_at: number | null;
   last_error: string | null;
+  failed_operation: "install" | "upgrade" | null;
   vendor: string | null;
   region: string | null;
   tags: string[];
@@ -193,6 +194,7 @@ export type RegisterNodeInput = z.infer<typeof registerNodeSchema>;
 
 
 export const installFailedSchema = z.object({
+  operation: z.enum(["install", "upgrade"]).optional(),
   error: z.string().trim().min(1).max(2000),
 });
 export type InstallFailedInput = z.infer<typeof installFailedSchema>;

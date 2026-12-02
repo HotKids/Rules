@@ -1,5 +1,5 @@
 import { and, eq, gte, isNull } from "drizzle-orm";
-import { installTokens } from "../db/schema";
+import { installTokens, type NodeRow } from "../db/schema";
 import type { Db } from "../db/client";
 
 /** Heartbeat tokens are long-lived (10 years): unlike install/upgrade tokens they
@@ -17,12 +17,10 @@ export const TOKEN_TTL_SECONDS = 30 * 60;
 
 export type TokenPurpose = "install" | "upgrade" | "uninstall" | "heartbeat";
 
-/** The one-time-token purpose a node's current lifecycle expects: an active or
- *  mid-upgrade node is being upgraded (upgrade token); anything else (pending /
- *  installing / failed) is a fresh install. Keeps a provisioner callback from
- *  being authorized by a token minted for a different lifecycle step. */
-export function expectedPurpose(status: string): TokenPurpose {
-  return status === "active" || status === "upgrading" ? "upgrade" : "install";
+/** A failed provisioning operation retains its token purpose across retries. */
+export function expectedPurpose(node: Pick<NodeRow, "status" | "failedOperation">): "install" | "upgrade" {
+  if (node.status === "failed" && node.failedOperation) return node.failedOperation;
+  return node.status === "active" || node.status === "upgrading" ? "upgrade" : "install";
 }
 
 /** 32 random bytes, hex-encoded. */
