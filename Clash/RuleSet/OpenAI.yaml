@@ -16,6 +16,7 @@ payload:
   - DOMAIN-SUFFIX,sora.com
   - DOMAIN,api.statsig.com
   - DOMAIN,api-iam.intercom.io
+  - DOMAIN,challenges.cloudflare.com
   - DOMAIN,o33249.ingest.sentry.io
   - DOMAIN,openai.com.cdn.cloudflare.net
   - DOMAIN,openaiapi-site.azureedge.net

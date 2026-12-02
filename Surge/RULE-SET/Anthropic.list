@@ -27,6 +27,7 @@ DOMAIN,servd-anthropic-website.b-cdn.net
 DOMAIN,anthropic.com.cdn.cloudflare.net
 
 # 认证 / 内容
+DOMAIN-SUFFIX,hcaptcha.com
 DOMAIN,anthropic.auth0.com
 DOMAIN,anthropic-com.ghost.io
 
@@ -43,8 +44,10 @@ DOMAIN-SUFFIX,intercomcdn.com
 DOMAIN,cdn.usefathom.com
 
 # IP 段 / ASN 兜底
-IP-CIDR,160.79.104.0/21,no-resolve
-IP-CIDR6,2607:6bc0::/32,no-resolve
+// https://platform.claude.com/docs/en/api/ip-addresses
+IP-CIDR,153.61.224.0/22,no-resolve
+IP-CIDR,160.79.104.0/23,no-resolve
+IP-CIDR6,2607:6bc0::/48,no-resolve
 IP-ASN,399358,no-resolve
 
 # 兜底规则（geosite + keyword 通配）

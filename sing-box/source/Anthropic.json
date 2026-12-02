@@ -30,6 +30,7 @@
         "claudepages.dev",
         "claudestudio.com",
         "claudeusercontent.com",
+        "hcaptcha.com",
         "intercom.io",
         "intercomcdn.com",
         "sentry.io",
@@ -44,8 +45,9 @@
     },
     {
       "ip_cidr": [
-        "160.79.104.0/21",
-        "2607:6bc0::/32"
+        "153.61.224.0/22",
+        "160.79.104.0/23",
+        "2607:6bc0::/48"
       ]
     }
   ]

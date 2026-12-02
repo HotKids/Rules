@@ -25,6 +25,7 @@
         "cdn.agentclientprotocol.com",
         "cdn.openaimerge.com",
         "cdn.usefathom.com",
+        "challenges.cloudflare.com",
         "chatgpt.livekit.cloud",
         "colab.new",
         "copilot-proxy.githubusercontent.com",
@@ -95,6 +96,7 @@
         "grokipedia.com",
         "grokusercontent.com",
         "groq.com",
+        "hcaptcha.com",
         "intercom.io",
         "intercomcdn.com",
         "jetbrains.ai",
@@ -130,8 +132,9 @@
     },
     {
       "ip_cidr": [
-        "160.79.104.0/21",
-        "2607:6bc0::/32"
+        "153.61.224.0/22",
+        "160.79.104.0/23",
+        "2607:6bc0::/48"
       ]
     },
     {

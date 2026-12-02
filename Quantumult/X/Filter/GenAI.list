@@ -44,6 +44,7 @@ DOMAIN,servd-anthropic-website.b-cdn.net,GenAI
 DOMAIN,anthropic.com.cdn.cloudflare.net,GenAI
 
 # 认证 / 内容
+DOMAIN-SUFFIX,hcaptcha.com,GenAI
 DOMAIN,anthropic.auth0.com,GenAI
 DOMAIN,anthropic-com.ghost.io,GenAI
 
@@ -60,8 +61,10 @@ DOMAIN-SUFFIX,intercomcdn.com,GenAI
 DOMAIN,cdn.usefathom.com,GenAI
 
 # IP 段 / ASN 兜底
-IP-CIDR,160.79.104.0/21,GenAI,no-resolve
-IP6-CIDR,2607:6bc0::/32,GenAI,no-resolve
+# https://platform.claude.com/docs/en/api/ip-addresses
+IP-CIDR,153.61.224.0/22,GenAI,no-resolve
+IP-CIDR,160.79.104.0/23,GenAI,no-resolve
+IP6-CIDR,2607:6bc0::/48,GenAI,no-resolve
 IP-ASN,399358,GenAI,no-resolve
 
 # 兜底规则（geosite + keyword 通配）
@@ -87,6 +90,7 @@ DOMAIN-SUFFIX,openai.com,GenAI
 DOMAIN-SUFFIX,sora.com,GenAI
 DOMAIN,api.statsig.com,GenAI
 DOMAIN,api-iam.intercom.io,GenAI
+DOMAIN,challenges.cloudflare.com,GenAI
 DOMAIN,o33249.ingest.sentry.io,GenAI
 DOMAIN,openai.com.cdn.cloudflare.net,GenAI
 DOMAIN,openaiapi-site.azureedge.net,GenAI

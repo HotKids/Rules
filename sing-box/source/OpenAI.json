@@ -5,6 +5,7 @@
       "domain": [
         "api-iam.intercom.io",
         "api.statsig.com",
+        "challenges.cloudflare.com",
         "chatgpt.livekit.cloud",
         "host.livekit.cloud",
         "o33249.ingest.sentry.io",
