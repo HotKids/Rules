@@ -139,9 +139,9 @@ def _gen_surfboard_proxy_groups(
 
         gtype = "url-test" if g["type"] == "smart" else g["type"]
         members = list(g["proxies"])
-        # Surfboard 无 include-other-group：无静态候选时嵌套目标组（如 ⏱️ Speedtest ← 🇺🇳 Server）
-        if not members and (other := g["params"].get("include-other-group", "")):
-            members = [other]
+        # Surfboard 无 include-other-group，用目标组保留节点入口。
+        if (other := g["params"].get("include-other-group", "")) and other not in members:
+            members.append(other)
         tokens = [gtype] + members
         params = dict(g["params"])
         # smart → url-test 降级时显式补 Surge 系默认容差，避免依赖 Surfboard 的隐式默认

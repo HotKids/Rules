@@ -145,6 +145,7 @@ hostname = a.example
         self.assertIn('date', actual)
         self.assertIn('x={{{甲-switch}}}', content)
         self.assertIn('ads.{{{甲}}}.example', content)
+        self.assertIn("DOMAIN,ads.{{{甲}}}.example,REJECT //!REQUIREMENT \"'{{{甲}}}' != 'NO'\"", content)
         self.assertIn('x=false', content)
         labels = [line.partition('=')[0].strip() for line in sections['Script'] if line and not line.startswith('#')]
         self.assertEqual(len(labels), 4)
@@ -152,6 +153,13 @@ hostname = a.example
         self.assertNotIn('甲-Same', content)
         self.assertNotIn('Same__2', content)
         self.assertEqual(beta.parse_module(again)[1], sections)
+
+    def test_leading_requirement_is_a_rule_with_an_operator_not_metadata(self):
+        source = ('#!name=Demo\n[Rule]\n#!REQUIREMENT CORE_VERSION>=22 DOMAIN,fixed.example,REJECT\n')
+        normalized = beta.normalize_source(source, 'Demo', {})
+        meta, sections = beta.parse_module(normalized)
+        self.assertEqual(meta, {'name': 'Demo去广告'})
+        self.assertIn('#!REQUIREMENT CORE_VERSION>=22 DOMAIN,fixed.example,REJECT', sections['Rule'])
 
     def test_unknown_control_or_source_binding_preserves_previous_beta(self):
         stable = '#!name=Stable\n#!desc=Help\n#!category=去广告\n#!arguments=A:a\n#!arguments-desc=Help\n[Rule]\nDOMAIN,a.example,REJECT\n'

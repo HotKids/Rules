@@ -21,12 +21,7 @@ def run(*command):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
-def main():
-    args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument('--regenerate', action='store_true')
-    options = args.parse_args()
-    if options.regenerate:
-        run(sys.executable, '.github/scripts/sync-config.py')
+def validate_artifacts():
     counts = dict(python=0, javascript=0, yaml=0, json=0)
     for folder in ('.github/scripts', '.github/tests'):
         for p in sorted((ROOT / folder).rglob('*.py')):
@@ -60,12 +55,28 @@ def main():
         if group.get('use') == ['Server']:
             del group['use']; group['include-all-providers'] = True
     if sample != mihomo: raise ValueError('Sample.yaml and Mihomo.yaml differ semantically')
+    print('Validated repository files:', counts, flush=True)
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__)
+    mode = args.add_mutually_exclusive_group()
+    mode.add_argument('--artifacts-only', action='store_true',
+                      help='Check the files exactly as supplied, without generating files or running tests.')
+    mode.add_argument('--regenerate', action='store_true')
+    options = args.parse_args()
+    validate_artifacts()
+    if options.artifacts_only:
+        return
+    if options.regenerate:
+        run(sys.executable, '.github/scripts/sync-config.py')
+        validate_artifacts()
     run(sys.executable, '-m', 'unittest', 'discover', '-s', '.github/tests', '-p', 'test_*.py')
     run('node', '--test', '.github/tests/panels.cjs')
     run('node', '--test', '.github/tests/qx-runtime.cjs')
     run('node', '--test', '.github/tests/loon-runtime.cjs')
     run('node', '--test', '.github/tests/loon-convert.cjs')
-    print('Validation passed:', counts)
+    print('Validation passed.')
 
 
 if __name__ == '__main__': main()

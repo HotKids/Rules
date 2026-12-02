@@ -160,10 +160,13 @@ def _editable_block(text: str, key: str, required: bool = False) -> tuple | None
     following = re.search(r"(?m)^(?:[A-Za-z_][\w-]*|'[^'\n]+'|\"[^\"\n]+\")\s*:", text[after_key:])
     end = after_key + following.start() if following else len(text)
     block = text[start:end]
-    # Section comments before the next top-level key belong to that next section.
-    lines = block.splitlines(keepends=True)
-    while len(lines) > 1 and (not lines[-1].strip() or lines[-1].lstrip().startswith("#")):
-        end -= len(lines.pop())
+    # Only a generated, unindented heading introduces the following section.
+    # An operator's notes, disabled entries and blank lines belong to this block.
+    if following:
+        headings = r"── (?:策略组|规则集|规则) ──|(?:服务器订阅配置|本地节点)（[^\n]*）"
+        section = re.search(r"(?m)^(?:# (?:" + headings + r")[ \t\r\n]*)+\Z", block)
+        if section:
+            end = start + section.start()
     block = text[start:end]
     try:
         value = yaml.safe_load(block)[key]
@@ -302,14 +305,18 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
     _, _, manual, proxies = _manual_proxies(existing)
     providers = _manual_proxy_providers(existing)
     start, end, _, _ = _manual_proxies(rendered)
-    result = rendered[:start] + manual.rstrip("\n") + "\n" + rendered[end:]
+    if not manual.endswith("\n"):
+        manual += "\n"
+    result = rendered[:start] + manual + rendered[end:]
     generated_providers = _editable_block(result, "proxy-providers")
-    provider_text = providers[2].rstrip("\n") + "\n" if providers is not None else ""
+    provider_text = providers[2] if providers is not None else ""
+    if provider_text and not provider_text.endswith("\n"):
+        provider_text += "\n"
     if generated_providers is not None:
         start, end = generated_providers[:2]
         result = result[:start] + provider_text + result[end:]
     elif provider_text:
-        at = result.index("# ── 策略组 ──")
+        at = result.index("\n# ── 策略组 ──\nproxy-groups:") + 1
         result = result[:at] + provider_text + "\n" + result[at:]
     try:
         data = yaml.safe_load(result)
@@ -334,8 +341,8 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
                 continue
             references[yaml.safe_load(match[1])] = match[2]
         lines = _group_lines(rendered, groups, references)
-        start = result.index("# ── 策略组 ──")
-        end = result.index("# ── 规则集 ──")
+        start = result.index("\n# ── 策略组 ──\nproxy-groups:") + 1
+        end = result.index("\n# ── 规则集 ──\nrule-providers:", start) + 1
         result = result[:start] + "\n".join(lines) + "\n\n" + result[end:]
         if yaml.safe_load(result) != data:
             raise ValueError("Manual node merge failed validation")

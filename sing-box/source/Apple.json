@@ -44,8 +44,7 @@
         "com.apple.geod",
         "findmydevice-user-agent",
         "fmfd",
-        "mapspushd",
-        "netbiosd"
+        "mapspushd"
       ]
     }
   ]

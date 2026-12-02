@@ -1,9 +1,10 @@
-"""Private Gist publication uses mock HTTP only; no credentials or user data."""
+"""Private Gist publication uses mock HTTP and isolated Git repositories; no credentials or user data."""
 import contextlib
 import importlib.util
 import io
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -53,9 +54,13 @@ class PrivateGistTests(unittest.TestCase):
         environment = patch.dict(os.environ, {'MIHOMO_GIST_ID': 'a' * 32, 'GIST_TOKEN': 'dummy-test-token'})
         environment.start()
         self.addCleanup(environment.stop)
+        self.real_push = publisher._push_files
+        git_push = patch.object(publisher, '_push_files', return_value=True)
+        self.push = git_push.start()
+        self.addCleanup(git_push.stop)
 
     def gist(self, **changes):
-        return {'public': False, 'files': {
+        return {'public': False, 'history': [{'version': '1' * 40}], 'files': {
             'mihomo.yaml': {'content': self.manual + self.providers + 'rules: []\n', 'truncated': False},
             'other.yaml': {'content': 'keep this file'},
         }, **changes}
@@ -71,17 +76,14 @@ class PrivateGistTests(unittest.TestCase):
                                 'other.yaml': {'content': 'leave this private file untouched'}})
 
     def test_update_only_the_requested_file_without_changing_visibility(self):
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-            self.response(self.gist()), self.response(self.gist()),
-        ]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(self.gist())) as request:
             self.assertTrue(publisher.publish(self.config))
-        self.assertEqual(request.call_count, 2)
-        update = request.call_args_list[1].args[0]
-        self.assertEqual(update.get_method(), 'PATCH')
-        payload = json.loads(update.data)
-        self.assertEqual(set(payload), {'files'})
-        self.assertEqual(set(payload['files']), {'mihomo.yaml'})
-        content = payload['files']['mihomo.yaml']['content']
+        self.assertEqual(request.call_count, 1)
+        self.push.assert_called_once()
+        _, _, version, payload = self.push.call_args.args
+        self.assertEqual(version, '1' * 40)
+        self.assertEqual(set(payload), {'mihomo.yaml'})
+        content = payload['mihomo.yaml']
         self.assertIn(self.manual, content)
         self.assertIn(self.providers, content)
         parsed = yaml.safe_load(content)
@@ -96,25 +98,42 @@ class PrivateGistTests(unittest.TestCase):
         with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertFalse(publisher.publish(self.config))
         self.assertEqual(request.call_count, 1)
+        self.push.assert_not_called()
+
+    def test_missing_revision_never_writes_and_conflicting_edits_have_bounded_retries(self):
+        with patch.object(publisher, '_read_gist', return_value=self.gist(history=[])):
+            with self.assertRaisesRegex(publisher.PublishError, 'revision'):
+                publisher.publish(self.config)
+        self.push.assert_not_called()
+        with patch.object(publisher, '_read_gist', return_value=self.gist()) as read:
+            self.push.return_value = False
+            with self.assertRaisesRegex(publisher.PublishError, 'changed'):
+                publisher.publish(self.config)
+        self.assertEqual(read.call_count, 3)
 
     def test_both_configs_are_published_atomically_from_the_same_manual_nodes(self):
         gist = self.inline_gist()
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-            self.response(gist), self.response(gist),
-        ]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base))
-        self.assertEqual(request.call_count, 2)
-        update = request.call_args_list[1].args[0]
-        self.assertEqual(update.get_method(), 'PATCH')
-        payload = json.loads(update.data)
-        self.assertEqual(set(payload), {'files'})
-        self.assertEqual(set(payload['files']), {'mihomo.yaml', 'stash.yaml'})
-        mihomo = yaml.safe_load(payload['files']['mihomo.yaml']['content'])
-        stash = yaml.safe_load(payload['files']['stash.yaml']['content'])
+        self.assertEqual(request.call_count, 1)
+        self.push.assert_called_once()
+        _, _, version, payload = self.push.call_args.args
+        self.assertEqual(version, '1' * 40)
+        self.assertEqual(set(payload), {'mihomo.yaml', 'stash.yaml'})
+        mihomo = yaml.safe_load(payload['mihomo.yaml'])
+        stash = yaml.safe_load(payload['stash.yaml'])
         original = yaml.safe_load(gist['files']['mihomo.yaml']['content'])
         self.assertEqual(mihomo['proxy-providers'], original['proxy-providers'])
         self.assertEqual(stash['proxies'], original['proxy-providers']['Manual']['payload'])
-        self.assertEqual(stash['proxy-groups'], yaml.safe_load(self.stash_base.read_text())['proxy-groups'])
+        expected_groups = yaml.safe_load(self.stash_base.read_text())['proxy-groups']
+        source_names = [node['name'] for node in stash['proxies']]
+        for group in expected_groups:
+            if group.get('include-all') and not group.get('filter'):
+                del group['include-all']
+                group['proxies'] = [*group.get('proxies', []), *source_names]
+        self.assertEqual(stash['proxy-groups'], expected_groups)
+        speed = next(g for g in stash['proxy-groups'] if g['name'] == '⏱️ Speedtest')
+        self.assertEqual(speed['proxies'], ['🔰 Proxy', '🔘 DIRECT', 'HK shared test'])
 
     def test_stash_can_be_created_or_updated_when_mihomo_is_unchanged(self):
         for existing in (None, {'content': 'proxies: []\n', 'truncated': False}):
@@ -124,13 +143,11 @@ class PrivateGistTests(unittest.TestCase):
                     self.config.read_text(), gist['files']['mihomo.yaml']['content'])
                 if existing is not None:
                     gist['files']['stash.yaml'] = existing
-                with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-                    self.response(gist), self.response(gist),
-                ]) as request:
+                with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
                     self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base))
-                update = json.loads(request.call_args_list[1].args[0].data)
-                self.assertEqual(set(update['files']), {'stash.yaml'})
-                gist['files']['stash.yaml'] = update['files']['stash.yaml']
+                update = self.push.call_args.args[3]
+                self.assertEqual(set(update), {'stash.yaml'})
+                gist['files']['stash.yaml'] = {'content': update['stash.yaml']}
                 with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
                     self.assertFalse(publisher.publish(self.config, stash_base=self.stash_base))
                 self.assertEqual(request.call_count, 1)
@@ -145,7 +162,7 @@ class PrivateGistTests(unittest.TestCase):
         self.assertIn('no changes published', output.getvalue())
         self.assertNotIn('private-stash-value', output.getvalue())
 
-    def test_unverifiable_existing_stash_stops_before_any_patch(self):
+    def test_unverifiable_existing_stash_stops_before_any_push(self):
         for target in ({'content': 'partial', 'truncated': True}, {'content': None}, 'invalid', None):
             gist = self.inline_gist()
             gist['files']['stash.yaml'] = target
@@ -156,11 +173,9 @@ class PrivateGistTests(unittest.TestCase):
 
     def test_explicit_inline_migration_moves_nodes_and_remains_idempotent(self):
         gist = self.gist()
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-            self.response(gist), self.response(self.gist()),
-        ]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config, migrate_inline=True, provider_name='Snell'))
-        content = json.loads(request.call_args_list[1].args[0].data)['files']['mihomo.yaml']['content']
+        content = self.push.call_args.args[3]['mihomo.yaml']
         data = yaml.safe_load(content)
         self.assertEqual(data['proxies'], [])
         self.assertEqual(data['proxy-providers']['Snell']['payload'][0]['name'], 'Manual test node')
@@ -176,11 +191,9 @@ class PrivateGistTests(unittest.TestCase):
         gist['files']['mihomo.yaml']['content'] = publisher._apply_manual_proxies(
             self.config.read_text(), gist['files']['mihomo.yaml']['content'],
             migrate_inline=True, provider_name='Custom name')
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-            self.response(gist), self.response(self.gist()),
-        ]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config, compact_inline=True))
-        content = json.loads(request.call_args_list[1].args[0].data)['files']['mihomo.yaml']['content']
+        content = self.push.call_args.args[3]['mihomo.yaml']
         self.assertIn('- {name: Manual test node,', content)
         self.assertEqual(yaml.safe_load(content), yaml.safe_load(gist['files']['mihomo.yaml']['content']))
         gist['files']['mihomo.yaml']['content'] = content
@@ -188,7 +201,7 @@ class PrivateGistTests(unittest.TestCase):
             self.assertFalse(publisher.publish(self.config))
         self.assertEqual(request.call_count, 1)
 
-    def test_ambiguous_or_conflicting_migration_never_patches_private_data(self):
+    def test_ambiguous_or_conflicting_migration_never_pushes_private_data(self):
         for providers in ({}, {'A': {'type': 'inline', 'payload': []},
                               'B': {'type': 'inline', 'payload': []}}):
             gist = self.gist()
@@ -204,10 +217,9 @@ class PrivateGistTests(unittest.TestCase):
         gist = self.inline_gist()
         raw = gist['files']['mihomo.yaml']['content'].replace('Manual:', 'Arbitrary new name:')
         gist['files']['mihomo.yaml']['content'] = raw
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-                self.response(gist), self.response(gist)]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config))
-        content = json.loads(request.call_args_list[1].args[0].data)['files']['mihomo.yaml']['content']
+        content = self.push.call_args.args[3]['mihomo.yaml']
         self.assertIn(raw[raw.index('proxy-providers:'):], content)
 
     def test_invalid_manual_proxies_abort_without_logging_node_data(self):
@@ -234,38 +246,32 @@ class PrivateGistTests(unittest.TestCase):
     def test_existing_errors_outside_manual_proxies_do_not_block_preservation(self):
         gist = self.gist(files={'mihomo.yaml': {
             'content': self.manual + 'rules:\n  - [invalid-old-rule\n', 'truncated': False}})
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-            self.response(gist), self.response(self.gist()),
-        ]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config))
-        content = json.loads(request.call_args_list[1].args[0].data)['files']['mihomo.yaml']['content']
+        content = self.push.call_args.args[3]['mihomo.yaml']
         self.assertIn(self.manual, content)
         self.assertEqual(yaml.safe_load(content)['rules'], ['MATCH,Pool'])
 
     def test_user_owned_empty_proxies_block_is_preserved(self):
         manual = 'proxies: [] # user owned\n'
         gist = self.gist(files={'mihomo.yaml': {'content': manual + 'rules: []\n', 'truncated': False}})
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-            self.response(gist), self.response(self.gist()),
-        ]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config))
-        content = json.loads(request.call_args_list[1].args[0].data)['files']['mihomo.yaml']['content']
+        content = self.push.call_args.args[3]['mihomo.yaml']
         self.assertIn(manual, content)
         self.assertEqual(yaml.safe_load(content)['proxies'], [])
 
     def test_blank_provider_value_is_preserved_without_filling_the_default(self):
         manual = self.manual + 'proxy-providers: # left blank by user\n'
         gist = self.gist(files={'mihomo.yaml': {'content': manual + 'rules: []\n', 'truncated': False}})
-        with patch.object(publisher.urllib.request, 'urlopen', side_effect=[
-            self.response(gist), self.response(self.gist()),
-        ]) as request:
+        with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config))
-        content = json.loads(request.call_args_list[1].args[0].data)['files']['mihomo.yaml']['content']
+        content = self.push.call_args.args[3]['mihomo.yaml']
         self.assertIn(manual, content)
         self.assertIsNone(yaml.safe_load(content)['proxy-providers'])
         self.assertNotIn('https://example.invalid/sub', content)
 
-    def test_public_or_unverifiable_target_never_receives_a_patch(self):
+    def test_public_or_unverifiable_target_never_receives_a_push(self):
         for gist in (self.gist(public=True), self.gist(public=None), self.gist(files={}),
                      self.gist(files={'mihomo.yaml': {'content': 'partial', 'truncated': True}})):
             with self.subTest(gist=gist), patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
@@ -292,6 +298,62 @@ class PrivateGistTests(unittest.TestCase):
         self.assertIn('HTTP 403', output.getvalue())
         for sensitive in ('a' * 32, 'https://', 'dummy-test-token', 'private response'):
             self.assertNotIn(sensitive, output.getvalue())
+
+    def test_non_fast_forward_reloads_both_outputs_and_preserves_concurrent_edit(self):
+        # A bare repository is the Gist. Only the metadata GET and transport URL
+        # are replaced; both writers commit and push with the actual Git binary.
+        root = self.config.parent
+        remote, editor = root / 'remote.git', root / 'editor'
+        git_run = subprocess.run
+
+        def git(cwd, *args):
+            return git_run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                            *args], cwd=cwd, capture_output=True, check=True).stdout.decode().strip()
+
+        git(root, 'init', '--bare', '-b', 'fixture', str(remote))
+        git(root, 'clone', str(remote), str(editor))
+        initial = self.inline_gist()['files']
+        for name, file in initial.items():
+            (editor / name).write_text(file['content'])
+        git(editor, 'add', '.')
+        git(editor, 'commit', '-m', 'original')
+        git(editor, 'push', 'origin', 'HEAD')
+
+        def read_snapshot(_id, _token):
+            sha = git(remote, 'rev-parse', 'HEAD')
+            # Use exact committed text, preserving comments and line endings.
+            files = {name: {'content': git_run(['git', 'show', sha + ':' + name], cwd=remote,
+                                               capture_output=True, check=True).stdout.decode()}
+                     for name in git(remote, 'ls-tree', '--name-only', sha).splitlines()}
+            return self.gist(history=[{'version': sha}], files=files)
+
+        real_push = self.real_push
+        self.push.side_effect = lambda _, token, sha, changes: real_push(remote.as_uri(), token, sha, changes)
+        competing = []
+
+        def race(command, *args, **kwargs):
+            if 'push' in command and not competing:
+                path = editor / 'mihomo.yaml'
+                path.write_text(path.read_text().replace('HK shared test', 'newer node') +
+                                '  # manual footer\n\n')
+                git(editor, 'commit', '-am', 'manual node edit')
+                git(editor, 'push', 'origin', 'HEAD')
+                competing.append(git(editor, 'rev-parse', 'HEAD'))
+            return git_run(command, *args, **kwargs)
+
+        with patch.object(publisher, '_read_gist', side_effect=read_snapshot) as read, \
+                patch.object(publisher.subprocess, 'run', side_effect=race):
+            self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base))
+            self.assertEqual(read.call_count, 2)
+            self.assertFalse(publisher.publish(self.config, stash_base=self.stash_base))
+        self.assertEqual(competing, [git(remote, 'rev-parse', 'HEAD^')])
+        self.assertEqual(git(remote, 'rev-list', '--count', 'HEAD'), '3')
+        files = read_snapshot(None, None)['files']
+        self.assertEqual(files['other.yaml']['content'], initial['other.yaml']['content'])
+        self.assertIn('  # manual footer\n\n', files['mihomo.yaml']['content'])
+        for name in ('mihomo.yaml', 'stash.yaml'):
+            self.assertIn('newer node', files[name]['content'])
+            self.assertNotIn('HK shared test', files[name]['content'])
 
 
 if __name__ == '__main__':

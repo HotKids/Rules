@@ -48,9 +48,37 @@ _SECTION_ORDER = [
 
 # arguments-desc 顶部的总说明，始终输出
 _ARGS_DESC_GENERAL = (
-    "各参数值为对应 App 的域名关键字，默认启用；如需禁用某 App 去广告，"
-    "将其改为任意非常见域名值即可（e.g. NO）。"
+    "各 App 默认启用。将对应的域名关键字改为大写 NO，可停用该 App 的规则、重写及脚本。"
+    "完整停用需 Surge iOS 5.11 或 Mac 5.7 及以上版本。"
 )
+
+_LINE_REQUIREMENT = (
+    r'(?P<marker>\#|//)!(?:REQUIREMENT[ \t]+(?:"(?P<quoted>[^"]+)"|(?P<bare>[^\s"]+))'
+    r'|(?P<platform>IOS|MACOS|TVOS)-ONLY)(?=\s|$)'
+)
+_LEADING_REQUIREMENT = re.compile("^" + _LINE_REQUIREMENT, re.I)
+_TRAILING_REQUIREMENT = re.compile(r"(?<!\S)" + _LINE_REQUIREMENT + r"\s*$", re.I)
+
+
+def app_controlled_line(line: str, display: str) -> str:
+    """Combine the app switch with Surge's native line requirement, retaining its position."""
+    requirement = _LEADING_REQUIREMENT.match(line)
+    if not requirement and line.startswith(("#", ";", "//")):
+        return line
+    condition = "'{{{" + display + "}}}' != 'NO'"
+    requirement = requirement or _TRAILING_REQUIREMENT.search(line)
+    if not requirement:
+        # Older clients read an end-of-line requirement as a comment.
+        return f'{line} //!REQUIREMENT "{condition}"'
+    platform = requirement["platform"]
+    if platform:
+        system = {"IOS": "iOS", "MACOS": "macOS", "TVOS": "tvOS"}[platform.upper()]
+        previous = f"SYSTEM == '{system}'"
+    else:
+        previous = requirement["quoted"] or requirement["bare"]
+    # Parentheses preserve the precedence of upstream OR expressions.
+    combined = f'{requirement["marker"]}!REQUIREMENT "({previous}) AND ({condition})"'
+    return line[:requirement.start()] + combined + line[requirement.end():]
 
 
 def _sort_key(name: str) -> str:
@@ -237,7 +265,7 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
         if not text:
             raise ValueError(f"模块来源为空，中止聚合: {url}")
         parsed = parse_sgmodule(text)
-        if not any(line and not line.startswith(("#", ";"))
+        if not any(line and (not line.startswith(("#", ";", "//")) or _LEADING_REQUIREMENT.match(line))
                    for lines in parsed["sections"].values() for line in lines):
             raise ValueError(f"模块缺少有效内容，中止聚合: {url}")
         name = parsed["meta"].get("name", url)
@@ -365,6 +393,8 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
                         line = _sub_alias(line, alias, display)
                     if renames:
                         line = _apply_key_renames(line, renames)
+                    if alias:
+                        line = app_controlled_line(line, display)
                     out.append(line)
                 first = False
         out.append("")

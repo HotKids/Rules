@@ -19,6 +19,7 @@ from datetime import datetime, timezone, timedelta
 from collections import defaultdict
 from graphlib import TopologicalSorter
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from _common import write_if_changed, prefetch_urls
 from module_convert import GENERATED_HEADER, module_targets, merge_modules, render_surge, render_stash, apply_stash_ca, _rule_parts
@@ -146,11 +147,10 @@ SINGBOX_MAP = {
     "IP-CIDR":             "ip_cidr",
     "IP-CIDR6":            "ip_cidr",
     "PROCESS-NAME":        "process_name",
-    "PROCESS-NAME-REGEX":  "process_name_regex",
 }
 
 # ─── Clash 专属规则类型（Surge 不支持，手动维护后同步到 sing-box）────────
-CLASH_PRESERVE_TYPES = {"PROCESS-NAME", "PROCESS-NAME-REGEX"}
+CLASH_PROCESS_TYPES = {"PROCESS-NAME", "PROCESS-NAME-REGEX"}
 
 # ─── Clash CIDR 伴生文件：stem → 伴生文件名 ──────────────────────────
 # 生成与 Loyalsoldier lancidr.txt 同格式的纯 CIDR ipcidr payload（扩展名为 .txt）
@@ -882,7 +882,7 @@ def convert_clash(lines: list[str]) -> str:
 
 _SINGBOX_TYPE_ORDER = [
     "domain", "domain_suffix", "domain_keyword", "domain_regex",
-    "ip_cidr", "process_name", "process_name_regex",
+    "ip_cidr", "process_name", "process_path_regex",
 ]
 
 
@@ -952,86 +952,111 @@ def convert_domain_payload_to_singbox(text: str) -> str | None:
     return json.dumps({"version": 2, "rules": rules}, indent=2, ensure_ascii=False) + "\n"
 
 
-def process_file(surge_file: Path, clash_override: set[str] | None = None,
-                 domainset_stems: set[str] | None = None) -> int:
-    text = surge_file.read_text(encoding="utf-8")
+def _current_surge_sources(rules):
+    """A clean retired mirror is removed by cleanup and cannot claim a new target."""
+    declared = {entry["name"] for section in ("surge", "surge_domainset")
+                for entry in rules.get(section, [])}
+    owners = _rule_owners()
+    sources = {}
+    for path in sorted(SURGE_DIR.rglob("*.list")):
+        name = path.relative_to(SURGE_DIR).with_suffix("").as_posix()
+        previous = owners.get(path.relative_to(REPO_ROOT).as_posix())
+        if name not in declared and previous and hashlib.sha256(path.read_bytes()).hexdigest() == previous:
+            continue
+        sources[name] = path
+    return sources
+
+
+def _check_rule_destinations(rules):
+    """Local subdirectories share a flat output namespace. Exact manifest targets may merge."""
+    sources = _current_surge_sources(rules)
+    classical = {entry["name"] for entry in rules.get("surge", [])}
+    domains = {entry["name"] for entry in rules.get("surge_domainset", [])}
+    if conflicts := classical & domains:
+        raise ValueError(f"混用 RULE-SET / DOMAIN-SET: {sorted(conflicts)}")
+    destinations = {}
+    for source in sorted(sources.keys() | classical | domains):
+        stem = Path(source).name
+        if stem in destinations:
+            raise ValueError(f"规则输出路径冲突 {stem}: {destinations[stem]} / {source}")
+        destinations[stem] = source
+    for entry in rules.get("clash", []):
+        name = entry["name"]
+        if name in destinations and destinations[name] != name:
+            raise ValueError(f"规则输出路径冲突 {name}: {destinations[name]} / Clash {name}")
+    clash_domains = {e["name"] for e in rules.get("clash", []) if e.get("domainset")}
+    clash_classical = {e["name"] for e in rules.get("clash", []) if not e.get("domainset")}
+    if conflicts := clash_domains & clash_classical:
+        raise ValueError(f"Clash 规则来源混用 classical 与 domain 格式: {sorted(conflicts)}")
+    for name in rules.get("clash_process", {}):
+        if (name not in sources.keys() | classical or name in domains or
+                any(entry["name"] == name for entry in rules.get("clash", []))):
+            raise ValueError(f"Clash 进程规则没有对应的 Surge RULE-SET: {name}")
+    return sources.values()
+
+
+def _referenced_singbox_sets():
+    config = REPO_ROOT / "sing-box/config.json"
+    if not config.exists():
+        return set()
+    result = set()
+    for item in json.loads(config.read_text(encoding="utf-8")).get("route", {}).get("rule_set", []):
+        path = unquote(urlsplit(item.get("url") or item.get("path", "")).path)
+        if re.search(r"/HotKids/Rules(?:@[^/]+)?/", path, re.I) or item.get("type") == "local":
+            result.add(Path(path).stem)
+    return result
+
+
+def _singbox_output(name, body, domainset, referenced, source_lines=()):
+    content = (convert_domain_payload_to_singbox(body) if domainset
+               else convert_classical_payload_to_singbox(body, name))
+    path = SINGBOX_DIR / f"{name}.json"
+    if content:
+        return {path: content}
+    if (name in referenced or path.exists() or
+            (REPO_ROOT / "sing-box/rule-set" / f"{name}.srs").exists()):
+        # Some Surge matchers (e.g. USER-AGENT) were already removed by the Clash stage.
+        kinds = {rule.partition(",")[0] for rule in _iter_clash_payload_rules(body)}
+        kinds.update(line.partition(",")[0].strip() for line in source_lines
+                     if "," in line and not line.lstrip().startswith(("#", "//")))
+        raise ValueError(f"{name}: sing-box 转换没有可用规则，保留上次发布；输入类型 {sorted(kinds)}")
+    return {}
+
+
+def _render_rule_file(source, rules, referenced):
+    text = source.read_text(encoding="utf-8")
     lines = text.splitlines()
-    stem = surge_file.stem                                           # 文件名，用作输出文件名及 QX policy
-    rel  = str(surge_file.relative_to(SURGE_DIR).with_suffix(""))  # 含子目录，用于 clash_override 匹配
-    updated = 0
-    # sync-rules.txt # >> Clash 条目已由 Step 1 直接写入 Clash/sing-box，跳过自动转换
-    skip_clash_singbox = clash_override is not None and rel in clash_override
-    # sync-rules.txt # >> Surge Domain-Set 条目：镜像保持 DOMAIN-SET 原格式，按 domain 语义派生
-    is_domainset = domainset_stems is not None and stem in domainset_stems
+    stem = source.stem
+    name = source.relative_to(SURGE_DIR).with_suffix("").as_posix()
+    domainset = any(entry["name"] == name for entry in rules["surge_domainset"])
+    qx = (convert_qx_domainset if domainset else convert_qx)(lines, stem)
+    outputs = {QX_DIR / f"{stem}.list": qx}
+    if any(entry["name"] == name for entry in rules["clash"]):
+        return outputs
 
-    # QX / Clash / sing-box 输出全部摊平（不保留子目录结构）
-    qx_content = (convert_qx_domainset if is_domainset else convert_qx)(lines, stem)
-    if _write_rule_output(QX_DIR / f"{stem}.list", qx_content):
-        print(f"    ✓ QX:      {stem}.list")
-        updated += 1
-
-    if not skip_clash_singbox:
-        if is_domainset:
-            # domain-behavior payload：纯域名，无 Clash 专属 preserve / CIDR 伴生可言
-            clash_body = convert_clash_domainset(lines)
-        else:
-            # 读取现有 Clash YAML 中手动添加的 Clash 专属规则（PROCESS-NAME / PROCESS-NAME-REGEX）
-            preserved = _extract_preserved_clash_rules(CLASH_DIR / f"{stem}.yaml")
-
-            # Surge → Clash：只追加 Surge 源中没有的手动规则（末尾），防止重复
-            clash_body = convert_clash(lines)
-            if preserved:
-                existing = {l.strip()[2:].strip() for l in clash_body.splitlines()
-                            if l.strip().startswith("- ")}
-                extra = [(t, v) for t, v in preserved if f"{t},{v}" not in existing]
-                if extra:
-                    lines_extra = "\n".join(f"  - {t},{v}" for t, v in extra)
-                    clash_body = clash_body.rstrip("\n") + "\n" + lines_extra + "\n"
-        if _write_rule_output(CLASH_DIR / f"{stem}.yaml", clash_body):
-            print(f"    ✓ Clash:   {stem}.yaml")
-            updated += 1
-
-        # Clash CIDR 伴生文件（如 LAN → lancidr.txt）：仅提取 IP-CIDR，输出 ipcidr payload
-        companion = None if is_domainset else CLASH_CIDR_COMPANION.get(stem)
-        if companion:
-            cidr_body = convert_ipcidr_to_clash(text)
-            if cidr_body and _write_rule_output(CLASH_DIR / companion, cidr_body):
-                print(f"    ✓ Clash:   {companion}")
-                updated += 1
-
-        # Clash → sing-box：从最终 Clash YAML 派生，保留规则自然包含在内
-        sb_content = (convert_domain_payload_to_singbox(clash_body) if is_domainset
-                      else convert_classical_payload_to_singbox(clash_body, f"{stem}.json"))
-        if sb_content:
-            if _write_rule_output(SINGBOX_DIR / f"{stem}.json", sb_content):
-                print(f"    ✓ sing-box: {stem}.json")
-                updated += 1
-
-    return updated
+    body = (convert_clash_domainset if domainset else convert_clash)(lines)
+    manual = rules.get("clash_process", {}).get(name, [])
+    if manual:
+        existing = set(_iter_clash_payload_rules(body))
+        body += "".join(f"  - {rule}\n" for rule in manual if rule not in existing)
+    outputs[CLASH_DIR / f"{stem}.yaml"] = body
+    companion = CLASH_CIDR_COMPANION.get(stem)
+    if companion and not domainset and (cidrs := convert_ipcidr_to_clash(text)):
+        outputs[CLASH_DIR / companion] = cidrs
+    outputs.update(_singbox_output(stem, body, domainset, referenced, lines))
+    return outputs
 
 
 def convert_all(rules=None):
-    """遍历 Surge/RULE-SET 所有 .list（含子目录），逐文件转换。"""
-    print("\n── Step 4: Surge → QX / Clash / sing-box ──")
-
-    # # >> Clash 条目优先级高于 Surge 自动转换（Clash/sing-box 已由 Step 1 写入）
-    rules_txt = parse_sync_rules() if rules is None else rules
-    clash_override = {e["name"] for e in rules_txt["clash"]}
-    # # >> Surge Domain-Set 条目按 domain 语义派生（文件名 stem 匹配，与输出摊平规则一致）
-    domainset_stems = {e["name"].rsplit("/", 1)[-1] for e in rules_txt["surge_domainset"]}
-
-    surge_files = sorted(SURGE_DIR.rglob("*.list"))
-    if not surge_files:
-        print("  未找到 Surge 规则文件")
-        return
-
-    total = 0
-    for sf in surge_files:
-        rel = sf.relative_to(SURGE_DIR)
-        print(f"  [{rel}]")
-        total += process_file(sf, clash_override, domainset_stems)
-
-    print(f"  更新 {total} 个文件")
+    """Validate the complete conversion plan before replacing any client output."""
+    rules = parse_sync_rules() if rules is None else rules
+    sources = _check_rule_destinations(rules)
+    referenced = _referenced_singbox_sets()
+    outputs = {}
+    for source in sources:
+        outputs.update(_render_rule_file(source, rules, referenced))
+    changed = sum(_write_rule_output(path, content) for path, content in outputs.items())
+    print(f"  Surge → QX / Clash / sing-box: 更新 {changed} 个文件")
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -1074,6 +1099,10 @@ def cleanup_stale(rules=None):
     for entry in rules.get("clash", []):
         expected.update({f"Clash/RuleSet/{entry['name']}.yaml",
                          f"sing-box/source/{entry['name']}.json"})
+    for stem in _referenced_singbox_sets():
+        relative = f"sing-box/source/{stem}.json"
+        if relative in owners and relative not in expected:
+            raise ValueError(f"{stem}: 删除 sing-box 规则集前须同时撤销配置引用")
     for relative in list(owners):
         if relative not in expected:
             deleted += _remove_owned_rule(relative)
@@ -1093,7 +1122,7 @@ def parse_sync_rules() -> dict:
     条目均为 {url, name, overrides}。# >> Surge 段内以 `DOMAIN-SET,` 前缀标注的条目
     为 DOMAIN-SET 格式来源（裸域名 / `.` 前缀域名），落库保持原格式、
     Step 4 按各平台原生 domain 语义派生；无前缀条目为 RULE-SET 格式来源。"""
-    result: dict[str, list[dict]] = {"surge": [], "surge_domainset": [], "clash": [], "module": []}
+    result = {"surge": [], "surge_domainset": [], "clash": [], "module": [], "clash_process": {}}
     if not SYNC_RULES_TXT.exists():
         return result
     section = None
@@ -1103,8 +1132,18 @@ def parse_sync_rules() -> dict:
             section = "surge"
         elif s == "# >> Clash":
             section = "clash"
+        elif s == "# >> Clash Process":
+            section = "clash_process"
         elif s == "# >> Module":
             section = "module"
+        elif section == "clash_process" and s and not s.startswith("#"):
+            fields = s.split(",", 2)
+            if len(fields) != 3 or fields[1] not in CLASH_PROCESS_TYPES or not fields[2].strip():
+                raise ValueError(f"无效的 Clash 进程规则: {s}")
+            entries = result["clash_process"].setdefault(fields[0].strip(), [])
+            rule = fields[1] + "," + fields[2].strip()
+            if rule not in entries:
+                entries.append(rule)
         elif section and s and not s.startswith("#") and "," in s:
             is_domainset = False
             if section in ("surge", "clash") and s.upper().startswith("DOMAIN-SET,"):
@@ -1263,24 +1302,6 @@ def normalize_surge_rules(text: str) -> str | None:
     return ("\n".join(out) + "\n") if out else None
 
 
-def _extract_preserved_clash_rules(path: Path) -> list[tuple[str, str]]:
-    """从已有 Clash YAML 中提取 CLASH_PRESERVE_TYPES 规则，返回 [(rule_type, value), ...]。
-    用于在 Surge 自动转换覆盖 Clash 文件前保留手动添加的 Clash 专属规则。
-    """
-    if not path.exists():
-        return []
-    result = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("- "):
-            continue
-        rule = stripped[2:].strip()
-        parts = rule.split(",", 1)
-        if len(parts) == 2 and parts[0].strip() in CLASH_PRESERVE_TYPES:
-            result.append((parts[0].strip(), parts[1].strip()))
-    return result
-
-
 def _iter_clash_payload_rules(text: str):
     """从 Clash payload: 文本中逐行 yield 规则字符串（去掉 '  - ' 前缀和引号）。"""
     in_payload = False
@@ -1357,6 +1378,13 @@ def convert_ipcidr_to_clash(text: str) -> str | None:
 
 # ── classical behavior ───────────────────────────────────────────────
 
+def _singbox_match(kind, value):
+    if kind == "PROCESS-NAME" and ("*" in value or "?" in value):
+        pattern = re.escape(value).replace(r"\*", r"[^/\\]*").replace(r"\?", r"[^/\\]")
+        return "process_path_regex", r"(^|[/\\])" + pattern + "$"
+    return SINGBOX_MAP.get(kind), value
+
+
 def convert_classical_payload_to_singbox(text: str, name: str = "") -> str | None:
     """Clash classical payload: → sing-box JSON（外部规则已是 Clash 格式时使用）。
 
@@ -1382,16 +1410,19 @@ def convert_classical_payload_to_singbox(text: str, name: str = "") -> str | Non
             sub = parse_and_rule(line)
             if not sub:
                 continue
-            sb_sub = [{SINGBOX_MAP[t]: [v]} for t, v in sub if t in SINGBOX_MAP]
+            matches = [_singbox_match(kind, value) for kind, value in sub]
+            sb_sub = [{key: [value]} for key, value in matches if key]
             if sb_sub and len(sb_sub) == len(sub):
                 logical_rules.append({"type": "logical", "mode": "and", "rules": sb_sub})
             continue
 
         parts = [p.strip() for p in line.split(",")]
-        sb_type = SINGBOX_MAP.get(parts[0])
-        if sb_type and len(parts) > 1:
-            groups.setdefault(sb_type, []).append(parts[1])
-        elif len(parts) > 1:
+        if len(parts) < 2:
+            continue
+        sb_type, value = _singbox_match(parts[0], parts[1])
+        if sb_type:
+            groups.setdefault(sb_type, []).append(value)
+        else:
             # 有类型前缀但 SINGBOX_MAP 无对应字段 → 记录后丢弃
             dropped[parts[0]] = dropped.get(parts[0], 0) + 1
 
@@ -1475,6 +1506,32 @@ def _write_external_surge(path: Path, upstream: str, mixed: bool) -> bool:
     return changed
 
 
+# Recognized rule-set entries shared by the supported Surge and Clash inputs.
+CLASSICAL_TYPES = set("""
+    DOMAIN DOMAIN-SUFFIX DOMAIN-KEYWORD DOMAIN-WILDCARD DOMAIN-REGEX DOMAIN-SET
+    IP-CIDR IP-CIDR6 IP6-CIDR IP-ASN IP-SUFFIX IP-VERSION GEOIP GEOSITE
+    SRC-IP SRC-IP-CIDR SRC-IP-SUFFIX SRC-IP-ASN SRC-GEOIP SRC-GEOSITE
+    SRC-PORT SRC-MAC DST-PORT IN-PORT DEST-PORT
+    PROCESS-NAME PROCESS-PATH PROCESS-NAME-REGEX PROCESS-PATH-REGEX
+    USER-AGENT URL-REGEX NETWORK PROTOCOL SUBNET DEVICE-NAME IN-USER IN-NAME IN-TYPE
+    AND OR NOT RULE-SET CELLULAR-RADIO CELLULAR-CARRIER SCRIPT
+""".split())
+
+
+def _has_effective_rule(lines, domainset):
+    """Require a rule in the declared format, independently for each upstream."""
+    for line in lines:
+        value = re.split(r"\s+(?:#|//)", line.strip(), maxsplit=1)[0].strip("'\"")
+        if domainset:
+            if re.fullmatch(r"(?:[+*]?\.)?[\w-]+(?:\.[\w-]+)*\.?", value):
+                return True
+        else:
+            kind, comma, operand = value.partition(",")
+            if comma and kind in CLASSICAL_TYPES and operand.partition(",")[0].strip():
+                return True
+    return False
+
+
 def fetch_external_rules(rules=None, prefetched=None):
     """拉取 sync-rules.txt 外部规则。
 
@@ -1485,6 +1542,7 @@ def fetch_external_rules(rules=None, prefetched=None):
     print("\n── Step 1: 拉取外部规则 ──")
     rules = parse_sync_rules() if rules is None else rules
 
+    _check_rule_destinations(rules)
     if not rules["surge"] and not rules["surge_domainset"] and not rules["clash"]:
         print("  sync-rules.txt 无规则条目")
         return
@@ -1504,6 +1562,8 @@ def fetch_external_rules(rules=None, prefetched=None):
     surge_removals = _build_removals(rules["surge"] + rules["surge_domainset"])
     mixed_targets = _external_mixed_targets(surge_groups) if surge_groups else set()
 
+    pending_surge = {}
+    pending_clients = {}
     for name, urls in surge_groups.items():
         fork_urls: list[str] = []
         rule_lines: list[str] = []
@@ -1523,7 +1583,7 @@ def fetch_external_rules(rules=None, prefetched=None):
                 if text is None:
                     raise ValueError(f"{name} Clash→Surge 转换为空，中止同步: {url}")
             normalized = normalize_surge_rules(text)
-            if not normalized:
+            if not normalized or not _has_effective_rule(normalized.splitlines(), name in domainset_names):
                 raise ValueError(f"{name} 规则内容为空，中止同步: {url}")
             fork_urls.append(url)
             sections: list[tuple[str, list[str]]] = [("", [])]
@@ -1544,17 +1604,14 @@ def fetch_external_rules(rules=None, prefetched=None):
                     rule_lines.append(f"# > {display}")
                 rule_lines.extend(lines)
 
-        if not rule_lines:
+        if not _has_effective_rule(rule_lines, name in domainset_names):
             raise ValueError(f"{name} 全部来源没有有效规则，中止同步")
         header = " & ".join(section_names) if not merged and section_names else target_name
         rule_lines.insert(0, f"# > {header}")
 
         content = "### fork from " + " & ".join(fork_urls) + "\n" + "\n".join(rule_lines) + "\n"
         path = SURGE_DIR / f"{name}.list"
-        if _write_external_surge(path, content, path in mixed_targets):
-            print(f"    ✓ Surge/RULE-SET/{name}.list")
-        else:
-            print(f"    ✓ {name}.list 无变化")
+        pending_surge[path] = content
 
     # ── # >> Clash section（同名多 URL 合并去重）──────────────────────
     clash_groups: dict[str, list[str]] = defaultdict(list)
@@ -1563,6 +1620,7 @@ def fetch_external_rules(rules=None, prefetched=None):
     for e in rules["clash"]:
         clash_groups[e["name"]].append(e["url"])
 
+    referenced = _referenced_singbox_sets() if clash_groups else set()
     for name, urls in clash_groups.items():
         fork_urls = []
         all_rules: list[str] = []
@@ -1576,7 +1634,7 @@ def fetch_external_rules(rules=None, prefetched=None):
                 raise ValueError(f"规则来源为空，中止同步: {url}")
             fork_urls.append(url)
             source_rules = _clash_body_rules(text)
-            if not source_rules:
+            if not _has_effective_rule(source_rules, name in clash_domainset_names):
                 raise ValueError(f"{name} Clash 来源没有有效规则: {url}")
             for rule in source_rules:
                 if rule not in seen_rules:
@@ -1585,26 +1643,20 @@ def fetch_external_rules(rules=None, prefetched=None):
                     seen_rules.add(rule)
                     all_rules.append(rule)
 
-        if not all_rules:
+        if not _has_effective_rule(all_rules, name in clash_domainset_names):
             raise ValueError(f"{name} Clash 转换为空，中止同步")
 
         body = "payload:\n" + "\n".join(f"  - {r}" for r in all_rules) + "\n"
         clash_content = "### fork from " + " & ".join(fork_urls) + "\n" + body
-        if _write_rule_output(CLASH_DIR / f"{name}.yaml", clash_content):
-            print(f"    ✓ Clash:    {name}.yaml")
-        else:
-            print(f"    ✓ Clash:    {name}.yaml 无变化")
+        pending_clients[CLASH_DIR / f"{name}.yaml"] = clash_content
+        pending_clients.update(_singbox_output(name, body, name in clash_domainset_names, referenced))
 
-        # DOMAIN-SET, 前缀条目为 domain payload（裸域名 / +. 前缀），按 domain 语义转换
-        sb_content = (convert_domain_payload_to_singbox(body) if name in clash_domainset_names
-                      else convert_classical_payload_to_singbox(body, f"{name}.json"))
-        if sb_content:
-            if _write_rule_output(SINGBOX_DIR / f"{name}.json", sb_content):
-                print(f"    ✓ sing-box: {name}.json")
-            else:
-                print(f"    ✓ sing-box: {name}.json 无变化")
-        else:
-            print(f"    [WARN] {name} sing-box 转换为空，跳过")
+    for path, content in pending_surge.items():
+        if _write_external_surge(path, content, path in mixed_targets):
+            print(f"    ✓ {path.relative_to(REPO_ROOT)}")
+    for path, content in pending_clients.items():
+        if _write_rule_output(path, content):
+            print(f"    ✓ {path.relative_to(REPO_ROOT)}")
 
 
 # ═══════════════════════════════════════════════════════════════════════

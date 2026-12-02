@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Update private client configurations without printing their contents or URL."""
 import argparse
+import base64
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -45,12 +48,10 @@ def _render_stash(base_path, mihomo):
         raise PublishError('Cannot generate stash.yaml; no changes published.') from None
 
 
-def _request(method, url, token, payload=None):
-    body = None if payload is None else json.dumps(payload, ensure_ascii=False).encode('utf-8')
-    request = urllib.request.Request(url, data=body, method=method, headers={
+def _read_gist(gist_id, token):
+    request = urllib.request.Request('https://api.github.com/gists/' + gist_id, headers={
         'Accept': 'application/vnd.github+json',
         'Authorization': f'Bearer {token}',
-        'Content-Type': 'application/json',
         'User-Agent': 'HotKids-Rules-private-gist-sync',
         'X-GitHub-Api-Version': '2022-11-28',
     })
@@ -58,12 +59,61 @@ def _request(method, url, token, payload=None):
         with urllib.request.urlopen(request, timeout=30) as response:
             result = json.load(response)
     except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            raise PublishError(f'Gist request failed (HTTP {error.code}). Check GIST_TOKEN validity and Gist access in Actions Secrets.') from None
         raise PublishError(f'Gist request failed (HTTP {error.code}).') from None
     except (OSError, ValueError):
         raise PublishError('Gist request failed; response details omitted.') from None
     if not isinstance(result, dict):
         raise PublishError('Unexpected Gist response; details omitted.')
     return result
+
+
+def _push_files(remote, token, expected, changes):
+    """Append one commit to the exact revision used to render both files.
+
+    False means a concurrent edit won. The caller must re-read and re-render.
+    Keep credentials out of command lines, repository config and diagnostics.
+    """
+    credentials = base64.b64encode(f'x-access-token:{token}'.encode()).decode('ascii')
+    env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_COUNT': '1',
+           'GIT_CONFIG_KEY_0': 'http.https://gist.github.com/.extraHeader',
+           'GIT_CONFIG_VALUE_0': 'Authorization: Basic ' + credentials}
+    with tempfile.TemporaryDirectory(prefix='private-gist-') as directory:
+        def git(*args, data=None, check=True):
+            try:
+                result = subprocess.run(
+                    ['git', '-c', 'user.name=github-actions[bot]',
+                     '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', *args],
+                    cwd=directory, env=env, input=data, stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL, timeout=90)
+            except (OSError, subprocess.TimeoutExpired):
+                raise PublishError('Private Gist Git operation failed or timed out; details omitted.') from None
+            if check and result.returncode:
+                raise PublishError('Private Gist Git operation failed. Check GIST_TOKEN access and retry.')
+            return result
+
+        # Bare clone and Git plumbing preserve the rest of the tree byte-for-byte:
+        # no checkout, user filters, CRLF conversion, or unrelated staged files.
+        git('clone', '--bare', '--depth=1', '--single-branch', '--no-tags', '--', remote, '.')
+        if git('rev-parse', 'HEAD').stdout.decode().strip() != expected:
+            return False
+        ref = git('symbolic-ref', 'HEAD').stdout.decode().strip()
+        git('read-tree', expected)
+        for name, content in changes.items():
+            blob = git('hash-object', '-w', '--stdin', data=content.encode('utf-8')).stdout.decode().strip()
+            git('update-index', '--add', '--cacheinfo', '100644', blob, name)
+        tree = git('write-tree').stdout.decode().strip()
+        commit = git('commit-tree', tree, '-p', expected, '-m', 'Sync client configurations').stdout.decode().strip()
+        if git('push', 'origin', f'{commit}:{ref}', check=False).returncode == 0:
+            return True
+        # An unknown network outcome or a competing editor can move the ref.
+        remote_tip = git('ls-remote', '--refs', '--exit-code', 'origin', ref).stdout.split()[0].decode()
+        if remote_tip == commit:
+            return True
+        if remote_tip != expected:
+            return False
+        raise PublishError('Gist rejected the update. Check GIST_TOKEN write access and retry.')
 
 
 def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, provider_name=None):
@@ -81,8 +131,21 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
     if not content.strip():
         raise PublishError('Refusing to publish an empty configuration.')
 
-    url = 'https://api.github.com/gists/' + gist_id
-    gist = _request('GET', url, token)
+    for _ in range(3):
+        gist = _read_gist(gist_id, token)
+        changes = _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base)
+        if not changes:
+            return False
+        history = gist.get('history')
+        version = history[0].get('version') if isinstance(history, list) and history and isinstance(history[0], dict) else None
+        if not isinstance(version, str) or not re.fullmatch(r'[0-9a-f]{40}', version):
+            raise PublishError('Cannot verify the base Gist revision; no changes published.')
+        if _push_files(f'https://gist.github.com/{gist_id}.git', token, version, changes):
+            return True
+    raise PublishError('The private Gist changed during all publication attempts; retry the workflow.')
+
+
+def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base):
     if gist.get('public') is not False:
         raise PublishError('Refusing to publish: the target must be a private Gist.')
     files = gist.get('files')
@@ -93,7 +156,7 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
                                    compact_inline=compact_inline, provider_name=provider_name)
     changes = {}
     if target['content'] != content:
-        changes['mihomo.yaml'] = {'content': content}
+        changes['mihomo.yaml'] = content
     if stash_base is not None:
         stash_target = files.get('stash.yaml')
         if 'stash.yaml' in files and (
@@ -102,12 +165,8 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
             raise PublishError('Cannot verify the existing stash.yaml; no changes published.')
         stash_content = _render_stash(stash_base, content)
         if stash_target is None or stash_target['content'] != stash_content:
-            changes['stash.yaml'] = {'content': stash_content}
-    if not changes:
-        return False
-    # One PATCH publishes both derived files together and leaves every other file intact.
-    _request('PATCH', url, token, {'files': changes})
-    return True
+            changes['stash.yaml'] = stash_content
+    return changes
 
 
 def main(argv=None):

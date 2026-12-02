@@ -144,6 +144,7 @@ def _gen_singbox_outbounds(group_lines: list[str], skips: list[str]) -> list[dic
     未识别的地区组退回占位 tag，需订阅工具注入真实节点。
     """
     selectors, urltests, server = [], [], []
+    includes = {}
     example_nodes: list[dict] = []
     example_tags: list[str] = []
     placeholder_used = False
@@ -188,13 +189,18 @@ def _gen_singbox_outbounds(group_lines: list[str], skips: list[str]) -> list[dic
                     continue
                 else:
                     outs.append(p)
-            # 无静态候选的 include-other-group 组（如 ⏱️ Speedtest ← 🇺🇳 Server）→ 嵌套目标组
-            if not outs and (other := params.get("include-other-group", "")):
-                outs = [other]
+            if other := params.get("include-other-group", ""):
+                includes[name] = other
             selectors.append({"type": "selector", "tag": name, "outbounds": outs})
 
     for s in server:                                       # Server 组候选 = 全部示例节点
         s["outbounds"] = list(example_tags) or [SB_PLACEHOLDER]  # 复制，避免多个组共享同一列表
+
+    pools = {g["tag"]: g["outbounds"] for g in [*server, *urltests]}
+    for group in selectors:
+        if other := includes.get(group["tag"]):
+            members = pools.get(other, [other])
+            group["outbounds"] = list(dict.fromkeys([*group["outbounds"], *members]))
 
     tail = [*example_nodes, {"type": "direct", "tag": SB_DIRECT_TAG}]
     if placeholder_used:

@@ -4,6 +4,7 @@ from email.utils import formatdate
 import importlib.util
 import io
 from pathlib import Path
+from types import SimpleNamespace
 import re
 import sys
 import tempfile
@@ -96,6 +97,31 @@ class RetryTests(unittest.TestCase):
             return b'late content'
         with self.assertRaisesRegex(common.DownloadError, 'time budget exhausted'):
             self.request([late], total_timeout=3)
+
+    def test_slow_reader_checks_deadline_and_socket_after_each_chunk(self):
+        clock = [0.0]
+        timeouts = []
+        class Trickle(io.BytesIO):
+            def read1(self, size):
+                clock[0] += 0.4
+                return super().read1(1)
+        response = Trickle(b'abcdefghij')
+        response.fp = SimpleNamespace(raw=SimpleNamespace(_sock=SimpleNamespace(settimeout=timeouts.append)))
+        with patch.object(common.time, 'monotonic', side_effect=lambda: clock[0]), \
+                self.assertRaisesRegex(common.DownloadError, 'time budget exhausted'):
+            common._read_text(response, 'https://example.invalid/list', 1.0, 30)
+        self.assertEqual(response.tell(), 3)
+        self.assertAlmostEqual(timeouts[-1], 0.2)
+
+    def test_bounded_read_accepts_exact_limit_and_rejects_extra_or_truncated_data(self):
+        with patch.object(common, 'MAX_UPSTREAM_BYTES', 6):
+            self.assertEqual(self.request([b'123456'])[0], '123456')
+            with self.assertRaisesRegex(common.DownloadError, 'size limit'):
+                self.request([b'1234567'])
+            response = io.BytesIO(b'short')
+            response.length = 6
+            with self.assertRaisesRegex(OSError, 'incomplete'):
+                common._read_text(response, 'https://example.invalid/list', float('inf'), 30)
 
     def test_errors_and_retry_logs_hide_url_credentials_and_query_values(self):
         url = 'https://username:password@example.invalid/list?token=private-value#secret-fragment'

@@ -63,9 +63,8 @@ def parse_module(text):
     section = None
     for raw in text.lstrip("\ufeff").splitlines():
         line = raw.strip()
-        if line.startswith("#!") and "=" in line:
-            key, value = line[2:].split("=", 1)
-            metadata.setdefault(key.strip(), value.strip())
+        if field := re.fullmatch(r"#!\s*([\w-]+)\s*=(.*)", line):
+            metadata.setdefault(field[1], field[2].strip())
         elif re.fullmatch(r"\[[^]\n]+\]", line):
             section = line[1:-1]
             sections.setdefault(section, [])

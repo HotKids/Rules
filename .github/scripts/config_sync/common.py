@@ -444,8 +444,8 @@ def _fmt_group(
         lines.append(f"    filter: '{regex}'")
 
 
-    # 无 use 时用静态节点列表
-    if not use_name and proxies:
+    # 静态候选在前，订阅节点由 use 按来源顺序补充。
+    if proxies:
         lines.append("    proxies:")
         lines += [f"      - {p}" for p in proxies]
 

@@ -23,8 +23,12 @@
     },
     {
       "process_name": [
-        "*spark",
         "com.readdle.spark"
+      ]
+    },
+    {
+      "process_path_regex": [
+        "(^|[/\\\\])[^/\\\\]*spark$"
       ]
     }
   ]

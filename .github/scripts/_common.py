@@ -8,12 +8,14 @@ import time
 import urllib.error
 import urllib.request
 import urllib.parse
+from http.client import IncompleteRead
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from email.utils import parsedate_to_datetime
 from datetime import timezone
 
 _URL_SAFE = "/-_.~!$&'()*+,;=:@%"
+MAX_UPSTREAM_BYTES = 32 * 1024 * 1024
 
 
 def write_if_changed(path: Path, content: str, *, normalize_patterns=(),
@@ -79,6 +81,32 @@ def _retry_after(headers) -> float | None:
         return None
 
 
+def _read_text(response, url: str, deadline: float, timeout: float) -> str:
+    expected = getattr(response, 'length', None)  # HTTPResponse excludes chunked framing.
+    if expected is not None and expected > MAX_UPSTREAM_BYTES:
+        raise DownloadError(url, "upstream response exceeds size limit")
+    # urllib's HTTPResponse exposes its socket through the buffered reader. read1
+    # returns after one underlying read, even when the peer is sending a trickle.
+    raw = getattr(getattr(response, 'fp', None), 'raw', None)
+    sock = getattr(raw, '_sock', None)
+    body = bytearray()
+    while expected is None or len(body) < expected:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise DownloadError(url, "download time budget exhausted")
+        if sock is not None:
+            sock.settimeout(min(timeout, remaining))
+        chunk = response.read1(min(64 * 1024, MAX_UPSTREAM_BYTES - len(body) + 1))
+        if not chunk:
+            break
+        body.extend(chunk)
+        if len(body) > MAX_UPSTREAM_BYTES:
+            raise DownloadError(url, "upstream response exceeds size limit")
+    if expected is not None and len(body) != expected:
+        raise OSError("incomplete upstream response")
+    return body.decode("utf-8")
+
+
 def fetch_url(url: str, ua: str, *, encode: bool = False, timeout: float = 30,
               attempts: int = 3, total_timeout: float | None = None,
               log_retries: bool = True) -> str:
@@ -105,7 +133,7 @@ def fetch_url(url: str, ua: str, *, encode: bool = False, timeout: float = 30,
         try:
             req = urllib.request.Request(target, headers={"User-Agent": ua})
             with urllib.request.urlopen(req, timeout=min(timeout, remaining)) as resp:
-                text = resp.read().decode("utf-8")
+                text = _read_text(resp, url, deadline, timeout)
             if not text.strip():
                 error = DownloadError(url, "empty response")
                 retry = True
@@ -119,7 +147,7 @@ def fetch_url(url: str, ua: str, *, encode: bool = False, timeout: float = 30,
             if retry:
                 delay = _retry_after(e.headers)
             e.close()
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
+        except (urllib.error.URLError, TimeoutError, OSError, IncompleteRead) as e:
             error = DownloadError(url, str(e))
             retry = True
         except UnicodeError as e:

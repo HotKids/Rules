@@ -26,6 +26,7 @@ on:
       - '.github/scripts/render-mihomo-overlay.py'
       - '.github/scripts/render-stash-gist.py'
       - '.github/scripts/publish-mihomo-gist.py'
+      - '.github/scripts/validate.py'
       - '.github/tests/test_mihomo_overlay.py'
       - '.github/tests/test_mihomo_gist.py'
       - '.github/tests/test_mihomo_stash.py'
@@ -58,6 +59,8 @@ jobs:
           ref: master
           persist-credentials: false
       - uses: ./.github/actions/setup-runtime
+      - name: Validate committed configurations
+        run: python3 .github/scripts/validate.py --artifacts-only
       - name: Check private publication and overlay generation
         run: python3 -m unittest discover -s .github/tests -p 'test_mihomo_*.py'
       - name: Generate temporary configuration

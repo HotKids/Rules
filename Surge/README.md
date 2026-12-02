@@ -31,7 +31,7 @@ Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 
 | [BlockAds.sgmodule](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.sgmodule) | 收录自 [QingRex/LoonKissSurge](https://github.com/QingRex/LoonKissSurge) 的去广告合集 |
 | [BlockAdsBeta.sgmodule](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAdsBeta.sgmodule) | 测试版合集，供验证更新规则使用 |
 
-合集默认启用全部收录 App。停用单个 App 时，将其域名关键字参数改为 `NO` 等非常见域名值；其余开关参见参数说明。部分 App 需清除缓存或重新安装。
+合集默认启用全部收录 App。在 Surge iOS 5.11、Mac 5.7 或更新版本中，将某个 App 的域名关键字改为大写 `NO`，即可停用该 App 的去广告规则、重写和脚本，包括固定域名及 IP 规则。旧版仅替换域名关键字，部分规则仍会执行。其他参数见模块说明；部分 App 需清除缓存或重新安装。
 
 [Module/](Module/) 提供单独的 App 模块。按说明启用脚本、重写及 MITM，避免重复加载相同功能。
 

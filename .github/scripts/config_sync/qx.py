@@ -110,20 +110,18 @@ def _fmt_qx_policy(
     if gtype == "smart" and (regex := params.get("policy-regex-filter", "")):
         return f"static={emit_name}, server-tag-regex={regex}{icon_part}"
 
-    # select + 借全量节点池（如 ⏱️ Speedtest ← 🇺🇳 Server）→ 全节点 server-tag-regex
-    if gtype == "select" and "include-other-group" in params and not params.get("policy-regex-filter"):
-        return f"static={emit_name}, server-tag-regex=.*{icon_part}"
+    include_nodes = gtype == "select" and "include-other-group" in params and not params.get("policy-regex-filter")
 
     # include-all-proxies / include-other-group / policy-path → 跳过
     if (
         params.get("include-all-proxies", "").lower() in ("true", "1")
-        or "include-other-group" in params
+        or ("include-other-group" in params and not include_nodes)
         or "policy-path" in params
     ):
         return None
 
     # select with explicit proxies → static
-    if proxies:
+    if proxies or include_nodes:
         mapped = [_QX_PROXY_MAP.get(p, p) for p in proxies]
         if strip_names:
             mapped = [strip_emoji(p) for p in mapped]
@@ -132,6 +130,8 @@ def _fmt_qx_policy(
         # include-all-proxies 组（如 Server）→ QX 内建 'proxy' 关键字
         if all_proxy_names:
             mapped = ["proxy" if p in all_proxy_names else p for p in mapped]
+        if include_nodes:
+            mapped.append("server-tag-regex=.*")
         return f"static={emit_name}, {', '.join(mapped)}{icon_part}"
 
     return None

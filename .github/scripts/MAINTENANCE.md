@@ -29,7 +29,10 @@ python3 .github/scripts/validate.py
 `validate.py` 离线检查 Python/JS 语法、YAML/JSON、Sample/Mihomo 等价性、Tile provider 对应关系，并执行 Python 回归与面板模拟测试。
 
 ```bash
-# 完整重生配置后验证，会访问远程 include
+# 检查当前提交的产物，不生成文件
+python3 .github/scripts/validate.py --artifacts-only
+
+# 先检查原文件，再重新生成并验证，会访问远程 include
 python3 .github/scripts/validate.py --regenerate
 
 # 分别执行生成器，会修改工作区
@@ -38,7 +41,7 @@ python3 .github/scripts/sync-rules.py
 python3 .github/scripts/sync-modules.py
 ```
 
-SRS/MRS 编译与 sing-box 完整配置检查由工作流调用官方内核执行，本地 `validate.py` 不代替这些步骤。JavaScript 测试使用模拟响应，不会进行真实签到或发送通知。
+Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验证。SRS/MRS 编译与 sing-box 完整配置检查由工作流调用官方内核执行。JavaScript 测试使用模拟响应。
 
 ## 配置生成
 
@@ -148,7 +151,9 @@ Surge RULE-SET 的 `IP-CIDR`、`IP-CIDR6` 在来源导入时自动补齐缺失�
 | `sing-box/rule-set/*.srs` | 官方 sing-box CLI 编译，版本固定 1.12.0 |
 | `Clash/RuleSet/*.mrs` | 官方 mihomo CLI 编译 domain/ipcidr，版本固定 v1.19.33；classical 不编译为 MRS |
 
-二进制编译任一失败都会停止发布。对应源码删除后，工作流清理孤立二进制文件。编译器版本、下载地址和 SHA-256 集中维护在 [toolchain.json](toolchain.json)，由 [install-cores](../actions/install-cores/action.yml) 校验后安装；升级时一并更新官方校验值。Sync Config 和 Lint 都使用同一安装器执行 `sing-box check`，校验失败不能发布配置。
+仅给 Clash 追加的进程规则在 `sync-rules.txt` 的 `# >> Clash Process` 段维护，每行填写 Surge 源的相对名称、规则类型和进程名，例如 `App,PROCESS-NAME,ExampleApp`。兼容条目也写入 sing-box；进程名中的 `*`、`?` 按路径末段匹配。修改源文件的子目录时，应保留各子集唯一的输出名。
+
+每个上游须至少包含一条符合声明格式的规则。已发布或仍被配置引用的 sing-box 集合若转换为空，任务会停止并保留上一次发布。下架时需同步撤掉配置引用。二进制编译任一失败也会停止发布；对应源码删除后，工作流清理孤立二进制文件。编译器版本、下载地址和 SHA-256 集中维护在 [toolchain.json](toolchain.json)，由 [install-cores](../actions/install-cores/action.yml) 校验后安装；升级时一并更新官方校验值。Sync Config 和 Lint 都使用同一安装器执行 `sing-box check`，校验失败不能发布配置。
 
 [sync-rules-owned.json](sync-rules-owned.json) 记录同步器实际管理的规则文件，清理只针对注册产物，包含 CIDR 的 `.txt` 伴生文件；手工文件仅有 `### fork from` 注释不会被认领或删除。
 
@@ -190,6 +195,8 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 元数据可在现有 BlockAds 文件中维护；来源内容在清单中调整。聚合模块需搭配 BlockAdsBase，详见 [Surge 说明](../../Surge/README.md)。
 
+正式版和 Beta 共用 App 参数。聚合器在各应用的规则、重写和脚本等配置行附加行级条件，参数为大写 `NO` 时停用该行。来源已有条件时取交集并保留其前置或后置写法。旧客户端忽略新增的行尾条件，按原来的域名参数处理。[模块参数](https://manual.nssurge.com/profile/module.html) · [行级条件](https://manual.nssurge.com/profile/requirement.html)
+
 [sync-modules-beta.py](sync-modules-beta.py) 读取同一清单中的 `;Loon 名称`，由 Action 将同名 Secret 注入 `BLOCKADS_BETA_SOURCE_TEMPLATE` 环境变量，仅在转换步骤按模板展开下载入口。模板必须是 HTTPS URL，路径中仅有一个 `{name}` 占位符；不接受用户信息、控制字符或其他格式占位符。未配置或配置无效时，在任何下载前停止，保留现有 Beta；本地 `--cache` 验证不需要此配置。带注释停用的条目不参与转换；无对应 Loon 名称的条目沿用 Surge 来源。公开同步代码和清单不保存 Loon 下载入口，来源下载及远程依赖下载的重试日志不输出地址；成品的上游脚本直链和署名保持。
 
 Beta 使用固定提交及 SHA-256 校验的官方 [Script-Hub Beta](https://github.com/Script-Hub-Org/Script-Hub/blob/761f7864785d032cd1d1d616e5a298a0c07aae7d/Rewrite-Parser.beta.js)，参考 QingRex 的预转换方式，将 Loon 3.5.1 配置转为 Surge 后复用正式版聚合器。远程 `jq_file` 在运行时读取并内联；脚本内容和脚本 URL 沿用上游。输出 `Surge/Module/BlockAdsBeta.sgmodule`，头部参数、默认值和说明原样沿用正式版，仅模块标题追加 ` Beta`，模块日期按内容变化更新。Beta 忽略上游日期字段，App 分组不显示日期，避免上游只刷新日期时产生空更新。App 分组、排序、域名参数开关和 MITM 合并格式与正式版相同；脚本标签与正式版一样保留上游原名。
@@ -202,7 +209,7 @@ Beta 使用固定提交及 SHA-256 校验的官方 [Script-Hub Beta](https://git
 
 [Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 在 `Sync Config` 成功后，将 `Clash/Mihomo.yaml` 与 `sync-config/Enhanced/myscript.overlay.json` 合并，更新目标私密 Gist 的 `mihomo.yaml`。也可手动运行；只改生成器或工作流时会直接触发。公共基座和现有 JS/Stash 产物的生成方式不变。
 
-在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；地址、令牌和配置正文不写入日志，完整私人配置仅在发布进程内存中合并，不提交仓库，也不上传构建产物。
+在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；节点在内存中合并，通过运行器的临时 Git 仓库发布。日志仅记录发布状态，临时仓库在本轮操作结束后清理。遇到 HTTP 401，更新 GIST_TOKEN 后手动补跑；令牌须能读写目标 Gist。
 
 Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动维护，初始可为 `proxies: []`、`proxy-providers: {}`。每次同步原样保留这两个块，按现有筛选规则把节点加入对应分组；无须另建或引用 `snell.yaml`。主动清空或删除 `proxy-providers` 后不会重新填入基座默认订阅。编辑节点后手动运行此 Action 即可刷新分组候选。手动块无效或 `proxies` 缺失时停止发布，避免用默认值覆盖手写内容。其余配置随基座和 overlay 更新，其中 `disabled_by_default` 在静态 YAML 中会实际移除对应分组和规则。
 
@@ -210,7 +217,7 @@ Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动
 
 同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成，节点只读取最终 `mihomo.yaml`：顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。
 
-只需维护 Gist 的 `mihomo.yaml` 节点。`Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步两份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。两个生成文件在同一个 PATCH 中更新，其余 Gist 文件保持原样。
+只需维护 Gist 的 `mihomo.yaml` 节点。`Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步两份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。两个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
 
 当前节点复用支持顶层节点、内联 Provider，以及具有 URL 的 HTTP Provider（`header` 转为 Stash `headers`，延迟测试由 MyStash 策略组管理）。无法跨设备读取本地 file Provider；尚未支持的 Provider 筛选或覆盖选项会停止发布，避免静默漏掉节点。Stash 的 `stash.yaml` 是派生产物，请在 `mihomo.yaml` 维护节点。
 
@@ -220,7 +227,7 @@ Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动
 
 ## 下载、验证与发布
 
-[_common.py](_common.py) 在一批来源全部成功后才返回给生成器。网络错误、408、429、5xx 和空响应最多尝试三次，并受总时间预算约束；`Retry-After` 支持秒数和 HTTP 日期、最多等待 30 秒。真实 404 和编码错误不重试。空响应和无效内容不作为正常产物发布，错误日志隐藏 URL 中的凭证、查询参数和片段。共享写入工具支持日期归一化比较，避免仅日期变化产生空提交。
+[_common.py](_common.py) 在一批来源全部成功后才返回给生成器。每份上游文本最多 32 MiB，分块读取并检查剩余时间。网络错误、408、429、5xx 和空响应最多尝试三次，共用一次下载时间预算。`Retry-After` 支持秒数和 HTTP 日期，最多等待 30 秒。真实 404 和编码错误不重试。空响应和无效内容不作为正常产物发布，错误日志隐藏 URL 中的凭证、查询参数和片段。共享写入工具支持日期归一化比较，避免仅日期变化产生空提交。
 
 | 工作流 | 主要触发条件 | 发布前处理 |
 |---|---|---|

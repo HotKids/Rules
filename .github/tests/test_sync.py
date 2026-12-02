@@ -192,6 +192,52 @@ class SyncTests(unittest.TestCase):
 
 
 class ConfigTests(unittest.TestCase):
+    def test_speedtest_members_across_published_configs(self):
+        root = SCRIPTS.parents[1]
+        for filename, pool_key, pool_value in (
+            ('Clash/Sample.yaml', 'use', ['Server']),
+            ('Clash/Mihomo.yaml', 'include-all-providers', True),
+            ('Clash/Script/Stash.stoverride', 'include-all', True),
+            ('Clash/Script/MyStash.stoverride', 'include-all', True),
+        ):
+            with self.subTest(filename=filename):
+                config = yaml.safe_load((root / filename).read_text())
+                group = next(g for g in config['proxy-groups'] if g['name'] == '⏱️ Speedtest')
+                self.assertEqual(group['proxies'], ['🔰 Proxy', '🔘 DIRECT'])
+                self.assertEqual(group[pool_key], pool_value)
+        self.assertIn('⏱️ Speedtest = select,🔰 Proxy,🔘 DIRECT,FilterUN,', (root/'Surge/Balloon.lcf').read_text())
+        self.assertIn('static=Speedtest, Outbound, direct, server-tag-regex=.*,', (root/'Quantumult/Sample.conf').read_text())
+        groups = {g['tag']: g for g in json.loads((root/'sing-box/config.json').read_text())['outbounds']}
+        self.assertEqual(groups['⏱️ Speedtest']['outbounds'], ['🔰 Proxy', '🔘 Direct', *groups['🇺🇳 Server']['outbounds']])
+
+    def test_stash_prunes_rule_targets_without_losing_nested_providers(self):
+        source = """proxy-groups:
+  - name: Main
+    type: select
+    proxies: [Optional, DIRECT]
+  - name: Optional
+    type: select
+    proxies: [DIRECT]
+rule-providers:
+  Removed: {}
+  Nested: {}
+  Unused: {}
+rules:
+  - RULE-SET,Removed,Optional,no-resolve
+  - AND,((NETWORK,TCP),(NOT,((OR,((RULE-SET,Nested),(DOMAIN,example.invalid)))))),Main,no-resolve
+  - MATCH,DIRECT
+"""
+        overlay = {'disabled_by_default': ['Optional']}
+        result = yaml.safe_load('\n'.join(stash._stash_apply_overlay(source.splitlines(), overlay, 'test')))
+        self.assertEqual(result['rule-providers'], {'Nested': {}})
+        self.assertEqual(result['rules'], yaml.safe_load(source)['rules'][1:])
+        self.assertEqual(result['proxy-groups'], [{'name': 'Main', 'type': 'select', 'proxies': ['DIRECT']}])
+        for bad, message in [('MissingPolicy', '策略'), ('MissingProvider', 'Provider')]:
+            original = ',Main,no-resolve' if bad == 'MissingPolicy' else ',Nested)'
+            changed = source.replace(original, original.replace('Main' if bad == 'MissingPolicy' else 'Nested', bad))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, message):
+                stash._stash_apply_overlay(changed.splitlines(), overlay, 'test')
+
     def test_missing_include_fails(self):
         with patch.dict(parser._url_cache, {}, clear=True), patch.object(parser.urllib.request, 'urlopen', side_effect=TimeoutError):
             with self.assertRaises(RuntimeError): parser._fetch_remote_section('https://example.invalid', 'dns')

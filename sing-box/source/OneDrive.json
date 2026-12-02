@@ -15,8 +15,8 @@
       ]
     },
     {
-      "process_name": [
-        "OneDrive*"
+      "process_path_regex": [
+        "(^|[/\\\\])OneDrive[^/\\\\]*$"
       ]
     }
   ]

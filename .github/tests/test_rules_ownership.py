@@ -77,6 +77,104 @@ class RulesOwnershipTests(unittest.TestCase):
         self.assertIn('Clash/RuleSet/lancidr.txt', self.ownership()['files'])
         return source, companion
 
+    def test_each_source_must_have_rules_of_its_declared_type_before_batch_writes(self):
+        rules = self.external_rules()
+        saved = (self.generator.SURGE_DIR / 'Managed.list').read_bytes()
+        for section, domainset, invalid in [
+            ('surge', False, '// temporarily unavailable'),
+            ('surge', False, '# > Section\nERROR,maintenance'),
+            ('surge_domainset', True, 'DOMAIN,example.invalid'),
+            ('clash', True, 'payload:\n  - "# temporarily unavailable"'),
+            ('clash', False, 'payload:\n  - example.invalid'),
+        ]:
+            with self.subTest(invalid=invalid):
+                bad = {'url': 'unavailable', 'name': 'Second', 'domainset': domainset, 'overrides': {}}
+                batch = {key: list(entries) for key, entries in rules.items()}
+                batch[section].append(bad)
+                responses = {batch['surge'][0]['url']: 'DOMAIN,changed.invalid', bad['url']: invalid}
+                with self.assertRaisesRegex(ValueError, 'Second'):
+                    self.quiet(self.generator.fetch_external_rules, batch, responses)
+                self.assertEqual((self.generator.SURGE_DIR / 'Managed.list').read_bytes(), saved)
+                self.assertFalse((self.generator.CLASH_DIR / 'Second.yaml').exists())
+        rules['surge'].append({'url': 'second', 'name': 'Managed', 'overrides': {}})
+        with self.assertRaisesRegex(ValueError, 'Managed'):
+            self.quiet(self.generator.fetch_external_rules, rules,
+                       {rules['surge'][0]['url']: 'DOMAIN,ok.invalid', 'second': '# > Empty'})
+        self.assertEqual((self.generator.SURGE_DIR / 'Managed.list').read_bytes(), saved)
+
+    def test_explicit_process_rules_survive_while_removed_source_rules_disappear(self):
+        self.generator.SYNC_RULES_TXT = self.root / 'sources.txt'
+        self.generator.SYNC_RULES_TXT.write_text('# >> Clash Process\nApp,PROCESS-NAME,manual\n')
+        rules = self.generator.parse_sync_rules()
+        source = self.generator.SURGE_DIR / 'App.list'
+        source.write_text('DOMAIN,example.invalid\nPROCESS-NAME,old\n')
+        self.quiet(self.generator.convert_all, rules)
+        source.write_text('DOMAIN,example.invalid\n')
+        self.quiet(self.generator.convert_all, rules)
+        for path in [self.generator.CLASH_DIR / 'App.yaml', self.generator.SINGBOX_DIR / 'App.json']:
+            self.assertIn('manual', path.read_text())
+            self.assertNotIn('old', path.read_text())
+        self.assertNotIn('manual', (self.generator.QX_DIR / 'App.list').read_text())
+
+    def test_empty_conversion_stops_batch_until_reference_is_removed(self):
+        source = self.generator.SURGE_DIR / 'Managed.list'
+        source.write_text('DOMAIN,old.invalid\n')
+        self.quiet(self.generator.convert_all, self.rules)
+        self.quiet(self.generator.cleanup_stale, self.rules)
+        cfg = self.root / 'sing-box/config.json'
+        cfg.write_text(json.dumps({'route': {'rule_set': [{
+            'type': 'remote', 'url': 'https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Managed.srs'
+        }]}}))
+        source.write_text('IP-ASN,64512\n')
+        (self.generator.SURGE_DIR / 'Earlier.list').write_text('DOMAIN,earlier.invalid\n')
+        with self.assertRaisesRegex(ValueError, 'Managed.*IP-ASN'):
+            self.quiet(self.generator.convert_all, self.rules)
+        self.assertFalse((self.generator.CLASH_DIR / 'Earlier.yaml').exists())
+        self.assertIn('old.invalid', (self.generator.CLASH_DIR / 'Managed.yaml').read_text())
+        self.assertIn('old.invalid', (self.generator.SINGBOX_DIR / 'Managed.json').read_text())
+        source.unlink()
+        with self.assertRaisesRegex(ValueError, 'Managed'):
+            self.quiet(self.generator.cleanup_stale, self.rules)
+        cfg.write_text('{"route":{}}')
+        self.quiet(self.generator.cleanup_stale, self.rules)
+        self.assertFalse((self.generator.SINGBOX_DIR / 'Managed.json').exists())
+
+    def test_colliding_source_stems_are_rejected_before_output(self):
+        for folder in ('one', 'two'):
+            path = self.generator.SURGE_DIR / folder
+            path.mkdir()
+            (path / 'same.list').write_text(f'DOMAIN,{folder}.invalid\n')
+        with self.assertRaisesRegex(ValueError, 'one/same.*two/same'):
+            self.quiet(self.generator.convert_all, self.rules)
+        self.assertFalse(any(self.generator.QX_DIR.iterdir()))
+
+    def test_manifest_rename_reuses_flat_name_after_retiring_the_old_mirror(self):
+        old_entry = {'name': 'one/Same', 'url': 'before', 'overrides': {}}
+        new_entry = {'name': 'two/Same', 'url': 'after', 'overrides': {}}
+        for entry in [old_entry, new_entry]:
+            rules = {**self.rules, 'surge': [entry]}
+            self.quiet(self.generator.fetch_external_rules, rules,
+                       {entry['url']: f'DOMAIN,{entry["url"]}.invalid'})
+            self.quiet(self.generator.convert_all, rules)
+            self.quiet(self.generator.cleanup_stale, rules)
+        self.assertFalse((self.generator.SURGE_DIR / 'one/Same.list').exists())
+        self.assertIn('after.invalid', (self.generator.SINGBOX_DIR / 'Same.json').read_text())
+
+    def test_process_globs_match_only_the_basename_on_both_path_styles(self):
+        import re
+        text = 'payload:\n  - PROCESS-NAME,OneDrive*\n  - PROCESS-NAME,*spark\n  - PROCESS-NAME,a?.exe\n  - PROCESS-NAME,exact\n'
+        rules = json.loads(self.generator.convert_classical_payload_to_singbox(text))['rules']
+        fields = {key: values for rule in rules for key, values in rule.items()}
+        self.assertEqual(fields['process_name'], ['exact'])
+        patterns = fields['process_path_regex']
+        for path in [r'C:\Programs\OneDrive.exe', '/usr/bin/aspark', 'az.exe']:
+            self.assertTrue(any(re.search(pattern, path) for pattern in patterns), path)
+        for path in ['/usr/OneDrive/bin/app', 'unrelated', 'prefixOneDrive', 'a.exe', 'abXexe']:
+            self.assertFalse(any(re.search(pattern, path) for pattern in patterns), path)
+        logical = self.generator.convert_classical_payload_to_singbox(
+            'payload:\n  - AND,((PROCESS-NAME,OneDrive*),(DOMAIN,example.invalid))\n')
+        self.assertIn('process_path_regex', logical)
+
     def test_handwritten_fork_comments_do_not_establish_generator_ownership(self):
         handwritten = {
             'Surge/RULE-SET/Handwritten.list':

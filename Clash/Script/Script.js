@@ -188,7 +188,7 @@ function main(config) {
     // Mail
     { name: '📧 Mail', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Email.png' },
     // Speedtest
-    { name: '⏱️ Speedtest', type: 'select', 'include-all-providers': true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png' },
+    { name: '⏱️ Speedtest', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], 'include-all-providers': true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png' },
     // Adblock
     { name: '🚧 AdGuard', type: 'select', proxies: ['🔘 DIRECT', '⛔️ REJECT', '📛 REJECT-DROP'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png' },
     // DIRECT
@@ -226,7 +226,7 @@ function main(config) {
     }
     const matched = re ? allProxyNames.filter((n) => re.test(n)) : allProxyNames;
     const base = Array.isArray(g.proxies) ? g.proxies : [];
-    const merged = [...base, ...matched];
+    const merged = [...new Set([...base, ...matched])];
     if (merged.length > 0) {
       g.proxies = merged;
     } else if (g['include-all-providers'] && hasProviders) {

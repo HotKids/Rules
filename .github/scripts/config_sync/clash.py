@@ -1048,10 +1048,10 @@ def _gen_mihomo_yaml(sample_yaml_text: str) -> str:
             L.append(f"  {c}")
         kind = grp_anchor.get(g["name"])
         icon_part = f", icon: {_yaml_flow(g['icon'])}" if g.get("icon") else ""
-        if kind and kind[0] == "server":
-            L.append(f"  - {{name: {g['name']}, <<: *Region{icon_part}}}")
-        elif kind and kind[0] == "region":
-            L.append(f"  - {{name: {g['name']}, <<: *Region, filter: *{kind[1]}{icon_part}}}")
+        if kind:
+            static = f", proxies: {_yaml_flow(g['proxies'])}" if g.get("proxies") else ""
+            rule_filter = f", filter: *{kind[1]}" if kind[0] == "region" else ""
+            L.append(f"  - {{name: {g['name']}, <<: *Region{static}{rule_filter}{icon_part}}}")
         else:
             parts = [f"name: {g['name']}", f"type: {g['type']}",
                      f"proxies: {_yaml_flow(g.get('proxies', []))}"]
@@ -1318,7 +1318,7 @@ def _gen_clash_script_js(
         "    }",
         "    const matched = re ? allProxyNames.filter((n) => re.test(n)) : allProxyNames;",
         "    const base = Array.isArray(g.proxies) ? g.proxies : [];",
-        "    const merged = [...base, ...matched];",
+        "    const merged = [...new Set([...base, ...matched])];",
         "    if (merged.length > 0) {",
         "      g.proxies = merged;",
         "    } else if (g['include-all-providers'] && hasProviders) {",

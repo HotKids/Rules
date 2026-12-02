@@ -55,4 +55,3 @@ payload:
   # > Roku
   - DOMAIN-SUFFIX,roku.com
   - DOMAIN-SUFFIX,rokutime.com
-  - PROCESS-NAME,com.wbd.stream

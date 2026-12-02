@@ -94,14 +94,16 @@ def _fmt_loon_group(
         # include-all-proxies → 使用 FilterMap 指定的 Remote Filter（默认 FilterUN）
         fm_val = filter_map.get(name, "FilterUN")
         filter_name = fm_val.split(",")[0].strip()
-        return f"{name} = select,{filter_name}{icon_part}"
+        candidates = ",".join(dict.fromkeys([*proxies, filter_name]))
+        return f"{name} = select,{candidates}{icon_part}"
 
     if params.get("include-other-group", ""):
         # select + 借全量节点池（如 ⏱️ Speedtest ← 🇺🇳 Server）→ 全节点 Filter
         if gtype == "select" and not params.get("policy-regex-filter"):
-            fm_val = filter_map.get(name, "FilterUN")
+            fm_val = filter_map.get(params["include-other-group"], "FilterUN")
             filter_name = fm_val.split(",")[0].strip()
-            return f"{name} = select,{filter_name}{icon_part}"
+            candidates = ",".join(dict.fromkeys([*proxies, filter_name]))
+            return f"{name} = select,{candidates}{icon_part}"
         return None  # 其余由 builtin inject_names 或 FilterMap 覆盖
 
     if params.get("policy-path", ""):

@@ -143,6 +143,8 @@ process.stdout.write(JSON.stringify(context.result));'''
     def test_both_manual_source_blocks_survive_generated_changes_verbatim(self):
         nodes = 'proxies: # my nodes\n- {name: HK personal, type: socks5, server: example.invalid, port: 1080, password: "test-only"}\n'
         providers = 'proxy-providers: # my subscriptions\n  Personal:\n    type: http\n    url: "https://example.invalid/sub?token=test-only"\n    interval: 1234\n'
+        nodes += '\n  # - {name: disabled backup, type: socks5}\n# my note about # ── 策略组 ──\n\n'
+        providers += '\n  # Backup: {type: http}\n\n\n'
         existing = providers + nodes + 'rules: []\n'
         merged = renderer.apply_manual_proxies(self.rendered, existing)
         changed = self.rendered.replace('Loading...', 'Changed...').replace('https://sub.hotkids.me', 'https://example.invalid/unwanted-default')

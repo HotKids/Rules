@@ -58,8 +58,15 @@ jobs:
       - uses: ./.github/actions/install-cores
         with:
           tools: sing-box
-      - name: Regenerate and validate configurations and panels
-        run: python3 .github/scripts/validate.py --regenerate
+      - name: Validate the checked-in files before generation
+        run: |
+          python3 .github/scripts/validate.py --artifacts-only
+          sing-box check -c sing-box/config.json
 
-      - name: Validate sing-box full config (sing-box check)
-        run: sing-box check -c sing-box/config.json
+      - name: Regenerate and validate in a separate worktree
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/lint-generated" HEAD
+          cd "$RUNNER_TEMP/lint-generated"
+          python3 .github/scripts/sync-config.py
+          python3 .github/scripts/validate.py
+          sing-box check -c sing-box/config.json

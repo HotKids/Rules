@@ -84,6 +84,34 @@ class AggregateInputTests(unittest.TestCase):
                                       metadata={"name": "Fixture", "desc": "Description"})
         self.assertEqual(regular, injected)
 
+    def test_fixed_rules_and_rewrites_share_only_their_apps_switch(self):
+        sources = dict(self.sources)
+        sources['zulu'] += ('[Rule]\nIP-CIDR,192.0.2.1/32,REJECT,no-resolve\n'
+                            'DOMAIN,fixed.example,REJECT\n# operator note\n'
+                            '[Map Local]\n^https://fixed.example data-type=text data=""\n')
+        content = self.aggregate(url_alias_list=self.entries, source_texts=sources)
+        zulu = ' //!REQUIREMENT "\'{{{Zulu}}}\' != \'NO\'"'
+        alpha = ' //!REQUIREMENT "\'{{{Alpha}}}\' != \'NO\'"'
+        for line in ('IP-CIDR,192.0.2.1/32,REJECT,no-resolve', 'DOMAIN,fixed.example,REJECT',
+                     '^https://fixed.example data-type=text data=""'):
+            self.assertIn(line + zulu, content.splitlines())
+        self.assertIn('DOMAIN,api.{{{Alpha}}}.example,REJECT' + alpha, content.splitlines())
+        self.assertIn('# operator note', content.splitlines())
+        self.assertIn('script-path=https://example.invalid/alpha_remove.js' + alpha, content)
+
+    def test_upstream_conditions_retain_position_and_precedence(self):
+        rule = 'DOMAIN,fixed.example,REJECT'
+        zulu = "'{{{Zulu}}}' != 'NO'"
+        existing = "CORE_VERSION<30 OR SYSTEM=='iOS'"
+        guard = self.module.app_controlled_line
+        self.assertEqual(guard(f'#!REQUIREMENT "{existing}" {rule}', 'Zulu'),
+                         f'#!REQUIREMENT "({existing}) AND ({zulu})" {rule}')
+        self.assertEqual(guard(rule + ' //!REQUIREMENT CORE_VERSION>=20', 'Zulu'),
+                         rule + f' //!REQUIREMENT "(CORE_VERSION>=20) AND ({zulu})"')
+        self.assertEqual(guard(rule + ' #!IOS-ONLY', 'Zulu'),
+                         rule + f''' #!REQUIREMENT "(SYSTEM == 'iOS') AND ({zulu})"''')
+        self.assertEqual(guard('// note #!IOS-ONLY', 'Zulu'), '// note #!IOS-ONLY')
+
     def test_missing_converted_source_preserves_previous_output(self):
         self.output.write_text("previous complete output", encoding="utf-8")
         with patch.object(self.module, "prefetch_urls") as fetch:

@@ -156,7 +156,12 @@
       "tag": "⏱️ Speedtest",
       "outbounds": [
         "🔰 Proxy",
-        "🔘 Direct"
+        "🔘 Direct",
+        "🇭🇰 HK",
+        "🇨🇳 TW",
+        "🇸🇬 SG",
+        "🇯🇵 JP",
+        "🇺🇸 US"
       ]
     },
     {

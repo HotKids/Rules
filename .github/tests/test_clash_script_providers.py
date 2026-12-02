@@ -52,6 +52,10 @@ class PrivateScriptProviderTests(unittest.TestCase):
                     mail = groups['Mail' if renamed else '📧 Mail']
                     self.assertIs(mail['include-all-providers'], True)
                     self.assertEqual(mail['proxies'], ['Proxy', 'Direct'] if renamed else ['🔰 Proxy', '🔘 DIRECT'])
+                    if not renamed:  # MyClashBox explicitly disables Speedtest.
+                        speed = groups['⏱️ Speedtest']
+                        self.assertEqual(speed['proxies'], ['🔰 Proxy', '🔘 DIRECT'])
+                        self.assertIs(speed['include-all-providers'], True)
 
     def test_mixed_sources_preserve_inline_order_and_do_not_flatten_provider_payload(self):
         nodes = [{'name': name, 'type': 'socks5', 'server': 'example.invalid', 'port': 1080}
@@ -66,6 +70,10 @@ class PrivateScriptProviderTests(unittest.TestCase):
                 hk = next(g for g in output['proxy-groups'] if g['name'] in ('🇭🇰 Hong Kong', 'Hong Kong'))
                 self.assertEqual(hk['proxies'], ['HK Z', 'HK A'])
                 self.assertIs(hk['include-all-providers'], True)
+                if name != 'MyClashBox.js':
+                    speed = next(g for g in output['proxy-groups'] if g['name'] == '⏱️ Speedtest')
+                    self.assertEqual(speed['proxies'], ['🔰 Proxy', '🔘 DIRECT', 'HK Z', 'HK A'])
+                    self.assertIs(speed['include-all-providers'], True)
 
     def test_truly_empty_inputs_still_fail(self):
         for name in SCRIPTS:

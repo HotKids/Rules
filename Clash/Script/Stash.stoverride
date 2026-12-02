@@ -1,4 +1,4 @@
-# Date: 2026-11-14 17:42:39
+# Date: 2026-12-02 13:29:24
 
 name: Stash
 desc: 自动生成（sync-config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf。
@@ -295,6 +295,9 @@ proxy-groups: #!replace
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png
     include-all: true
+    proxies:
+      - 🔰 Proxy
+      - 🔘 DIRECT
 
   # Adblock
   - name: "🚧 AdGuard"

@@ -8,7 +8,9 @@ from urllib.parse import parse_qsl, quote, urlencode
 
 import yaml
 
-from .clash import _overlay_tag
+from module_convert import _rule_parts
+
+from .clash import _overlay_tag, _yaml_flow
 from .common import (
     REPO_ROOT,
     _write_stamped_if_changed,
@@ -705,6 +707,88 @@ _STASH_FIELD_ORDER = ["name", "type", "icon", "hidden", "include-all", "use", "p
                       "interval", "tolerance", "lazy", "filter"]
 
 
+def _condition_providers(parts: list[str]) -> set[str]:
+    """Collect providers from rule predicates, including nested logical rules."""
+    kind = parts[0].upper()
+    if kind == "RULE-SET":
+        return {parts[1]}
+    if kind not in {"AND", "OR", "NOT"}:
+        return set()
+    used = set()
+    for child in _rule_parts(parts[1][1:-1]):
+        if child.startswith("(") and child.endswith(")"):
+            used.update(_condition_providers(_rule_parts(child[1:-1])))
+    return used
+
+
+def _stash_prune_references(lines: list[str], disabled: set[str], label: str) -> list[str]:
+    # YAML source marks let us keep formatting and comments in the generated override.
+    root = yaml.compose("\n".join(lines), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+    sections = {key.value: value for key, value in root.value}
+
+    def entries(key):
+        return sections[key].value if key in sections else []
+
+    removed_rows = set()
+    groups = [
+        {key.value: value for key, value in group.value} for group in entries("proxy-groups")
+    ]
+    policies = {"DIRECT", "REJECT", "REJECT-DROP", "REJECT-TINYGIF", "PASS"}
+    policies.update(group["name"].value for group in groups)
+    policies.update(value.value for node in entries("proxies") for key, value in node.value
+                    if key.value == "name")
+    for group in groups:
+        candidates = group.get("proxies")
+        if candidates is None:
+            continue
+        kept = [item.value for item in candidates.value if item.value not in disabled]
+        unknown = set(kept) - policies
+        if unknown:
+            raise ValueError(f"{label}: {group['name'].value} 引用了不存在的候选 {sorted(unknown)}")
+        if len(kept) == len(candidates.value):
+            continue
+        if candidates.flow_style:
+            start, end = candidates.start_mark, candidates.end_mark
+            lines[start.line] = lines[start.line][:start.column] + _yaml_flow(kept) + lines[end.line][end.column:]
+            removed_rows.update(range(start.line + 1, end.line + 1))
+        else:
+            removed_rows.update(item.start_mark.line for item in candidates.value if item.value in disabled)
+            if not kept:
+                key_line = candidates.start_mark.line - 1
+                while not lines[key_line].lstrip().startswith("proxies:"):
+                    key_line -= 1
+                lines[key_line] = lines[key_line].replace("proxies:", "proxies: []", 1)
+
+    used = set()
+    for rule in entries("rules"):
+        parts = _rule_parts(rule.value)
+        index = 1 if parts[0].upper() in {"MATCH", "FINAL"} else 2
+        if len(parts) <= index:
+            raise ValueError(f"{label}: 无法解析规则 {rule.value}")
+        policy = parts[index]
+        if policy in disabled:
+            removed_rows.add(rule.start_mark.line)
+            continue
+        if policy not in policies:
+            raise ValueError(f"{label}: 规则引用了不存在的策略 {policy!r}")
+        used.update(_condition_providers(parts))
+
+    providers = {key.value: key.start_mark.line for key, _ in entries("rule-providers")}
+    missing = used - providers.keys()
+    if missing:
+        raise ValueError(f"{label}: 规则引用了不存在的 Provider {sorted(missing)}")
+    for name in providers.keys() - used:
+        start = providers[name]
+        end = start + 1
+        while end < len(lines) and (not lines[end].strip() or lines[end].startswith("    ")):
+            end += 1
+        removed_rows.update(range(start, end))
+    if providers and not used:
+        start = next(key.start_mark.line for key, _ in root.value if key.value == "rule-providers")
+        lines[start] = lines[start].replace("rule-providers:", "rule-providers: {}", 1)
+    return [line for index, line in enumerate(lines) if index not in removed_rows]
+
+
 def _stash_apply_overlay(lines: list[str], overlay: dict, label: str) -> list[str]:
     """把一份 overlay 的差异叠加到已转译好的 Stash 文本上（就地返回新列表）。"""
     unknown = set(overlay) - _STASH_OVERLAY_OK
@@ -809,45 +893,22 @@ def _stash_apply_overlay(lines: list[str], overlay: dict, label: str) -> list[st
     # 5) disabled_by_default：静态配置没有运行时开关，按声明整组移除——
     #    移除该组、以其为落点的规则，以及其余组候选中对它的引用，
     #    并清理因此不再被任何 RULE-SET 引用的规则集。
-    for name in (overlay.get("disabled_by_default") or []):
+    disabled = overlay.get("disabled_by_default") or []
+    for name in disabled:
         spans = _stash_group_spans(lines)
         if name not in spans:
             raise ValueError(f"{label}: disabled_by_default 引用了不存在的分组 {name!r}")
         s, e = spans[name]
-        # 组前的注释行一并移除
         while s > 0 and lines[s - 1].lstrip().startswith("#"):
             s -= 1
+        # The next group's leading section comment stays with that group.
+        while e > s + 1 and (not lines[e - 1].strip() or lines[e - 1].startswith("  #")):
+            e -= 1
+        while e < len(lines) and not lines[e].strip():
+            e += 1
         del lines[s:e]
-        lines = [l for l in lines
-                 if not (l.startswith("  - ") and l.rstrip().endswith(name))
-                 and not (l.strip().startswith("- ") and l.strip().strip("-").strip().strip("'\"") == name)]
         notes.append(f"移除分组 {name}（含其规则与候选引用）")
-
-    # 清理不再被引用的规则集
-    used = {m.group(1) for l in lines if (m := re.match(r"^  - RULE-SET,([^,]+),", l))}
-    rp = next((i for i, l in enumerate(lines) if re.match(r"^rule-providers:", l)), -1)
-    rp_end = next((i for i in range(rp + 1, len(lines))
-                   if lines[i] and not lines[i].startswith((" ", "#"))), len(lines)) if rp >= 0 else -1
-    if rp >= 0:
-        kept, i, dropped = [], rp + 1, []
-        while i < rp_end:
-            m = re.match(r"^  (['\"]?)([^:'\"]+)\1:\s*$", lines[i])
-            if m:
-                nm = m.group(2).strip()
-                j = i + 1
-                while j < rp_end and (not lines[j].strip() or lines[j].startswith("    ")):
-                    j += 1
-                if nm not in used:
-                    dropped.append(nm)
-                else:
-                    kept.extend(lines[i:j])
-                i = j
-                continue
-            kept.append(lines[i])
-            i += 1
-        if dropped:
-            lines[rp + 1:rp_end] = kept
-            notes.append(f"清理无引用规则集 {', '.join(dropped)}")
+    lines = _stash_prune_references(lines, set(disabled), label)
 
     for n in notes:
         print(f"    · {n}")
