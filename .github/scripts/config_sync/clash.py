@@ -1035,6 +1035,7 @@ def _gen_mihomo_yaml(sample_yaml_text: str) -> str:
         f"proxies: {_yaml_flow(cfg.get('proxies', []))}",
     ]
     if cfg.get("proxy-providers"):
+        L.append("")
         L.append("# 服务器订阅配置（每小时更新，健康检查用 Cloudflare 204）")
         L.append(f"proxy-providers: {_yaml_flow(cfg['proxy-providers'])}")
     L.append("")

@@ -304,9 +304,13 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
     """Preserve both user-owned node source blocks and include inline nodes in pools."""
     _, _, manual, proxies = _manual_proxies(existing)
     providers = _manual_proxy_providers(existing)
-    start, end, _, _ = _manual_proxies(rendered)
+    start, end, template, _ = _manual_proxies(rendered)
     if not manual.endswith("\n"):
         manual += "\n"
+    if template.endswith("\n\n") and manual.splitlines()[-1].strip():
+        # A trailing |+ scalar can treat a separator as part of the last node.
+        if yaml.safe_load(manual + "\n")["proxies"] == proxies:
+            manual += "\n"
     result = rendered[:start] + manual + rendered[end:]
     generated_providers = _editable_block(result, "proxy-providers")
     provider_text = providers[2] if providers is not None else ""

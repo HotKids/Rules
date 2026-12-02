@@ -128,6 +128,20 @@ process.stdout.write(JSON.stringify(context.result));'''
         self.assertEqual(renderer.render(self.base, self.overlay, 'myscript.overlay.json'), self.rendered)
         self.assertEqual((ROOT / 'Clash/Mihomo.yaml').read_text(), self.base)
 
+    def test_blank_line_before_provider_heading_survives_sync(self):
+        heading = '# 服务器订阅配置（手动维护，同步保留）\n'
+        self.assertIn('proxies: []\n\n' + heading, self.rendered)
+        for gap in ('', '\n', '\n\n'):
+            with self.subTest(gap=gap):
+                existing = 'proxies: []\n' + gap + heading + 'proxy-providers: {}\n'
+                merged = renderer.apply_manual_proxies(self.rendered, existing)
+                self.assertIn('proxies: []\n' + (gap or '\n') + heading + 'proxy-providers: {}\n', merged)
+                self.assertEqual(renderer.apply_manual_proxies(self.rendered, merged), merged)
+
+        nodes = 'proxies:\n  - name: example\n    password: |+\n      test\n'
+        merged = renderer.apply_manual_proxies(self.rendered, nodes + heading + 'proxy-providers: {}\n')
+        self.assertEqual(yaml.safe_load(merged)['proxies'], yaml.safe_load(nodes)['proxies'])
+
     def test_empty_manual_list_and_later_removal_are_preserved(self):
         old = renderer.apply_manual_proxies(self.rendered,
             'proxies:\n- {name: HK removed, type: socks5, server: example.invalid, port: 1080}\n')
