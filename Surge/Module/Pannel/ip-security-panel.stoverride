@@ -5,9 +5,9 @@
 # 通知展示本地/出口 IP、地区、运营商和风险，排版与 Surge 一致。
 # 本地卡片显示直连公网 IP；首页及纯净度卡按风险值动态变色，六档等级与 Surge 一致。
 # lang 默认 zh-Hans，可选 zh-Hant / en；界面文字与 auto 默认地理来源随语言切换。
-# auto 中文首选 baidu / ipapi-zh，英文首选 ipsb / ipapi；仅 auto 地名在繁体显示时转换。
+# 本地 auto 仅对中国大陆 IP 使用本地地区来源，其余地址按 remote_geoapi 查询。
 # local_geoapi / remote_geoapi 默认 auto，显式指定来源优先，失败后尝试其余来源；运营商优先 ipinfo。
-# 首页补充 DNS 解析器与 rDNS；DNS 查询最多等待 1.5 秒，rDNS 复用运营商查询，打码时隐藏。
+# 首页补充 DNS 解析器与 rDNS；DNS 查询最多等待 1.5 秒，rDNS 复用运营商查询。
 # 免密钥数据源、打码、旗帜参数取 Surge 默认值；Stash 不使用 IPQS/MaxMind，凭据不随源文件同步。
 # risk_api=null 在 Stash 按 IPPure → ProxyCheck → Scamalytics 回退，指定源失败后尝试其余来源。
 # notify 默认值用于定时任务，卡片保持关闭通知；event_delay 和点击切换打码仅适用于 Surge。
@@ -27,7 +27,7 @@ arguments:
   lang:
     type: select
     title: 显示语言（lang）
-    description: 默认 zh-Hans（简体中文），可选 zh-Hant（繁體中文）或 en（English）。地区来源默认 auto 随语言选择；仅 auto 地名在繁体显示时转换，显式来源的地名与运营商原名保持不变。
+    description: 默认 zh-Hans（简体中文），可选 zh-Hant（繁體中文）或 en（English）。默认数据源由本地 IP 所在地区和显示语言决定。繁体界面会转换自动来源的地名，手动来源的地名及运营商名称保留原文。
     default: zh-Hans
     options:
     - value: zh-Hans
@@ -53,11 +53,11 @@ arguments:
   local_geoapi:
     type: select
     title: 本地地区首选（local_geoapi）
-    description: 默认 auto：zh-Hans / zh-Hant 首选 baidu，en 首选 ipsb；显式来源优先保留，失败后尝试其余来源。百度与 bilibili 返回中文，ip.sb 保留来源地名；仅 auto 地名在繁体显示时转换。
+    description: 默认 auto。中国大陆 IP 在中文界面依次使用 baidu、bilibili 和 ipsb，英文界面优先使用 ipsb。港澳台、海外及无法确认属于中国大陆的地址按 remote_geoapi 查询本地 IP。手动指定来源优先，失败后尝试其余来源。
     default: auto
     options:
     - value: auto
-      label: 自动，随语言
+      label: 自动，按地区和语言
     - value: baidu
       label: baidu
     - value: bilibili
@@ -83,7 +83,7 @@ arguments:
   mask_ip:
     type: select
     title: IP 打码（mask_ip）
-    description: 0 关闭；1 部分打码；2 全部隐藏。用于卡片和通知；Stash 不支持 Surge 的点击切换打码。
+    description: 0 关闭，1 部分打码，2 全部隐藏。部分打码时 rDNS 仅显示域名后缀，完全隐藏时省略 rDNS 行。打码设置适用于卡片和通知。
     default: '0'
     options:
     - value: '0'

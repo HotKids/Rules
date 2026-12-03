@@ -315,7 +315,8 @@ test('Surge mask_ip=2 hides rDNS and IPs in panel, diagnostic data and default l
       if(o.url.endsWith('/v1/card')) {cb(null,{status:400},'Error for '+reverseDNS);return true;}
       if(o.url.includes('ipinfo.io')) {cb(null,{status:200},JSON.stringify({country:'SG',hostname:reverseDNS}));return true;}
     }});
-  assert.match(r.output.content,/rDNS：\[已隐藏\]/);
+  assert.doesNotMatch(r.output.content,/rDNS/);
+  assert.ok(!r.logs.some(line=>line.includes('反向 DNS:')));
   const visible=[r.output.title,r.output.content,...r.logs].join('\n');
   for(const value of [ip,'203.0.113.2','192.0.2.1','2001:db8::44',reverseDNS])
     assert.equal(visible.includes(value),false,value);
@@ -2192,7 +2193,7 @@ test('Stash queries geography and organization every refresh and tolerates unava
   }
 });
 
-test('Surge and Stash default local geography prefers Baidu, then bilibili, then ip.sb',async()=>{
+test('Surge and Stash default mainland geography prefers Baidu, then bilibili, then ip.sb',async()=>{
   for(const client of ['surge','stash']) for(const mode of ['home','collapsed']) {
     for(const source of ['baidu','bilibili','ipsb']) {
       const r=await ipPanel({client,argument:`tile=local&mode=${mode}`,intercept(o,cb){
@@ -2226,13 +2227,15 @@ test('Stash local fallback preserves roaming country and can use the same-IP geo
   for(const country of ['新加坡',null]) {
     const r=await ipPanel({argument:'tile=local&mode=collapsed',intercept:(o,cb)=>{
       if(o.url.includes('bilibili')) {cb(null,{status:200},JSON.stringify({data:{addr:'203.0.113.2',country,isp:'Singtel'}}));return true;}
-      if(o.url.includes('opendata.baidu')) {cb(null,{status:200},'<html>unavailable</html>');return true;}
+      if(/ip-api\.com\/json\/|ipinfo\.io/.test(o.url)) {cb('timeout',null,null);return true;}
       if(o.url.includes('ip.sb')) {
         cb(null,{status:200},JSON.stringify({ip:'203.0.113.2',country_code:'SG',country:'Singapore',city:'Singapore',organization:'Singtel'}));return true;
       }
     }});
     assert.equal(r.output.backgroundColor,'#00796B');assert.match(r.output.content,/🇸🇬.*Singtel/);
-    assert.doesNotMatch(r.output.content,/🇨🇳|中国/);assert.equal(r.requests.length,3);
+    assert.doesNotMatch(r.output.content,/🇨🇳|中国/);
+    assert.ok(r.requests.some(o=>o.url.includes('ipinfo.io/203.0.113.2/json')));
+    assert.ok(!r.requests.some(o=>o.url.includes('opendata.baidu')));
   }
 });
 test('Stash exit geography switches to ipinfo before using probe metadata',async()=>{
@@ -2308,7 +2311,7 @@ test('Stash ignores legacy geography caches and uses current fallback data',asyn
       ippureData:{ip:'198.51.100.10',countryCode:'US',country:'US',city:'Probe City',asOrganization:'Probe ISP'},
       intercept(o,cb){
         if(/ip-api.com|opendata/.test(o.url)){cb('timeout',null,null);return true;}
-        if(o.url.includes('ip.sb')){cb(null,{status:200},JSON.stringify({country_code:'US',country:'US',city:'Fresh City',organization:'Fresh ISP'}));return true;}
+        if(o.url.includes('ip.sb')){cb(null,{status:200},JSON.stringify({country_code:'CN',country:'China',city:'Fresh City',organization:'Fresh ISP'}));return true;}
       }});
     assert.doesNotMatch(r.output.content,/OldLocation|OldISP/);
     assert.match(r.output.content,service==='local'?/深圳.*中国电信/:/🇸🇬 SG.*Example/);
@@ -2513,14 +2516,107 @@ const ipApiGeoRequests=requests=>requests.filter(({url})=>{
   const target=new URL(url);
   return target.hostname==='ip-api.com'&&target.pathname.startsWith('/json/');
 });
+
+test('Non-mainland local geography follows the exit source order for the local IP and reuses shared lookups',async()=>{
+  const localIP='203.0.113.2';
+  for(const client of ['surge','stash']) for(const [lang,sameIP,source,infoFails] of [
+    ['zh-Hans',true,'auto',false],['en',false,'auto',false],
+    ['zh-Hant',false,'ipinfo',false],['zh-Hans',false,'ipinfo',true]
+  ]) {
+    const outIP=sameIP?localIP:'198.51.100.10';
+    const r=await ipPanel({client,localIP,outIP,argument:`tile=summary&lang=${lang}&remote_geoapi=${source}`,
+      recentRequests:[{URL:'https://ipinfo.io/test/json',policyName:'DIRECT'}],
+      intercept(o,cb){
+        const url=new URL(o.url);
+        let data;
+        if(url.hostname.includes('bilibili'))data={data:{addr:localIP,country:'中国',province:'香港特别行政区',isp:'Local Probe ISP'}};
+        else if(url.hostname==='api.ip.sb')data={country_code:'HK',country:'Hong Kong',organization:'Local Probe ISP'};
+        else if(['ip-api.com','ipinfo.io'].includes(url.hostname)){
+          const local=url.pathname.includes(localIP), prefix=local?'Local':'Exit', cc=local?'HK':'US';
+          if(url.hostname==='ipinfo.io') {
+            if(local&&infoFails){cb('timeout',null,null);return true;}
+            data={country:cc,city:prefix+' Info City',region:prefix+' Region',org:'AS42 '+prefix+' Info ISP'};
+          }else{
+            data={status:'success',countryCode:cc,country:cc,city:prefix+' API City',regionName:prefix+' Region',isp:prefix+' API ISP'};
+          }
+        }else return;
+        cb(null,{status:200},JSON.stringify(data));return true;
+      }});
+    const [local,exit]=r.output.content.split('\n\n').filter(block=>/^(?:本[地機] IP|出口 IP|Local IP|Outbound IP)/.test(block));
+    const city=source==='ipinfo'&&!infoFails?'Info':'API', isp=infoFails?'API':'Info';
+    assert.ok(local.includes('Local '+city+' City, Local Region, HK'),local);
+    assert.ok(local.includes('Local '+isp+' ISP'),local);
+    if(sameIP) assert.deepEqual(local.split('\n').slice(1),exit.split('\n').slice(1));
+    else assert.match(exit,/Exit .* City, Exit Region, US[\s\S]*Exit Info ISP/);
+    assert.equal(r.requests.filter(o=>o.url==='https://ipinfo.io/'+localIP+'/json').length,1);
+    const queries=ipApiGeoRequests(r.requests).filter(o=>o.url.includes(localIP));
+    if(city==='Info')assert.equal(queries.length,0);
+    else assert.deepEqual(queries.map(o=>new URL(o.url).searchParams.get('lang')),[lang==='en'?'en':'zh-CN']);
+    assert.ok(!r.requests.some(o=>o.url.includes('opendata.baidu')));
+  }
+});
+
+test('Automatic local geography requires mainland evidence before using mainland sources',async()=>{
+  const localIP='203.0.113.2';
+  for(const client of ['surge','stash']) for(const [code,country,province,localSource,usesBaidu] of [
+    ['', '中国','广东省','auto',true],['XX','中国','广东省','auto',true],['XX','中国','香港特别行政区','auto',false],
+    ['', '中国','澳门特别行政区','auto',false],['', '中国','台湾省','auto',false],
+    ['ZZ','','','auto',false],['HK','中国','香港特别行政区','baidu',true]
+  ]) {
+    const r=await ipPanel({client,localIP,argument:`tile=local&mode=home&local_geoapi=${localSource}`,intercept(o,cb){
+      if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:localIP,country,province}}));return true;}
+      if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},JSON.stringify({country_code:code}));return true;}
+    }});
+    assert.equal(r.requests.some(o=>o.url.includes('opendata.baidu')),usesBaidu);
+    assert.equal(r.requests.some(o=>o.url==='https://ipinfo.io/'+localIP+'/json'),!usesBaidu);
+    if(province==='广东省')assert.match(r.output.content,/🇨🇳/);
+  }
+});
+
+test('Stash uses preferred IPPure geography for the local IP only when the response shows that IP',async()=>{
+  const localIP='203.0.113.2';
+  for(const outIP of [localIP,'198.51.100.10']) {
+    const r=await ipPanel({localIP,outIP,argument:'tile=summary&mode=home&remote_geoapi=ippure',
+      ippureData:{ip:outIP,countryCode:'US',city:'Pure City',asOrganization:'Pure ISP'},intercept(o,cb){
+        if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},'{"country_code":"US"}');return true;}
+        if(o.url.includes('ipinfo.io')){cb('timeout',null,null);return true;}
+      }});
+    const local=r.output.content.split('\n\n').find(block=>block.startsWith('本地 IP'));
+    if(outIP===localIP)assert.match(local,/Pure City[\s\S]*Pure ISP/);
+    else {assert.match(local,/台北[\s\S]*Example Telecom/);assert.doesNotMatch(local,/Pure City|Pure ISP/);}
+    const probes=r.requests.filter(o=>o.url==='https://my.ippure.com/v1/info');
+    const direct=probes.filter(o=>o.headers['X-Stash-Selected-Proxy']==='DIRECT');
+    assert.equal(probes.length-direct.length,1);
+    assert.equal(direct.length,outIP===localIP?0:1);
+  }
+});
+
+test('Stash standalone local geography accepts only the matching direct IPPure probe',async()=>{
+  const localIP='203.0.113.2';
+  for(const probeIP of [localIP,'2001:db8::9']) {
+    const r=await ipPanel({localIP,argument:'tile=local&mode=home&remote_geoapi=ippure&proxy=UserProxy',intercept(o,cb){
+      if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},'{"country_code":"US"}');return true;}
+      if(o.url==='https://my.ippure.com/v1/info'){
+        cb(null,{status:200},JSON.stringify({ip:probeIP,countryCode:'US',city:'Direct Pure City',asOrganization:'Direct Pure ISP'}));return true;
+      }
+      if(o.url.includes('ipinfo.io')){cb('timeout',null,null);return true;}
+    }});
+    if(probeIP===localIP)assert.match(r.output.content,/Direct Pure City[\s\S]*Direct Pure ISP/);
+    else {assert.match(r.output.content,/台北[\s\S]*Example Telecom/);assert.doesNotMatch(r.output.content,/Direct Pure/);}
+    assert.ok(r.requests.every(o=>o.headers['X-Stash-Selected-Proxy']==='DIRECT'));
+    assert.equal(r.requests.filter(o=>o.url==='https://my.ippure.com/v1/info').length,1);
+    assert.ok(!r.requests.some(o=>/ipify|cdn-cgi\/trace|api-ipv[46]/.test(o.url)));
+  }
+});
+
 test('IP language simplified automatic defaults preserve existing panel results and request routing',async()=>{
   for(const client of ['surge','stash']) for(const tile of client==='surge'?['summary']:['summary','local','outbound','risk']) {
     const argument=`tile=${tile}&mode=${tile==='summary'?'home':'collapsed'}&notify=false`;
     const before=await ipPanel({client,now:100000000,argument:argument+'&local_geoapi=baidu&remote_geoapi=ipapi-zh'});
     const after=await ipPanel({client,now:100000000,argument:argument+'&lang=zh-Hans&local_geoapi=auto&remote_geoapi=auto'});
     assert.equal(JSON.stringify(after.output),JSON.stringify(before.output));
-    const route=o=>[o.url.replace(/\/\/[^/]+\.edns\.ip-api\.com(?=\/|$)/,'//[probe].edns.ip-api.com'),o.policy,o.headers];
-    assert.equal(JSON.stringify(after.requests.map(route)),JSON.stringify(before.requests.map(route)));
+    const route=o=>JSON.stringify([o.url.replace(/\/\/[^/]+\.edns\.ip-api\.com(?=\/|$)/,'//[probe].edns.ip-api.com'),o.policy,o.headers]);
+    assert.deepEqual(after.requests.map(route).sort(),before.requests.map(route).sort());
   }
 });
 test('IP language automatic geography preferences follow language on Surge and Stash',async()=>{
@@ -2861,19 +2957,55 @@ test('Stash explicit remote geography replaces complete IPPure location and shar
   assert.match(fallback.output.content,/台北/);assert.ok(!fallback.requests.some(o=>o.url.includes('geolite')));
 });
 
+function ipInfoWithHostname(hostname) {
+  return (o,cb)=>{
+    if(!o.url.includes('ipinfo.io'))return;
+    cb(null,{status:200},JSON.stringify({country:'SG',city:'Singapore',hostname,org:'AS1 Example'}));
+    return true;
+  };
+}
+
+function assertRDNS(content,expected) {
+  const lines=content.split('\n').filter(line=>line.startsWith('rDNS'));
+  assert.deepEqual(lines,expected?['rDNS：'+expected]:[]);
+}
+
+test('Surge rDNS panel and logs respect the effective mask after a manual refresh',async()=>{
+  const hostname='n1985110010.pool.netvigator.com';
+  const opts={client:'surge',argument:'mask_ip=0',store:new Map(),intercept:ipInfoWithHostname(hostname)};
+  const initial=await ipPanel({...opts,now:100000000});
+  assertRDNS(initial.output.content,hostname);
+  const masked=await ipPanel({...opts,now:100001000});
+  assertRDNS(masked.output.content,'*.netvigator.com');
+  assert.ok(masked.logs.some(line=>line.includes('反向 DNS: *.netvigator.com')));
+  assert.equal(masked.logs.join('\n').includes(hostname),false);
+});
+
 test('Stash summary displays measured resolver and rDNS while masking addresses and preserving route context',async()=>{
+  const hostname='n1985110010.pool.netvigator.com';
   for(const mask of [0,1,2]) {
-    const r=await ipPanel({argument:`tile=summary&mask_ip=${mask}&proxy=Test%20Proxy`,intercept(o,cb){
-      if(o.url.includes('ipinfo')){cb(null,{status:200},JSON.stringify({country:'SG',city:'Singapore',hostname:'host-198-51-100-10.example',org:'AS1 Example'}));return true;}
-    }});
+    const r=await ipPanel({argument:`tile=summary&mask_ip=${mask}&proxy=Test%20Proxy`,intercept:ipInfoWithHostname(hostname)});
     assert.match(r.output.content,/DNS 地区：China - Example DNS/);
     assert.match(r.output.content,/指定策略：Test Proxy/);assert.doesNotMatch(r.output.content,/泄露|入口 IP|流量统计/);
-    assert.ok(r.output.content.includes(mask?'rDNS：[已隐藏]':'rDNS：host-198-51-100-10.example'));
-    if(mask)assert.doesNotMatch(r.output.content,/203\.0\.113\.53|host-198/);
+    assertRDNS(r.output.content,[hostname,'*.netvigator.com',null][mask]);
+    if(mask)assert.doesNotMatch(r.output.content,/203\.0\.113\.53|n1985110010/);
     assert.equal(r.requests.find(o=>o.url.includes('edns')).headers['X-Stash-Selected-Proxy'],'Test%20Proxy');
   }
   const collapsed=await ipPanel({argument:'mode=collapsed&proxy=Ignored'});
   assert.ok(collapsed.requests.every(o=>!o.headers['X-Stash-Selected-Proxy']));
+});
+
+test('Stash outbound home rDNS keeps operator suffixes and omits unsafe or fully hidden values',async()=>{
+  for(const [hostname,mask,visible] of [
+    ['client.pool.isp.co.uk.',1,'*.isp.co.uk'],['client.isp.com.hk',1,'*.isp.com.hk'],
+    ['198.51.100.10',1,null],['2001:db8::2',1,null],['10.100.51.198.in-addr.arpa',1,null],
+    ['0.a.ip6.arpa',1,null],['localhost',1,null],['bad..isp.com',1,null],
+    ['host-198-51-100-10.example',1,null],['pool.host-198-51-100-10.example',1,null],
+    ['client.isp.com.hk',2,null]
+  ]) {
+    const r=await ipPanel({argument:`tile=outbound&mode=home&mask_ip=${mask}`,intercept:ipInfoWithHostname(hostname)});
+    assertRDNS(r.output.content,visible);
+  }
 });
 
 test('Stash summary, standalone cards and notifications share the Surge geography and organization priorities',async()=>{

@@ -1,7 +1,10 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.1 (2026-12-02)
+ * @version 6.5.2 (2026-12-03)
  * @changelog (latest 3 versions)
+ * - 6.5.2 (2026-12-03)
+ *   rDNS 部分打码时只显示域名后缀，完全隐藏时省略整行，适用于 Surge 和 Stash。
+ *   本地地区自动模式仅在中国大陆使用国内来源，港澳台及海外跟随出口地区和运营商来源。
  * - 6.5.1 (2026-12-02)
  *   Surge 核验 IPPure 的出口地址和卡片字段，错误或不完整结果继续回退；修复打码后的 rDNS 与日志显示。
  * - 6.5.0 (2026-11-09)
@@ -15,7 +18,7 @@
  *
  * 参数：
  * - lang：zh-Hans（默认）/ zh-Hant / en，控制显示文案及自动地区来源。
- * - local_geoapi：auto（默认）简体/繁体首选百度，英文首选 ip.sb；baidu / bilibili / ipsb 固定首选，失败尝试剩余来源。
+ * - local_geoapi：auto（默认）在中国大陆按语言选择，其他地区及无法确认时跟随 remote_geoapi。baidu / bilibili / ipsb 可固定本地首选来源。
  * - remote_geoapi：auto（默认）简体/繁体首选 ipapi-zh，英文首选 ipapi，入口使用相同首选；亦可指定 ipinfo / maxmind / maxmind-zh。
  *   出口依既有顺序回退，MaxMind 无凭据跳过；Stash 不使用 MaxMind，可额外选择 ippure。
  * - risk_api：ipqs / proxycheck / ippure / scamalytics 指定优先源；Surge 自动按上述顺序回退，缺 Key 跳过 IPQS。
@@ -32,13 +35,13 @@
  *
  * 数据与兼容：
  * - 本地 IP 使用 bilibili DIRECT；Surge 出口使用 Cloudflare trace → ip.sb，Stash 使用 IPPure，缺 IPv4 时回退 ipify。
- * - 本地地区默认百度 → bilibili → ip.sb；出口中文 ip-api → 英文 ip-api → ipinfo → MaxMind，Stash 不含 MaxMind。
+ * - 大陆本地地区中文默认百度 → bilibili → ip.sb，英文优先 ip.sb。出口中文默认 ip-api 中文 → 英文 → ipinfo → MaxMind，Stash 不含 MaxMind。
  *   auto 仅按语言调整首选；指定来源始终优先。出口运营商优先 ipinfo，地区与运营商每轮查询，不复用历史字段。
  * - Surge 风险及完整类型按出口 IP 缓存 24 小时；未知或错误不缓存，事件未完成时下次重试。
  *   类型使用 IPPure info → card → ProxyCheck；Stash 保留同一 IP 的有效评分与类型字段，失败不延长旧字段时间。
  * - Surge 从近期请求读取策略与入口，/v1/geoip 只补缺失的国家/ASN；Stash 不调用 Surge API。
  * - DNS 使用 edns.ip-api.com。Surge 保留既有地区提示；Stash 只显示解析器地区，不据此判断泄露。
- * - Stash 首页及三张折叠卡片共用回退和配色；iOS 折叠卡片保持单行，打码时隐藏可能含 IP 的 rDNS。
+ * - Stash 首页及三张折叠卡片共用回退和配色；iOS 折叠卡片保持单行。
  * - Stash 通知基线独立于节点测试；首次仅记录，只有 IP 变化时发送通知，切换语言不触发通知。
  * - 繁体地名只在 auto 显示阶段转换；自定义来源的地名、策略及运营商原名保持原样。
  * - 风险分值、阈值、请求路线、IPv4/IPv6、缓存键与有效期均不随语言改变。
@@ -60,7 +63,7 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.1",
+  VERSION: "6.5.2",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -344,7 +347,6 @@ const IP_DISPLAY_TEXT = {
   "⚠️ 泄露!": ["⚠️ 洩漏!", "⚠️ Leak detected!"],
   "⚠️ DNS 泄露!": ["⚠️ DNS 洩漏!", "⚠️ DNS leak detected!"],
   "[IP 已隐藏]": ["[IP 已隱藏]", "[IP hidden]"],
-  "[已隐藏]": ["[已隱藏]", "[hidden]"],
   "（ASN 组织）": ["（ASN 組織）", " (ASN organization)"],
   "极度纯净": ["極度純淨", "Very clean"],
   "纯净": ["純淨", "Clean"],
@@ -708,6 +710,30 @@ function maskIP(ip, mode) {
   return parts[0] + ".***.***." + parts[3];
 }
 
+function displayReverseDNS(hostname, mode) {
+  if (!hostname || mode === 2) return "";
+  if (mode === 0) return hostname;
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  const labels = host.split(".");
+  const tld = labels.at(-1);
+  if (host.length > 253 || !/^[a-z]{2,63}$/.test(tld) || tld === "arpa" ||
+      !labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) return "";
+
+  // 对 com.hk、co.uk 等常见后缀多保留一级，同时至少遮住一个主机标签。
+  const compound = tld.length === 2 && /^(?:ac|asn|co|com|edu|go|gov|mil|ne|net|or|org)$/.test(labels.at(-2));
+  const count = compound ? 3 : 2;
+  if (labels.length <= count) return "";
+  const suffix = labels.slice(-count);
+  // 部分 PTR 把数字地址编码在靠近顶级域的位置。
+  if (/^\d+$|\d{8,}|(?:\d{1,3}-){3}\d{1,3}/.test(suffix[0])) return "";
+  return "*." + suffix.join(".");
+}
+
+function appendReverseDNS(lines, hostname, mode) {
+  const displayed = displayReverseDNS(hostname, mode);
+  if (displayed) lines.push(field("rDNS", displayed));
+}
+
 function formatGeo(countryCode, ...parts) {
   const unique = parts.filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
   return flag(countryCode) + " " + unique.join(", ");
@@ -883,7 +909,15 @@ async function withSurgeGeoFallback(ip, info) {
   return result;
 }
 
-async function getLocalGeo(local) {
+function isMainlandLocalIP(sb, zone) {
+  if (sb?.country_code) return sb.country_code === "CN";
+  // 直连探针有时将港澳台放在省份字段，country 仍然为“中国”。
+  const area = [zone?.country, zone?.province, zone?.city].join(" ");
+  if (/香港|澳[门門]|[台臺][湾灣]|Hong\s*Kong|Macau|Macao|Taiwan/i.test(area)) return false;
+  return /^(?:中国(?:大陆)?|中國(?:大陸)?|中华人民共和国|中華人民共和國|CN|China|Mainland China)$/i.test(String(zone?.country || "").trim());
+}
+
+async function getLocalGeo(local, outboundLookup) {
   const ip = local?.data?.addr;
   if (!ip) return { info: null, source: "" };
   const defaults = ["baidu", "bilibili", "ipsb"];
@@ -891,20 +925,38 @@ async function getLocalGeo(local) {
   const order = [preferred, ...defaults.filter(source => source !== preferred)];
   const policy = isStash ? "DIRECT" : undefined;
   // ip.sb 同时补充国家代码；bilibili 复用本轮获取本地 IP 的响应。
-  const sbPromise = httpJSON(CONFIG.urls.ipSbGeo(ip), policy, null, Date.now() + 5000);
+  const sbPromise = httpJSON(CONFIG.urls.ipSbGeo(ip), policy, null, Date.now() + (args.localGeoAuto ? 2500 : 5000))
+    .then(data => {
+      if (data?.ip && stashCacheIP(data.ip) !== ip) return null;
+      const sb = normalizeIpSb(data);
+      if (!sb) return null;
+      const code = String(sb.country_code).trim().toUpperCase();
+      sb.country_code = /^[A-Z]{2}$/.test(code) && !["XX", "ZZ"].includes(code) ? code : "";
+      return sb;
+    });
+  if (args.localGeoAuto) {
+    const sb = await sbPromise;
+    if (!isMainlandLocalIP(sb, local.data)) {
+      const outbound = await outboundLookup;
+      const sameIP = outbound?.ip === ip;
+      IPLog.log(sameIP ? "本地地区：与出口 IP 相同，复用本轮出口地区和运营商" : "本地地区：按本地 IP 查询出口数据源");
+      const result = await (sameIP ? outbound.geography : getOutboundGeo(ip, sb, null, true));
+      return { info: result.info, source: "remote" };
+    }
+  }
   let info = null, source = "";
   for (source of order) {
     IPLog.log("本地地区：尝试 " + source);
     info = source === "baidu" ? normalizeOpendata(await httpJSON(CONFIG.urls.baiduGeo(ip), policy, null, Date.now() + 2000))
-      : source === "bilibili" ? normalizeBilibili(local) : normalizeIpSb(await sbPromise);
+      : source === "bilibili" ? normalizeBilibili(local) : await sbPromise;
     if (info && [info.country_code, info.country_name, info.region, info.city].some(value => typeof value === "string" && value.trim())) break;
     info = null;
     IPLog.log("本地地区：" + source + " 无有效地区，继续回退");
   }
-  const sb = normalizeIpSb(await sbPromise);
-  if (info && source !== "ipsb") {
-    if (/^(移动|联通|电信|广电)$/.test(info.org)) info.org = "中国" + info.org;
-    info.country_code = sb?.country_code || (source === "bilibili" && info.country_name !== "中国" ? "" : "CN");
+  const sb = await sbPromise;
+  if (info) {
+    if (source !== "ipsb" && /^(移动|联通|电信|广电)$/.test(info.org)) info.org = "中国" + info.org;
+    if (!info.country_code) info.country_code = sb?.country_code || (isMainlandLocalIP(sb, local.data) ? "CN" : "");
   }
   if (info) IPLog.log("本地地区：采用 " + source);
   const remoteInfo = info;
@@ -913,7 +965,9 @@ async function getLocalGeo(local) {
   return { info, source };
 }
 
-async function getOutboundGeo(ip, probeInfo, pureInfo) {
+async function getOutboundGeo(ip, probeInfo, pureInfo, forLocalIP = false) {
+  const label = forLocalIP ? "本地地区：" : "出口地区：";
+  const policy = forLocalIP && isStash ? "DIRECT" : undefined;
   const defaults = isStash ? ["ipapi-zh", "ipapi", "ipinfo"] : ["ipapi-zh", "ipapi", "ipinfo", "maxmind"];
   const allowed = [...defaults, ...(isStash ? ["ippure"] : ["maxmind-zh"])];
   const preferred = allowed.includes(args.remoteGeoApi) ? args.remoteGeoApi : "ipapi-zh";
@@ -921,30 +975,34 @@ async function getOutboundGeo(ip, probeInfo, pureInfo) {
   const order = [preferred, ...defaults.filter(source => source !== preferred &&
     !(source === "maxmind" && preferred === "maxmind-zh"))];
   // ipinfo 还用于运营商/rDNS，预先发起并在地区回退时复用，不改变地区选用顺序。
-  const orgPromise = httpJSON(CONFIG.urls.ipInfo(ip), undefined, null, Date.now() + 5000);
+  const orgPromise = httpJSON(CONFIG.urls.ipInfo(ip), policy, null, Date.now() + 5000);
   let info = null;
   for (const source of order) {
     if (source.startsWith("maxmind") && !args.maxmindKey) {
-      IPLog.log("出口地区：跳过 " + source + "（未填写 maxmind_key）");
+      IPLog.log(label + "跳过 " + source + "（未填写 maxmind_key）");
       continue;
     }
-    IPLog.log("出口地区：尝试 " + source);
-    if (source === "ippure") info = pureInfo;
-    else if (source === "ipinfo") info = normalizeIpInfo(await orgPromise);
+    IPLog.log(label + "尝试 " + source);
+    if (source === "ippure") {
+      if (forLocalIP) {
+        const direct = await httpJSON(CONFIG.urls.ipType, policy, null, Date.now() + 2000);
+        info = stashCacheIP(direct?.ip) === ip ? normalizeStashIPPure(direct) : null;
+      } else info = pureInfo;
+    } else if (source === "ipinfo") info = normalizeIpInfo(await orgPromise);
     else if (source.startsWith("maxmind")) info = normalizeMaxmind(await httpJSON(
-      CONFIG.urls.maxmindGeo(ip), undefined, { Authorization: "Basic " + b64(args.maxmindKey) }, Date.now() + 2000), source === "maxmind-zh");
+      CONFIG.urls.maxmindGeo(ip), policy, { Authorization: "Basic " + b64(args.maxmindKey) }, Date.now() + 2000), source === "maxmind-zh");
     else info = normalizeIpApi(await httpJSON(CONFIG.urls.ipApi(ip, source === "ipapi-zh" ? "zh-CN" : "en"),
-      undefined, null, Date.now() + 2000));
+      policy, null, Date.now() + 2000));
     if (info && [info.country_code, info.country_name, info.region, info.city].some(value => typeof value === "string" && value.trim())) {
-      IPLog.log("出口地区：采用 " + source);
+      IPLog.log(label + "采用 " + source);
       break;
     }
     info = null;
-    IPLog.log("出口地区：" + source + " 无有效地区，继续回退");
+    IPLog.log(label + source + " 无有效地区，继续回退");
   }
   if (!info && probeInfo) {
     info = probeInfo;
-    IPLog.log("出口地区：回退来源均无有效结果，保留本轮出口探测地区");
+    IPLog.log(label + "回退来源均无有效结果，保留本轮探测地区");
   }
   const org = await orgPromise, orgInfo = normalizeIpInfo(org);
   if (info && orgInfo?.org) info.org = orgInfo.org;
@@ -1366,9 +1424,10 @@ async function runStashMonitor() {
       return done({});
     }
     // 仅变化后补查详情，沿用本轮 IP/IPPure 响应，不再探测一遍出口。
+    const outboundLookup = getStashExitGeography({ ip: current.outIP, raw: current.outRaw });
     const results = await Promise.allSettled([
-      getStashLocalResult(current.localRaw),
-      current.outIP ? getStashOutboundResult(false, { ip: current.outIP, raw: current.outRaw }) : null,
+      getStashLocalResult(current.localRaw, outboundLookup),
+      getStashOutboundResult(false, outboundLookup),
       current.outIP ? getStashRiskResult() : null,
       getStashControlContext()
     ]);
@@ -1376,16 +1435,16 @@ async function runStashMonitor() {
     const [local, outbound, risk, control] = results.map(result => result.status === "fulfilled" ? result.value : null);
     const sameRisk = risk?.ip === current.outIP ? risk : null;
     const m = ip => ip ? maskIP(ip, args.maskIP) : t("查询失败");
-    const detail = (info, scope) => (info?.location ? displayGeo(info.countryCode, scope, info.location) : t("地区查询失败")) +
+    const detail = info => (info?.location ? displayGeo(info.countryCode, info.scope, info.location) : t("地区查询失败")) +
       " · " + (info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || t("运营商未知"));
     const title = t("🔄 网络已切换") + (args.proxy ? " | " + args.proxy : "");
     const subtitle = "Ⓓ " + m(current.localIP) + " 🅟 " + m(current.outIP);
     const lines = ["🅟 " + field("风控", sameRisk?.valid ? formatRisk(sameRisk) : t("未知（检测失败）")) +
       " | " + field("类型", renderIPType(sameRisk?.typeText || "类型未知 · 来源未知")),
-      "🅟 " + m(current.outIP) + " " + detail(outbound, "remote")];
+      "🅟 " + m(current.outIP) + " " + detail(outbound)];
     if (current.outIPv6) lines.push("🅟 " + field("IPv6", m(current.outIPv6)));
     if (control?.entranceIP) lines.push("Ⓔ " + m(control.entranceIP));
-    lines.push("Ⓓ " + m(current.localIP) + " " + detail(local, "local"));
+    lines.push("Ⓓ " + m(current.localIP) + " " + detail(local));
     if (control?.policy) lines.push(field("规则预测（{host}）", stashCacheIP(control.policy) ? m(control.policy) : control.policy, { host: control.host }));
     try { $notification.post(title, subtitle, lines.join("\n")); }
     catch (_) { IPLog.log("通知发送失败；保留基线供下次重试"); return done({}); }
@@ -1475,11 +1534,11 @@ function buildOutboundSection(outIP, outIPv6, outInfo, maskMode, reverseDNS) {
   }
   lines.push(field("地区", displayGeo(outInfo?.country_code, "remote", outInfo?.city, outInfo?.region, geoLabel(outInfo))));
   lines.push(field("运营商", renderASNOrganization(outInfo)));
-  if (reverseDNS) lines.push(field("rDNS", maskMode ? t("[已隐藏]") : reverseDNS));
+  appendReverseDNS(lines, reverseDNS, maskMode);
   return lines;
 }
 
-function buildPanelContent({ localZh, maskMode, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, dnsLeak, reverseDNS, traffic }) {
+function buildPanelContent({ localScope, localCountry, maskMode, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, dnsLeak, reverseDNS, traffic }) {
   const m = ip => maskIP(ip, maskMode);
   const lines = [field("IP 风控值", formatRisk(riskInfo))];
   if (dnsLeak) {
@@ -1500,8 +1559,7 @@ function buildPanelContent({ localZh, maskMode, riskInfo, ipType, ipSrc, localIP
   lines.push(
     "", field("IP 类型", renderIPType(ipType) + " | " + renderIPType(ipSrc)), "",
     field("本地 IP", m(localIP)),
-    field("地区", displayGeo(localInfo?.country_code, "local", localInfo?.city, localInfo?.region,
-      localZh ? localInfo?.country_name : localInfo?.country_code)),
+    field("地区", displayGeo(localInfo?.country_code, localScope, localInfo?.city, localInfo?.region, localCountry)),
     field("运营商", renderASNOrganization(localInfo))
   );
   if (entranceInfo) {
@@ -1518,7 +1576,7 @@ function buildPanelContent({ localZh, maskMode, riskInfo, ipType, ipSrc, localIP
 }
 
 // ==================== 通知内容构建 ====================
-function sendNetworkChangeNotification({ localZh, policy, localIP, outIP, entranceIP, localInfo, entranceInfo, outInfo, riskInfo, ipType, ipSrc, maskMode, dnsLeak }) {
+function sendNetworkChangeNotification({ localScope, localCountry, policy, localIP, outIP, entranceIP, localInfo, entranceInfo, outInfo, riskInfo, ipType, ipSrc, maskMode, dnsLeak }) {
   if (!args.notify) {
     IPLog.log("通知已禁用 (notify=false)，跳过推送");
     return;
@@ -1534,8 +1592,8 @@ function sendNetworkChangeNotification({ localZh, policy, localIP, outIP, entran
   if (entranceInfo) {
     bodyLines.push("Ⓔ " + m(entranceIP) + " " + displayGeo(entranceInfo?.country_code, "remote", entranceInfo?.city, geoLabel(entranceInfo)) + " · " + renderASNOrganization(entranceInfo));
   }
-  bodyLines.push("Ⓓ " + m(localIP) + " " + displayGeo(localInfo?.country_code, "local", localInfo?.city,
-    localZh ? localInfo?.country_name : localInfo?.country_code) + " · " + renderASNOrganization(localInfo));
+  bodyLines.push("Ⓓ " + m(localIP) + " " + displayGeo(localInfo?.country_code, localScope, localInfo?.city,
+    localCountry) + " · " + renderASNOrganization(localInfo));
   if (dnsLeak && dnsLeak.leaked && dnsLeak.resolvers) {
     const leakedNames = [...new Set(dnsLeak.resolvers.filter(r => r.isChina).map(r => r.name))];
     bodyLines.push(t("⚠️ DNS 泄露!") + " " + leakedNames.join(", "));
@@ -1615,65 +1673,75 @@ async function getStashRiskResult() {
   return { ip: pureIP, score, source, valid, level, color, riskText: detail, typeText };
 }
 
-async function getStashLocalResult(local) {
+function stashRemoteGeoFields(info) {
+  return {
+    scope: "remote", countryCode: info?.country_code,
+    location: info && [...new Set([info.city, info.region, geoLabel(info) || info.country_name].filter(Boolean))].join(", "),
+    shortLocation: info && compactStashLocation(["HK", "MO", "SG"].includes(info.country_code) ?
+      geoLabel(info) : info.city || info.region || geoLabel(info) || info.country_name),
+    organization: info?.org || "运营商未知"
+  };
+}
+
+async function getStashLocalResult(local, outboundLookup) {
   if (local === undefined) local = await httpJSON(CONFIG.urls.localIP, "DIRECT");
   const ip = local?.data?.addr;
   if (!ip) return null;
-  const { info } = await getLocalGeo(local);
+  const { info, source } = await getLocalGeo(local, outboundLookup);
+  if (source === "remote") return { ip, ...stashRemoteGeoFields(info) };
   return {
-    ip, countryCode: info?.country_code,
+    ip, scope: "local", countryCode: info?.country_code,
     location: info && [...new Set([info.country_name, info.region, info.city].filter(Boolean))].join(" "),
     shortLocation: info && compactStashLocation(info.city || info.region || info.country_name, true),
     organization: info?.org
   };
 }
 
-async function getStashOutboundResult(includeIPv6, detectedExit) {
-  // 折叠卡片不探测 IPv6；地区与运营商的数据源优先级和首页、通知一致。
-  const ipv6 = includeIPv6 ? fetchOutbound6() : Promise.resolve(null);
-  const pure = getIPPureInfo();
+async function getStashExitGeography(detectedExit) {
   const exit = detectedExit || await fetchOutbound4();
-  const outIP = exit?.ip, outRaw = exit?.raw;
-  if (!outIP) return null;
-  const pureInfo = await pure;
-  const sameIPPure = stashCacheIP(pureInfo?.ip) === outIP ? normalizeStashIPPure(pureInfo) : null;
-  const probeInfo = sameIPPure?.country_code ? sameIPPure : normalizeIpSb(outRaw);
-  const [geography, outIPv6] = await Promise.all([getOutboundGeo(outIP, probeInfo, sameIPPure), ipv6]);
-  const { info, reverseDNS } = geography;
-  return {
-    ip: outIP, ipv6: outIPv6, raw: outRaw, countryCode: info?.country_code,
-    location: info && [...new Set([info.city, info.region, geoLabel(info) || info.country_name].filter(Boolean))].join(", "),
-    shortLocation: info && compactStashLocation(["HK", "MO", "SG"].includes(info.country_code) ?
-      geoLabel(info) : info.city || info.region || geoLabel(info) || info.country_name),
-    organization: info?.org || "运营商未知",
-    reverseDNS
-  };
+  if (!exit?.ip) return null;
+  const geography = getIPPureInfo().then(pure => {
+    const sameIPPure = stashCacheIP(pure?.ip) === exit.ip ? normalizeStashIPPure(pure) : null;
+    const probeInfo = sameIPPure?.country_code ? sameIPPure : normalizeIpSb(exit.raw);
+    return getOutboundGeo(exit.ip, probeInfo, sameIPPure);
+  });
+  return { ip: exit.ip, raw: exit.raw, geography };
+}
+
+async function getStashOutboundResult(includeIPv6, outboundLookup = getStashExitGeography()) {
+  // 仅展开卡片并行探测 IPv6；首页、通知与同 IP 的国际本地卡共享地区查询。
+  const ipv6 = includeIPv6 ? fetchOutbound6() : null;
+  const exit = await outboundLookup;
+  if (!exit) return null;
+  const [{ info, reverseDNS }, outIPv6] = await Promise.all([exit.geography, ipv6]);
+  return { ip: exit.ip, ipv6: outIPv6, raw: exit.raw, ...stashRemoteGeoFields(info), reverseDNS };
 }
 
 // 首页聚合卡片：各项并行检测，某一项失败不抹掉其他成功结果。
 // 地区和运营商与折叠卡片使用相同回退顺序；风险阈值及配色保持一致。
 async function runStashSummary() {
+  const outboundLookup = getStashExitGeography();
   const results = await Promise.allSettled([
-    getStashRiskResult(), getStashLocalResult(), getStashOutboundResult(true),
+    getStashRiskResult(), getStashLocalResult(undefined, outboundLookup), getStashOutboundResult(true, outboundLookup),
     checkDNSLeak(args.proxy || undefined, Date.now() + 1500), getStashControlContext()
   ]);
   const [risk, local, outbound, dns, control] = results.map(result => result.status === "fulfilled" ? result.value : null);
   const m = ip => maskIP(ip, args.maskIP);
-  const region = (info, scope) => info?.location ? displayStashGeo(info.countryCode, scope, info.location) : t("查询失败");
+  const region = info => info?.location ? displayStashGeo(info.countryCode, info.scope, info.location) : t("查询失败");
   const org = info => info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || "Unknown";
   const lines = [
     field("IP 风控值", risk?.valid ? formatRisk(risk) : t("暂无有效评分")),
     field("IP 类型", renderIPType(risk?.typeText || "类型未知 · 来源未知")), "",
     field("本地 IP", local?.ip ? m(local.ip) : t("查询失败")),
-    field("地区", region(local, "local")), field("运营商", org(local)), ""
+    field("地区", region(local)), field("运营商", org(local)), ""
   ];
   if (outbound?.ipv6) {
     lines.push(field("出口 IP⁴", m(outbound.ip)), field("出口 IP⁶", m(outbound.ipv6)));
   } else {
     lines.push(field("出口 IP", outbound?.ip ? m(outbound.ip) : t("查询失败")));
   }
-  lines.push(field("地区", region(outbound, "remote")), field("运营商", org(outbound)));
-  if (outbound?.reverseDNS) lines.push(field("rDNS", args.maskIP ? t("[已隐藏]") : outbound.reverseDNS));
+  lines.push(field("地区", region(outbound)), field("运营商", org(outbound)));
+  appendReverseDNS(lines, outbound?.reverseDNS, args.maskIP);
   const resolver = dns?.resolvers?.[0];
   lines.push("", field("DNS 解析器", resolver ? m(resolver.ip) : t("查询失败")));
   if (resolver?.geo) lines.push(field("DNS 地区", displayDNSGeo(resolver.geo)));
@@ -1721,12 +1789,12 @@ async function runStashTile() {
   if (args.tile === "local") {
     const result = await getStashLocalResult();
     if (!result) return fail("无法获取直连公网 IP");
-    const { ip, countryCode, location, organization } = result;
+    const { ip, countryCode, location, organization, scope } = result;
     return render([
-      m(ip), location ? displayStashGeo(countryCode, "local", location) : t("地区查询失败"),
-      organization || t("运营商未知")
+      m(ip), location ? displayStashGeo(countryCode, scope, location) : t("地区查询失败"),
+      organization === "运营商未知" || !organization ? t("运营商未知") : organization
     ], location ? tile.color : "#9E9E9E", {
-      title: heading(m(ip)), content: location ? compactStashIPContent(result, undefined, "local") : t("地区查询失败")
+      title: heading(m(ip)), content: location ? compactStashIPContent(result, undefined, scope) : t("地区查询失败")
     }, args.maskIP === 0 ? "https://ippure.com/?ip=" + encodeURIComponent(ip) : undefined);
   }
   if (args.tile === "dns") {
@@ -1745,7 +1813,7 @@ async function runStashTile() {
   const lines = [m(outIP), outIPv6 ? field("IPv6", m(outIPv6)) : "",
     location ? displayStashGeo(countryCode, "remote", location) : t("地区查询失败"),
     organization === "运营商未知" ? t("运营商未知") : organization];
-  if (args.mode === "home" && result.reverseDNS) lines.push(field("rDNS", args.maskIP ? t("[已隐藏]") : result.reverseDNS));
+  if (args.mode === "home") appendReverseDNS(lines, result.reverseDNS, args.maskIP);
   if (args.mode === "home" && args.proxy) lines.push(field("指定策略", args.proxy));
   return render(lines, location ? tile.color : "#9E9E9E", {
     title: heading(m(outIP)), content: compactStashIPContent(result, outRaw?.country_code)
@@ -1815,16 +1883,19 @@ async function runStashTile() {
 
     // 先并行发起 geo/risk/流量 API 请求，确保 ip.sb/ipinfo/ip-api 请求完成后再查策略
     // DNS 泄露检测需要走代理策略，必须在取得 policy 后执行
+    const outboundLookup = { ip: outIP, geography: getOutboundGeo(outIP, normalizeIpSb(outRaw)) };
     const [riskInfo, ipTypeResult, localGeo, outGeo, trafficResult] = await Promise.all([
       getRiskScore(outIP),
       getIPType(outIP),
-      getLocalGeo(localRaw),
-      getOutboundGeo(outIP, normalizeIpSb(outRaw)),
+      getLocalGeo(localRaw, outboundLookup),
+      outboundLookup.geography,
       getTrafficStats()
     ]);
-    const localInfo = localGeo.info, localZh = localGeo.source !== "ipsb";
+    const localInfo = localGeo.info;
+    const localScope = localGeo.source === "remote" ? "remote" : "local";
+    const localCountry = localScope === "remote" ? geoLabel(localInfo) :
+      localGeo.source === "ipsb" ? localInfo?.country_code : localInfo?.country_name;
     const outInfo = outGeo.info, reverseDNS = outGeo.reverseDNS;
-    if (reverseDNS) IPLog.log("反向 DNS: " + (args.maskIP ? t("[已隐藏]") : reverseDNS));
 
     // 请求完成后查询 recent，提高捕获概率；记录仍可能缺失，内部会重试并降级。
     const { policy, entranceIP } = await getPolicyAndEntrance();
@@ -1874,7 +1945,9 @@ async function runStashTile() {
         $persistentStore.write(String(maskMode), CONFIG.storeKeys.maskToggle);
       }
     }
-    const context = { localZh, maskMode, policy, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, dnsLeak: dnsLeakResult, reverseDNS, traffic: trafficResult };
+    const logReverseDNS = displayReverseDNS(reverseDNS, Math.max(args.maskIP, maskMode));
+    if (logReverseDNS) IPLog.log("反向 DNS: " + logReverseDNS);
+    const context = { localScope, localCountry, maskMode, policy, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, dnsLeak: dnsLeakResult, reverseDNS, traffic: trafficResult };
 
     if (finished) return;
     if (args.isEvent) {
