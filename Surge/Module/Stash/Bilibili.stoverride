@@ -85,7 +85,7 @@ http:
     binary-mode: true
     max-size: 0
     timeout: 10
-    argument: '{"purifyComment":1,"optimizeCdn":0,"cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
+    argument: '{"purifyComment":1,"optimizeCdn":"bilibili.cdn","cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
     engine: webkit
   - name: Bilibili-bilibili.airborne
     match: ^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.(?:community\.service\.dm\.v1\.DM\/DmSegMobile|app\.view(?:unite)?\.v1\.View\/ViewProgress)$
@@ -94,7 +94,7 @@ http:
     binary-mode: true
     max-size: 0
     timeout: 10
-    argument: '{"logLevel":"4"}'
+    argument: '{"sponsorBlockHost":"bsb.prts.cc","logLevel":"4"}'
     engine: webkit
   - name: Bilibili-bilibili.skin
     match: ^https:\/\/app\.bilibili\.com\/x\/resource\/show\/skin\?
@@ -107,7 +107,7 @@ http:
     type: response
     require-body: true
     max-size: 0
-    argument: '{"showCreatorHub":0,"optimizeCdn":0,"cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
+    argument: '{"showCreatorHub":0,"optimizeCdn":"bilibili.cdn","cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
     engine: webkit
   - name: Bilibili-bilibili.live
     match: ^https:\/\/api\.live\.bilibili\.com\/xlive\/(?:app-interface\/v2\/index\/feed|app-room\/v1\/index\/getInfoBy(?:Room|User))\?
@@ -127,7 +127,15 @@ http:
     require-body: true
     binary-mode: true
     max-size: 0
-    argument: '{"displayUpList":"auto","purifyComment":1,"sponsorBlock":"bilibili.airborne","optimizeCdn":0,"cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
+    argument: '{"displayUpList":"auto","purifyComment":1,"sponsorBlock":"bilibili.airborne","optimizeCdn":"bilibili.cdn","cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
+    engine: webkit
+  - name: Bilibili-bilibili.cdn
+    match: ^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.(?:dynamic\.v2\.Dynamic\/Dyn(?:AllPersonal|Video(?:Personal))|interface\.v1\.History\/CursorV2)$
+    type: response
+    require-body: true
+    binary-mode: true
+    max-size: 0
+    argument: '{"cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
     engine: webkit
 script-providers:
   Bilibili-bilibili.request:
@@ -151,8 +159,11 @@ script-providers:
   Bilibili-bilibili.protobuf:
     url: https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/dist/bilibili.protobuf.response.js
     interval: 86400
+  Bilibili-bilibili.cdn:
+    url: https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/dist/bilibili.protobuf.response.js
+    interval: 86400
 rules:
-- DOMAIN,bsbsb.top,DIRECT
+- DOMAIN,bsb.prts.cc,DIRECT
 - DOMAIN,dns.google,${args.early_reject}
 - DOMAIN,api.biliapi.com,${args.early_reject}
 - DOMAIN,app.biliapi.com,${args.early_reject}
