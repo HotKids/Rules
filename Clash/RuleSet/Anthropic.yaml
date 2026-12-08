@@ -27,10 +27,16 @@ payload:
 
   # 认证 / 内容
   - DOMAIN-SUFFIX,hcaptcha.com
+  - DOMAIN-SUFFIX,withpersona.com
   - DOMAIN,anthropic.auth0.com
   - DOMAIN,anthropic-com.ghost.io
 
+  # 实时语音
+  - DOMAIN-SUFFIX,livekit.cloud
+
   # 监控和遥测
+  - DOMAIN-SUFFIX,segment.com
+  - DOMAIN-SUFFIX,segment.io
   - DOMAIN-SUFFIX,sentry.io
   - DOMAIN-SUFFIX,statsigapi.net
   - DOMAIN,browser-intake-us5-datadoghq.com
@@ -38,6 +44,7 @@ payload:
   - DOMAIN-KEYWORD,sift
 
   # 客服 / 第三方 widget
+  - DOMAIN-SUFFIX,customer.io
   - DOMAIN-SUFFIX,intercom.io
   - DOMAIN-SUFFIX,intercomcdn.com
   - DOMAIN,cdn.usefathom.com

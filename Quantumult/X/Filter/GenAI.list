@@ -45,10 +45,16 @@ DOMAIN,anthropic.com.cdn.cloudflare.net,GenAI
 
 # 认证 / 内容
 DOMAIN-SUFFIX,hcaptcha.com,GenAI
+DOMAIN-SUFFIX,withpersona.com,GenAI
 DOMAIN,anthropic.auth0.com,GenAI
 DOMAIN,anthropic-com.ghost.io,GenAI
 
+# 实时语音
+DOMAIN-SUFFIX,livekit.cloud,GenAI
+
 # 监控和遥测
+DOMAIN-SUFFIX,segment.com,GenAI
+DOMAIN-SUFFIX,segment.io,GenAI
 DOMAIN-SUFFIX,sentry.io,GenAI
 DOMAIN-SUFFIX,statsigapi.net,GenAI
 DOMAIN,browser-intake-us5-datadoghq.com,GenAI
@@ -56,6 +62,7 @@ DOMAIN-KEYWORD,datadog,GenAI
 DOMAIN-KEYWORD,sift,GenAI
 
 # 客服 / 第三方 widget
+DOMAIN-SUFFIX,customer.io,GenAI
 DOMAIN-SUFFIX,intercom.io,GenAI
 DOMAIN-SUFFIX,intercomcdn.com,GenAI
 DOMAIN,cdn.usefathom.com,GenAI

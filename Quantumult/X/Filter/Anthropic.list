@@ -26,10 +26,16 @@ DOMAIN,anthropic.com.cdn.cloudflare.net,Anthropic
 
 # 认证 / 内容
 DOMAIN-SUFFIX,hcaptcha.com,Anthropic
+DOMAIN-SUFFIX,withpersona.com,Anthropic
 DOMAIN,anthropic.auth0.com,Anthropic
 DOMAIN,anthropic-com.ghost.io,Anthropic
 
+# 实时语音
+DOMAIN-SUFFIX,livekit.cloud,Anthropic
+
 # 监控和遥测
+DOMAIN-SUFFIX,segment.com,Anthropic
+DOMAIN-SUFFIX,segment.io,Anthropic
 DOMAIN-SUFFIX,sentry.io,Anthropic
 DOMAIN-SUFFIX,statsigapi.net,Anthropic
 DOMAIN,browser-intake-us5-datadoghq.com,Anthropic
@@ -37,6 +43,7 @@ DOMAIN-KEYWORD,datadog,Anthropic
 DOMAIN-KEYWORD,sift,Anthropic
 
 # 客服 / 第三方 widget
+DOMAIN-SUFFIX,customer.io,Anthropic
 DOMAIN-SUFFIX,intercom.io,Anthropic
 DOMAIN-SUFFIX,intercomcdn.com,Anthropic
 DOMAIN,cdn.usefathom.com,Anthropic
