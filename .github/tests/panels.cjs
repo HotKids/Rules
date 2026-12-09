@@ -310,7 +310,7 @@ test('Surge failed card responses cannot supply a score or complete an event',as
 test('Surge mask_ip=2 hides rDNS and IPs in panel, diagnostic data and default logs',async()=>{
   const ip='198.51.100.10', reverseDNS='host-198-51-100-10.example';
   const r=await ipPanel({client:'surge',now:100000000,argument:'mask_ip=2',outIPv6:'2001:db8::44',
-    recentRequests:[{URL:'https://ipinfo.io/test/json',policyName:'Node 192.0.2.1',remoteAddress:'192.0.2.1:443 (Proxy)'}],
+    recentRequests:[{URL:'https://1.1.1.1/cdn-cgi/trace',policyName:'Node 192.0.2.1',remoteAddress:'192.0.2.1:443 (Proxy)'}],
     ippureData:{ip,message:reverseDNS},intercept(o,cb) {
       if(o.url.endsWith('/v1/card')) {cb(null,{status:400},'Error for '+reverseDNS);return true;}
       if(o.url.includes('ipinfo.io')) {cb(null,{status:200},JSON.stringify({country:'SG',hostname:reverseDNS}));return true;}
@@ -472,7 +472,7 @@ async function ipPanel({client='stash', argument='', store=new Map(), outIP='198
             apiCalls.push(path);
             if(apiIntercept && apiIntercept(method,path,cb,{schedule,now:testNow}))return;
             cb(path==='/v1/traffic'?{interface:{en0:{in:2048,out:1024}}}:
-              {requests:recentRequests ?? [{URL:'https://ipinfo.io/test/json',policyName:'Test Proxy',remoteAddress:'192.0.2.1:443 (Proxy)'}]});
+              {requests:recentRequests ?? [{URL:'https://1.1.1.1/cdn-cgi/trace',policyName:'Test Proxy',remoteAddress:'192.0.2.1:443 (Proxy)'}]});
           };
         }
         if(now!==undefined||virtualTimers)ctx.Date=class extends Date{static now(){return testNow();}};
@@ -1244,6 +1244,27 @@ test('Surge IP panel retains policy, entrance, traffic and request routing',asyn
   assert.equal(requests.find(r=>r.url.includes('edns')).policy,'Test Proxy');
   assert.ok(requests.every(r=>!r.headers?.['X-Stash-Selected-Proxy']));
 });
+test('Surge policy comes only from the exit probe, not newer direct-routed local geography lookups',async()=>{
+  const local='203.0.113.2';
+  const lookups=['https://opendata.baidu.com/api.php?query='+local,'https://api.ip.sb/geoip/'+local,
+    'https://ipinfo.io/'+local+'/json','http://ip-api.com/json/'+local,'https://geolite.info/geoip/v2.1/city/'+local]
+    .map(URL=>({URL,policyName:'🔘 DIRECT',remoteAddress:'198.18.0.1:443'}));
+  for(const probe of ['https://1.1.1.1/cdn-cgi/trace','1.1.1.1:443','https://api-ipv4.ip.sb/geoip']) {
+    const order=[];
+    const {output}=await ipPanel({client:'surge',
+      recentRequests:[...lookups,{URL:probe,policyName:'🇭🇰 HK Node',remoteAddress:'192.0.2.1:443 (Proxy)'}],
+      apiIntercept(method,path){order.push(path);},
+      intercept(o){if(/ip-api\.com\/json|ipinfo\.io|opendata\.baidu/.test(o.url))order.push('geo');}});
+    assert.equal(output.title,'代理策略：🇭🇰 HK Node',probe);
+    assert.match(output.content,/入口 IP：192\.0\.2\.1/);
+    // The probe record is read before later lookups can push it out of the recent window.
+    assert.ok(order.indexOf('/v1/requests/recent')>=0&&order.indexOf('/v1/requests/recent')<order.indexOf('geo'),order.join(','));
+  }
+  const store=new Map([['lastProxyPolicy','🇭🇰 HK Node']]);
+  const missing=await ipPanel({client:'surge',virtualTimers:true,store,recentRequests:lookups});
+  assert.equal(missing.output.title,'代理策略：🇭🇰 HK Node');
+  assert.equal(store.get('lastProxyPolicy'),'🇭🇰 HK Node');
+});
 test('Surge EVENT retries an unknown type on the same IP and deduplicates only after recovery',async()=>{
   const store=new Map();
   const options={client:'surge',argument:'TYPE=EVENT&event_delay=0.001',virtualTimers:true,store};
@@ -1355,7 +1376,7 @@ test('Surge notifications summarize both IPs then order risk, outbound, entrance
 });
 
 test('Surge notifications omit unavailable policy names while preserving IP and risk details',async()=>{
-  const request={URL:'https://ipinfo.io/test/json'};
+  const request={URL:'https://1.1.1.1/cdn-cgi/trace'};
   for(const options of [
     {recentRequests:[]},
     {recentRequests:[request]},
@@ -1381,7 +1402,7 @@ test('Surge notifications omit unavailable policy names while preserving IP and 
 
 test('Surge preserves the last valid policy through incomplete request records',async()=>{
   const store=new Map();
-  const request={URL:'https://ipinfo.io/test/json',remoteAddress:'192.0.2.1:443 (Proxy)'};
+  const request={URL:'https://1.1.1.1/cdn-cgi/trace',remoteAddress:'192.0.2.1:443 (Proxy)'};
   const options={client:'surge',argument:'TYPE=EVENT&event_delay=0.001',virtualTimers:true,store};
   const first=await ipPanel({...options,recentRequests:[{...request,policyName:'HK HKT'}]});
   assert.equal(first.notifications[0][0],'🔄 网络已切换 | HK HKT');
@@ -2525,7 +2546,7 @@ test('Non-mainland local geography follows the exit source order for the local I
   ]) {
     const outIP=sameIP?localIP:'198.51.100.10';
     const r=await ipPanel({client,localIP,outIP,argument:`tile=summary&lang=${lang}&remote_geoapi=${source}`,
-      recentRequests:[{URL:'https://ipinfo.io/test/json',policyName:'DIRECT'}],
+      recentRequests:[{URL:'https://1.1.1.1/cdn-cgi/trace',policyName:'DIRECT'}],
       intercept(o,cb){
         const url=new URL(o.url);
         let data;
@@ -2687,7 +2708,7 @@ test('IP language never translates user policy names or provider organization na
   const policy='住宅 IP · 香港',organization='广播 IP Telecom';
   for(const lang of ['zh-Hans','zh-Hant','en']) {
     const r=await ipPanel({client:'surge',argument:`lang=${lang}&notify=false`,
-      recentRequests:[{URL:'https://ipinfo.io/test/json',policyName:policy,remoteAddress:'192.0.2.1:443 (Proxy)'}],
+      recentRequests:[{URL:'https://1.1.1.1/cdn-cgi/trace',policyName:policy,remoteAddress:'192.0.2.1:443 (Proxy)'}],
       intercept(o,cb){
         if(o.url.includes('ipinfo')) {
           cb(null,{status:200},JSON.stringify({country:'SG',city:'Singapore',org:'AS64500 '+organization}));return true;

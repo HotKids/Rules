@@ -1,16 +1,14 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.2 (2026-12-03)
+ * @version 6.5.3 (2026-12-09)
  * @changelog (latest 3 versions)
+ * - 6.5.3 (2026-12-09)
+ *   Surge 代理策略只取出口探测请求的策略，不再被走直连的本地 IP 地区查询误报为 DIRECT；拿到出口 IP 后立即读取。
  * - 6.5.2 (2026-12-03)
  *   rDNS 部分打码时只显示域名后缀，完全隐藏时省略整行，适用于 Surge 和 Stash。
  *   本地地区自动模式仅在中国大陆使用国内来源，港澳台及海外跟随出口地区和运营商来源。
  * - 6.5.1 (2026-12-02)
  *   Surge 核验 IPPure 的出口地址和卡片字段，错误或不完整结果继续回退；修复打码后的 rDNS 与日志显示。
- * - 6.5.0 (2026-11-09)
- *   新增简体、繁体和英文显示；自动地区来源随语言选择，保留自定义来源。
- *   统一面板、卡片及通知文案；繁体自动地名在显示层转换，内部状态与缓存保持原格式。
- *   整合 Stash 卡片、通知及日志适配；保留风险回退、未知结果重试和 Surge 本机 GeoIP 兜底。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -39,7 +37,7 @@
  *   auto 仅按语言调整首选；指定来源始终优先。出口运营商优先 ipinfo，地区与运营商每轮查询，不复用历史字段。
  * - Surge 风险及完整类型按出口 IP 缓存 24 小时；未知或错误不缓存，事件未完成时下次重试。
  *   类型使用 IPPure info → card → ProxyCheck；Stash 保留同一 IP 的有效评分与类型字段，失败不延长旧字段时间。
- * - Surge 从近期请求读取策略与入口，/v1/geoip 只补缺失的国家/ASN；Stash 不调用 Surge API。
+ * - Surge 从近期请求中的出口探测读取策略与入口，/v1/geoip 只补缺失的国家/ASN；Stash 不调用 Surge API。
  * - DNS 使用 edns.ip-api.com。Surge 保留既有地区提示；Stash 只显示解析器地区，不据此判断泄露。
  * - Stash 首页及三张折叠卡片共用回退和配色；iOS 折叠卡片保持单行。
  * - Stash 通知基线独立于节点测试；首次仅记录，只有 IP 变化时发送通知，切换语言不触发通知。
@@ -63,7 +61,7 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.2",
+  VERSION: "6.5.3",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -1016,17 +1014,25 @@ function parseScamalyticsScore(html) {
 }
 
 // ==================== 代理策略与入口 IP 获取 ====================
+// recent 记录的 URL 可能是完整地址，也可能只有 host:port。
+function requestHost(url) {
+  const m = String(url || "").match(/^(?:[a-z][a-z\d+.-]*:\/\/)?(?:[^@\/?#\s]*@)?(\[[^\]]+\]|[^\/:?#\s]+)/i);
+  return m ? m[1].toLowerCase() : "";
+}
+
 /**
  * 从 Surge 最近请求中同时获取代理策略和入口 IP
  * 入口 IP 通过 remoteAddress 的 (Proxy) 后缀识别
  */
 async function getPolicyAndEntrance() {
   if (isStash) return { policy: args.proxy || (args.mode === "collapsed" ? "当前检测出口" : "按规则分流"), entranceIP: null };
-  const pattern = /(api(-ipv4)?\.ip\.sb|ipinfo\.io|ip-api\.com|\b1\.1\.1\.1\b|2606:4700|opendata\.baidu\.com|geolite\.info)/i;
+  // 只认出口 IPv4 探测请求（Cloudflare trace 及其 ip.sb 回落）。本地 IP 的地区查询同样访问
+  // ip.sb / ipinfo / ip-api / 百度，按规则可能走直连，命中它们会把出口策略误报为直连。
+  const exitProbeHosts = [CONFIG.urls.outboundTrace, CONFIG.urls.outboundIP].map(requestHost);
 
   async function findInRecent(limit) {
     const res = await surgeAPI("GET", "/v1/requests/recent");
-    return (res?.requests || []).slice(0, limit).find(i => pattern.test(i.URL));
+    return (res?.requests || []).slice(0, limit).find(i => exitProbeHosts.includes(requestHost(i?.URL)));
   }
 
   let hit = await findInRecent(50);
@@ -1853,7 +1859,11 @@ async function runStashTile() {
       return done({});
     }
 
-    // 4. 先并行获取风险评分、IP 类型、地理信息和流量，再查询策略与入口 IP。
+    // 出口探测已完成：立即读取它的策略，避免后续地理/风险请求和设备流量把记录挤出 recent 查询范围。
+    const policyLookup = getPolicyAndEntrance();
+    policyLookup.catch(() => {}); // 结果在下方 await，异常仍由外层 catch 处理
+
+    // 4. 并行获取风险评分、IP 类型、地理信息和流量，同时等待策略与入口 IP。
     // 入口维持指定数据源查询；出口使用独立四级回退。remote_geoapi=ipinfo → ipinfo.io, ipapi/ipapi-zh → ip-api.com(en/zh, http 明文),
     // maxmind/maxmind-zh → GeoLite2(en/zh, 需 key)
     let remoteGeoApi = args.remoteGeoApi;
@@ -1881,7 +1891,6 @@ async function runStashTile() {
       return useIpApi ? normalizeIpApi(data) : normalizeIpInfo(data);
     }
 
-    // 先并行发起 geo/risk/流量 API 请求，确保 ip.sb/ipinfo/ip-api 请求完成后再查策略
     // DNS 泄露检测需要走代理策略，必须在取得 policy 后执行
     const outboundLookup = { ip: outIP, geography: getOutboundGeo(outIP, normalizeIpSb(outRaw)) };
     const [riskInfo, ipTypeResult, localGeo, outGeo, trafficResult] = await Promise.all([
@@ -1897,8 +1906,8 @@ async function runStashTile() {
       localGeo.source === "ipsb" ? localInfo?.country_code : localInfo?.country_name;
     const outInfo = outGeo.info, reverseDNS = outGeo.reverseDNS;
 
-    // 请求完成后查询 recent，提高捕获概率；记录仍可能缺失，内部会重试并降级。
-    const { policy, entranceIP } = await getPolicyAndEntrance();
+    // 记录仍可能缺失，内部会重试并降级到上次保存的策略。
+    const { policy, entranceIP } = await policyLookup;
 
     // 当前仅在识别到代理策略时探测 DNS 解析器，并将请求指定到该策略。
     const isDirect = !policy || policy === "DIRECT" || policy === "Unknown";
