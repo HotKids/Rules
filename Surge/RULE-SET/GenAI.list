@@ -155,7 +155,7 @@ DOMAIN,api.jetbrains.cloud
 DOMAIN,cdn.agentclientprotocol.com
 DOMAIN,frameworks.jetbrains.com
 
-# Meta
+# Meta AI
 // https://muse.ai/
 DOMAIN-WILDCARD,scontent-*.xx.fbcdn.net
 DOMAIN-SUFFIX,ecto1usercontent.com
