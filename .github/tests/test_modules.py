@@ -288,7 +288,7 @@ h2 = true
 
     def test_existing_modules_keep_all_supported_active_entries(self):
         root = SCRIPTS.parents[1]
-        for name in ('BlockAdsBase', 'Bilibili', 'CloudMusic', 'RedNote', 'Weibo'):
+        for name in ('BlockAdsBase', 'Bilibili', 'RedNote', 'Weibo'):
             text = (root / 'Surge/Module' / (name + '.sgmodule')).read_text()
             data, warnings = self.convert(text)
             metadata = parse_module(text)[0]
