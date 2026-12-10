@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "rules": [
+    {
+      "domain": [
+        "auth.meta.com",
+        "hatch-api.meta.ai",
+        "meta.graph.meta.com"
+      ]
+    },
+    {
+      "domain_suffix": [
+        "metaaivm.com",
+        "muse.ai"
+      ]
+    }
+  ]
+}

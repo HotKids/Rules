@@ -58,7 +58,6 @@ DOMAIN,mall.bilibili.com,Block
 
 # > ByteDance
 DOMAIN,ad.zijieapi.com,Block
-DOMAIN,lf-cdn-tos.bytescm.com,Block
 DOMAIN-KEYWORD,-ad-sign.byteimg.com,Block
 DOMAIN-KEYWORD,-be-pack-sign.pglstatp-toutiao.com,Block
 DOMAIN-KEYWORD,-be-pack.pglstatp-toutiao.com,Block

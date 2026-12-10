@@ -153,7 +153,7 @@ DOMAIN,api.jetbrains.cloud,GenAI
 DOMAIN,cdn.agentclientprotocol.com,GenAI
 DOMAIN,frameworks.jetbrains.com,GenAI
 
-# Meta
+# Meta AI
 # https://muse.ai/
 DOMAIN-WILDCARD,scontent-*.xx.fbcdn.net,GenAI
 DOMAIN-SUFFIX,ecto1usercontent.com,GenAI
