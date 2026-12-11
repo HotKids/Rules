@@ -22,35 +22,6 @@ def _flow(value):
                      default_flow_style=True, sort_keys=False, width=10**9).rstrip()
 
 
-def _bind_unfiltered_pools(text, groups, node_names, provider_names):
-    """Pin unfiltered group members in source order once the Gist nodes are known."""
-    root = yaml.compose(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
-    sequence = next(value for key, value in root.value if key.value == 'proxy-groups')
-    lines = text.splitlines()
-    for node, group in reversed(list(zip(sequence.value, groups, strict=True))):
-        if group.get('include-all') is not True or any(
-                group.get(key) for key in ('filter', 'exclude-filter', 'exclude-type', 'use-url')):
-            continue
-        candidates = list(dict.fromkeys([*group.get('proxies', []), *node_names]))
-        providers = list(dict.fromkeys([*group.get('use', []), *provider_names]))
-        del group['include-all']
-        group['proxies'] = candidates
-        replacement = ['    proxies: ' + _flow(candidates)]
-        if providers:
-            group['use'] = providers
-            replacement.append('    use: ' + _flow(providers))
-        # Only these fields in the generated block layout are replaced. Keep the
-        # remaining group options and the comments introducing the next group.
-        for key, _ in reversed(node.value):
-            if key.value in ('include-all', 'proxies', 'use'):
-                start = key.start_mark.line
-                end = start + 1
-                while end < len(lines) and lines[end].startswith('      - '):
-                    end += 1
-                lines[start:end] = replacement if key.value == 'include-all' else []
-    return '\n'.join(lines)
-
-
 def render(stash_base_text: str, mihomo_text: str) -> str:
     try:
         base = yaml.safe_load(stash_base_text)
@@ -112,7 +83,7 @@ def render(stash_base_text: str, mihomo_text: str) -> str:
     prefix, separator, suffix = text.partition('\nproxy-groups:')
     if not separator:
         raise ValueError('Missing Stash proxy groups')
-    group_text = _bind_unfiltered_pools('proxy-groups:' + suffix, base['proxy-groups'], by_name, remote)
+    group_text = 'proxy-groups:' + suffix
     marker = re.search(r'(?m)^# 服务器订阅配置\s*$', prefix)
     if marker:
         prefix = prefix[:marker.start()]
