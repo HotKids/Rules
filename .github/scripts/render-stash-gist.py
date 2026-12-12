@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Build standalone Stash YAML from MyStash and the private Gist's snell.yaml."""
+from graphlib import CycleError, TopologicalSorter
 import re
 
 import yaml
 
+from gist_yaml import load_gist_yaml
+
 
 _METADATA = {'name', 'desc', 'author', 'category', 'icon'}
+_BUILTINS = {'DIRECT', 'REJECT', 'REJECT-DROP', 'REJECT-TINYGIF', 'PASS', 'GLOBAL'}
 
 
 class _FlowDumper(yaml.SafeDumper):
@@ -22,10 +26,59 @@ def _flow(value):
                      default_flow_style=True, sort_keys=False, width=10**9).rstrip()
 
 
+def _matches(pattern, name):
+    try:
+        return any(re.search(part, name) for part in pattern.split('`'))
+    except re.error:
+        raise ValueError('Cannot verify Stash group filter') from None
+
+
+def _group_dependencies(group, nodes, chained):
+    # https://stash.wiki/proxy-protocols/proxy-groups
+    # filter applies only to imported nodes; exclusions apply to all members.
+    members = set(group.get('proxies', []))
+    if group.get('include-all') or group.get('include-all-proxies'):
+        # Only nodes with outgoing dependencies can close a cycle.
+        pattern = group.get('filter')
+        members.update(name for name in chained if not pattern or _matches(pattern, name))
+    exclude = group.get('exclude-filter')
+    types = {item.strip().lower() for item in group.get('exclude-type', '').split('|')}
+    for name in members:
+        if exclude and _matches(exclude, name):
+            continue
+        if name in nodes:
+            kind = nodes[name]['type'].lower()
+            if {'ss': 'shadowsocks', 'ssr': 'shadowsocksr'}.get(kind, kind) in types:
+                continue
+        yield name
+
+
+def _validate_dependencies(groups, nodes):
+    group_names = {group['name'] for group in groups}
+    policies = group_names | nodes.keys()
+    if len(group_names) != len(groups) or group_names & nodes.keys() or _BUILTINS & policies:
+        raise ValueError('Conflicting Stash policy names')
+    known = policies | _BUILTINS
+    graph = TopologicalSorter()
+    chained = {name: node['dialer-proxy'] for name, node in nodes.items() if 'dialer-proxy' in node}
+    for name, target in chained.items():
+        if not isinstance(target, str) or target not in known:
+            raise ValueError('Unknown dialer-proxy target')
+        graph.add(name, target)
+    for group in groups:
+        if set(group.get('proxies', [])) - known:
+            raise ValueError('Unknown Stash group member')
+        graph.add(group['name'], *_group_dependencies(group, nodes, chained))
+    try:
+        graph.prepare()
+    except CycleError:
+        raise ValueError('Cyclic Stash proxy dependencies') from None
+
+
 def render(stash_base_text: str, snell_text: str) -> str:
     try:
-        base = yaml.safe_load(stash_base_text)
-        source = yaml.safe_load(snell_text)
+        base = load_gist_yaml(stash_base_text)
+        source = load_gist_yaml(snell_text)
     except yaml.YAMLError:
         raise ValueError('Cannot parse the Stash base or private node sources') from None
     if not isinstance(base, dict) or not isinstance(source, dict):
@@ -38,7 +91,8 @@ def render(stash_base_text: str, snell_text: str) -> str:
         if not isinstance(items, list):
             raise ValueError('Node sources must contain a list')
         for node in items:
-            if not isinstance(node, dict) or not isinstance(node.get('name'), str) or not node['name']:
+            if not isinstance(node, dict) or not all(
+                    isinstance(node.get(key), str) and node[key].strip() for key in ('name', 'type')):
                 raise ValueError('Invalid node definition')
             name = node['name']
             if name in by_name:
@@ -62,8 +116,7 @@ def render(stash_base_text: str, snell_text: str) -> str:
         if kind == 'inline':
             if set(provider) - {'type', 'payload', 'health-check'}:
                 raise ValueError('Unsupported inline provider options')
-            payload = provider.get('payload')
-            add_nodes(payload if payload is not None else [])
+            add_nodes(provider.get('payload'))
             continue
         if kind != 'http' or not isinstance(provider.get('url'), str) or not provider['url']:
             raise ValueError('Stash requires inline nodes or an HTTP provider URL')
@@ -78,6 +131,7 @@ def render(stash_base_text: str, snell_text: str) -> str:
         # Stash health checks are managed by the groups from MyStash.stoverride.
         remote[name] = item
 
+    _validate_dependencies(base.get('proxy-groups', []), by_name)
     lines = [line for line in stash_base_text.splitlines()
              if not re.match(r'^(?:name|desc|author|category|icon):', line)]
     text = re.sub(r'[ \t]+#!(?:replace|override|append)\b', '', '\n'.join(lines))

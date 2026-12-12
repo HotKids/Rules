@@ -172,6 +172,21 @@ process.stdout.write(JSON.stringify(context.result));'''
             self.assertIn('HK personal', next(g for g in parsed['proxy-groups'] if g['name'] == '🇭🇰 Hong Kong')['proxies'])
         self.assertEqual(renderer.apply_manual_proxies(changed, updated), updated)
 
+    def test_empty_pools_follow_script_fallback_only_without_providers(self):
+        manual = 'proxies: [{name: HK test, type: socks5, server: example.invalid, port: 1080}]\n'
+        inline = 'proxy-providers: {Local: {type: inline, payload: [{name: DE test, type: socks5, port: 1080}]}}\n'
+        for provider in ('', 'proxy-providers: {}\n', 'proxy-providers:\n', inline):
+            result = renderer.apply_manual_proxies(self.rendered, manual + provider)
+            groups = {g['name']: g for g in yaml.safe_load(result)['proxy-groups']}
+            self.assertEqual(groups['🇭🇰 Hong Kong']['proxies'], ['HK test'])
+            self.assertEqual(groups['📧 Mail']['proxies'], ['🔰 Proxy', '🔘 DIRECT', 'HK test'])
+            if provider == inline:
+                self.assertNotIn('proxies', groups['🇩🇪 Germany'])
+            else:
+                self.assertEqual(groups['🇩🇪 Germany']['proxies'], ['COMPATIBLE'])
+                self.assertTrue(all(group.get('proxies') for group in groups.values()))
+            self.assertEqual(renderer.apply_manual_proxies(self.rendered, result), result)
+
     def test_empty_or_removed_manual_providers_never_restore_the_base_default(self):
         for providers in ('proxy-providers: {} # deliberately empty\n',
                           'proxy-providers: # deliberately blank\n', ''):
@@ -192,6 +207,19 @@ process.stdout.write(JSON.stringify(context.result));'''
             with self.subTest(existing=existing), self.assertRaises(ValueError) as failure:
                 renderer.apply_manual_proxies(self.rendered, existing)
             self.assertNotIn('private-test', str(failure.exception))
+
+    def test_migration_and_compaction_preserve_unquoted_credentials(self):
+        node = '{name: example, type: socks5, port: 1080, username: 000123, password: on, udp: false}'
+        manual = f'proxies: [{node}]\n'
+        inline = f'proxy-providers:\n  Local:\n    type: inline\n    payload: [{node}]\n'
+        self.assertIn(manual, renderer.apply_manual_proxies(self.rendered, manual))
+        for result in (renderer.migrate_inline_provider(manual, 'Local'),
+                       renderer.compact_inline_provider(inline)):
+            actual = yaml.safe_load(result)['proxy-providers']['Local']['payload'][0]
+            self.assertEqual(actual['username'], '000123')
+            self.assertEqual(actual['password'], 'on')
+            self.assertEqual(actual['port'], 1080)
+            self.assertIs(actual['udp'], False)
 
     def test_inline_migration_preserves_all_node_parameters_and_order(self):
         nodes = [

@@ -16,6 +16,7 @@ from config_sync.clash import (
     _yaml_sq,
 )
 from config_sync.common import _REGION_CODE, strip_emoji
+from gist_yaml import load_gist_yaml
 
 
 def _filter_anchors(prefix: str, groups: list[dict]) -> tuple[str, dict[str, str]]:
@@ -169,7 +170,7 @@ def _editable_block(text: str, key: str, required: bool = False) -> tuple | None
             end = start + section.start()
     block = text[start:end]
     try:
-        value = yaml.safe_load(block)[key]
+        value = load_gist_yaml(block)[key]
     except (yaml.YAMLError, KeyError, TypeError):
         raise ValueError(f"Cannot parse the editable {key} block; nothing was published") from None
     return start, end, block, value
@@ -191,6 +192,10 @@ def _manual_proxy_providers(text: str) -> tuple | None:
     block = _editable_block(text, "proxy-providers")
     if block is not None and block[3] is not None and not isinstance(block[3], dict):
         raise ValueError("Editable proxy-providers must be a mapping or empty")
+    if block and block[3]:
+        for provider in block[3].values():
+            if isinstance(provider, dict) and provider.get("type") == "inline":
+                _inline_nodes(provider)
     return block
 
 
@@ -304,12 +309,20 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
     """Preserve both user-owned node source blocks and include inline nodes in pools."""
     _, _, manual, proxies = _manual_proxies(existing)
     providers = _manual_proxy_providers(existing)
+    # An empty inline pool may be filled by migration, but Mihomo rejects
+    # it in the final configuration. Never delete a user-owned provider.
+    provider_map = (providers[3] or {}) if providers else {}
+    for provider in provider_map.values():
+        if not isinstance(provider, dict):
+            raise ValueError("Invalid proxy provider")
+        if provider.get("type") == "inline" and not provider["payload"]:
+            raise ValueError("Mihomo cannot load an empty inline provider")
     start, end, template, _ = _manual_proxies(rendered)
     if not manual.endswith("\n"):
         manual += "\n"
     if template.endswith("\n\n") and manual.splitlines()[-1].strip():
         # A trailing |+ scalar can treat a separator as part of the last node.
-        if yaml.safe_load(manual + "\n")["proxies"] == proxies:
+        if load_gist_yaml(manual + "\n")["proxies"] == proxies:
             manual += "\n"
     result = rendered[:start] + manual + rendered[end:]
     generated_providers = _editable_block(result, "proxy-providers")
@@ -323,7 +336,7 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
         at = result.index("\n# ── 策略组 ──\nproxy-groups:") + 1
         result = result[:at] + provider_text + "\n" + result[at:]
     try:
-        data = yaml.safe_load(result)
+        data = load_gist_yaml(result)
         groups = data["proxy-groups"]
         node_names = [p["name"] for p in proxies]
         group_names = {g["name"] for g in groups}
@@ -339,6 +352,9 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
             candidates.extend(name for name in matched if name not in candidates)
             if candidates:
                 group["proxies"] = candidates
+            elif not provider_map:
+                # Match MyScript.js when no provider can populate an empty pool.
+                group["proxies"] = ["COMPATIBLE"]
         references = {}
         for line in rendered.splitlines():
             if not (match := re.search(r"^  - \{name: (.*?), .*\bfilter: \*(Filter\w+)", line)):
@@ -348,7 +364,7 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
         start = result.index("\n# ── 策略组 ──\nproxy-groups:") + 1
         end = result.index("\n# ── 规则集 ──\nrule-providers:", start) + 1
         result = result[:start] + "\n".join(lines) + "\n\n" + result[end:]
-        if yaml.safe_load(result) != data:
+        if load_gist_yaml(result) != data:
             raise ValueError("Manual node merge failed validation")
     except (yaml.YAMLError, KeyError, TypeError, ValueError, re.error):
         # Never expose node credentials through parser messages or tracebacks.

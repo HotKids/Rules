@@ -1,11 +1,13 @@
 """Standalone Stash generation reuses private node data without public output."""
 import importlib.util
 from pathlib import Path
+import sys
 import unittest
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / '.github/scripts'))
 SPEC = importlib.util.spec_from_file_location('render_stash_gist', ROOT / '.github/scripts/render-stash-gist.py')
 renderer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(renderer)
@@ -86,8 +88,45 @@ class StashGistTests(unittest.TestCase):
             'url': 'https://example.invalid/private?token=test-only', 'interval': 1234,
             'headers': {'Authorization': ['Bearer test-only']}})
 
+    def test_merged_node_secrets_keep_spelling_without_changing_typed_fields(self):
+        source = ('defaults: &base {type: snell, port: &port 443, psk: 000123, udp: true}\n'
+                  'proxies:\n  - {<<: *base, name: alpha}\n'
+                  '  - {<<: *base, name: beta, psk: on}\n'
+                  '  - {<<: *base, name: gamma, psk: *port}\n')
+        nodes = yaml.safe_load(renderer.render(self.base, source))['proxies']
+        self.assertEqual([node['psk'] for node in nodes], ['000123', 'on', '443'])
+        for node in nodes:
+            self.assertEqual(node['port'], 443)
+            self.assertIs(node['udp'], True)
+
+    def test_unresolved_or_cyclic_dependencies_are_rejected(self):
+        first, second = self.nodes
+        for nodes in ([{'name': 'incomplete'}], [dict(first, name='🇺🇳 Server')],
+                      [dict(first, name='DIRECT')], [second],
+                      [{**first, 'dialer-proxy': 'HK test'}],
+                      [{**first, 'dialer-proxy': 'JP test'}, second],
+                      [{**first, 'dialer-proxy': '🇺🇳 Server'}]):
+            with self.subTest(nodes=nodes), self.assertRaises(ValueError):
+                renderer.render(self.base, yaml.safe_dump({'proxies': nodes}))
+
+    def test_filtered_pool_only_closes_a_cycle_if_the_dialer_is_included(self):
+        base = ('mode: rule\nproxy-groups:\n'
+                '  - {name: pool, type: select, include-all: true, filter: "^JP"}\n'
+                '  - {name: route, type: select, proxies: [pool]}\n')
+        nodes = [{**self.nodes[0], 'dialer-proxy': 'route'}, {**self.nodes[0], 'name': 'JP clean'}]
+        result = renderer.render(base, yaml.safe_dump({'proxies': nodes}))
+        self.assertEqual(yaml.safe_load(result)['proxy-groups'], yaml.safe_load(base)['proxy-groups'])
+        with self.assertRaisesRegex(ValueError, 'Cyclic'):
+            renderer.render(base.replace('^JP', '^HK'), yaml.safe_dump({'proxies': nodes}))
+        for option in ('exclude-filter: "^SG`^HK"', 'exclude-type: "Shadowsocks|VMess"'):
+            filtered = base.replace('filter: "^JP"', option)
+            nodes[0]['type'] = 'ss'
+            result = renderer.render(filtered, yaml.safe_dump({'proxies': nodes}))
+            self.assertEqual(yaml.safe_load(result)['proxy-groups'], yaml.safe_load(filtered)['proxy-groups'])
+
     def test_unsupported_sources_fail_without_silently_losing_nodes(self):
         for provider in ({'type': 'file', 'path': './unavailable.yaml'},
+                         {'type': 'inline'}, {'type': 'inline', 'payload': None},
                          {'type': 'inline', 'payload': {}},
                          {'type': 'inline', 'payload': False},
                          {'type': 'inline', 'payload': self.nodes, 'override': {'udp': False}},

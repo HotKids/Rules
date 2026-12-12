@@ -35,6 +35,26 @@ class BetaTests(unittest.TestCase):
         with patch.dict(os.environ, {beta.SOURCE_TEMPLATE_ENV: 'https://example.invalid/plugins/{name}.lpx'}, clear=True):
             self.assertEqual(beta.runtime_url(sources[1]), 'https://example.invalid/plugins/BiliComic.lpx')
 
+    def test_shared_aliases_bind_by_app_even_after_reordering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'sources.txt'
+            path.write_text(';B,乙\nhttps://example.invalid/b.sgmodule,shared\n'
+                            ';A,甲\nhttps://example.invalid/a.sgmodule,shared\n')
+            entries = beta.read_sources(path)
+        metadata = {'arguments': '甲:shared,乙:shared'}
+        self.assertEqual(beta.stable_bindings(entries, metadata), {'2': '乙', '4': '甲'})
+        for invalid in (None, '乙', '丙'):
+            with self.subTest(control=invalid), self.assertRaisesRegex(ValueError, '正式版参数'):
+                beta.stable_bindings([entries[0], dict(entries[1], control=invalid)], metadata)
+
+    def test_repository_controls_match_the_formal_header(self):
+        metadata, _ = beta.parse_module(beta.STABLE.read_text(encoding='utf-8'))
+        entries = beta.read_sources()
+        bindings = beta.stable_bindings(entries[::-1], metadata)
+        apps = {item['name']: bindings[item['id']] for item in entries}
+        self.assertEqual(apps['BaiduSearchWebpage'], '百度网页')
+        self.assertEqual(apps['JDWaimai'], '京东外卖')
+
     def test_missing_or_invalid_template_stops_before_any_download_or_generation(self):
         entries = [{'id': 'one', 'name': None, 'surge': 'https://example.invalid/pass.sgmodule', 'alias': 'pass'},
                    {'id': 'two', 'name': 'Named', 'surge': 'https://example.invalid/named.sgmodule', 'alias': 'named'}]

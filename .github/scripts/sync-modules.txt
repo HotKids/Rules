@@ -9,6 +9,7 @@
 #
 # 格式：
 #   ;Loon 名称       Action 按统一模板展开链接；名称不含 _remove_ads.lpx 后缀
+#   ;Loon 名称,开关名  多个应用共用别名时，指定正式版对应的参数名
 #   URL,别名         规则来源与域名关键词
 #   # URL,别名       行首 # 表示停用该条
 #   无 ;名称的条目沿用 Surge 来源；停用条目的 Loon 来源也停用
@@ -18,11 +19,11 @@
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/12306去广告.sgmodule,12306
 ;123NetWorkDisk
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/123云盘去广告.sgmodule,123pan
-;SnowCamera
+;SnowCamera,B612咔叽
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/B612咔叽去广告.sgmodule,kaji
 ;EcovacsHome
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/ECOVACS%20HOME去广告.sgmodule,eco
-;Foodie
+;Foodie,Foodie
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/Foodie去广告.sgmodule,kaji
 ;IThome
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/IT之家去广告.sgmodule,ithome
@@ -38,11 +39,11 @@ https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/Reddit去广�
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/阿里云盘去广告.sgmodule,alipan
 ;iQiYi_Video
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/爱奇艺视频去广告.sgmodule,iqiyi
-;BaiduMap
+;BaiduMap,百度地图
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/百度地图去广告.sgmodule,baidu
-;BaiduSearchWebpage
+;BaiduSearchWebpage,百度网页
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/百度搜索网页去广告.sgmodule,baidu
-;BaiduNetDisk
+;BaiduNetDisk,百度网盘
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/百度网盘去广告.sgmodule,baidu
 ;Bilibili
 # https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/哔哩哔哩去广告.sgmodule,bili
@@ -56,7 +57,7 @@ https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/菜鸟去广�
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/彩云天气去广告.sgmodule,caiyun
 ;CaixinMedia
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/财新去广告.sgmodule,caixin
-;Damai
+;Damai,大麦
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/大麦去广告.sgmodule,taobao
 ;Dewu
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/得物去广告.sgmodule,dewu
@@ -66,7 +67,7 @@ https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/滴滴出行�
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/叮咚买菜去广告.sgmodule,ddxq
 ;FlyerTea
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/飞客去广告.sgmodule,flyert
-;TaobaoTravel
+;TaobaoTravel,飞猪旅行
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/飞猪旅行去广告.sgmodule,taobao
 ;Amap
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/高德地图去广告.sgmodule,amap
@@ -74,9 +75,9 @@ https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/高德地图�
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/航旅纵横去广告.sgmodule,umetrip
 ;WPS_Documents
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/金山文档去广告.sgmodule,kdocs
-;JD
+;JD,京东
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/京东去广告.sgmodule,jd
-;JDWaimai
+;JDWaimai,京东外卖
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/京东外卖去广告.sgmodule,jd
 ;CoolApk
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/酷安去广告.sgmodule,coolapk
@@ -98,13 +99,13 @@ https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/瑞幸咖啡�
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/什么值得买去广告.sgmodule,smzdm
 ;SF-Express
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/顺丰速运去广告.sgmodule,sf-express
-;Taopiaopiao
+;Taopiaopiao,淘票票
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/淘票票去广告.sgmodule,taobao
 ;YoudaoDict
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/网易有道词典去广告.sgmodule,youdao
-;MailMaster
+;MailMaster,网易邮箱大师
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/网易邮箱大师去广告.sgmodule,163
-;NeteaseCloudMusic
+;NeteaseCloudMusic,网易云音乐
 # https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/网易云音乐去广告.sgmodule,163
 ;Weibo
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/微博去广告.sgmodule,weibo

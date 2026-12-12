@@ -66,21 +66,23 @@ def diagnostic_tail(value, *, max_lines=8):
 
 def read_sources(path=LISTING):
     """A semicolon name belongs to exactly the next source, including disabled rows."""
-    sources, pending = [], None
+    sources = []
+    pending = control = None
     for number, raw in enumerate(Path(path).read_text(encoding='utf-8').splitlines(), 1):
         line = raw.strip()
         if line.startswith(';'):
-            pending = line[1:].strip()
-            if not re.fullmatch(r'[A-Za-z0-9_-]+', pending):
+            pending, sep, control = (item.strip() for item in line[1:].partition(','))
+            if not re.fullmatch(r'[A-Za-z0-9_-]+', pending) or (sep and not control) or ',' in control:
                 raise ValueError(f'第 {number} 行的 Loon 名称无效')
         elif re.match(r'#\s*https?://', line):
-            pending = None
+            pending = control = None
         elif line.startswith(('https://', 'http://')):
             fields = [item.strip() for item in line.split(',')]
             if len(fields) != 2 or not fields[1]:
                 raise ValueError(f'第 {number} 行需要 URL,别名')
-            sources.append({'id': str(number), 'name': pending, 'surge': fields[0], 'alias': fields[1]})
-            pending = None
+            sources.append({'id': str(number), 'name': pending, 'control': control,
+                            'surge': fields[0], 'alias': fields[1]})
+            pending = control = None
     if not sources:
         raise ValueError('Beta 来源清单为空')
     return sources
@@ -149,12 +151,24 @@ def read_arguments(value):
 
 
 def stable_bindings(sources, metadata):
-    aliases = {source['alias'] for source in sources}
-    matches = [(key, value) for key, value in read_arguments(metadata.get('arguments', '')).items()
-               if value in aliases]
-    if len(matches) != len(sources) or [value for _, value in matches] != [s['alias'] for s in sources]:
-        raise ValueError('正式版参数与来源顺序不一致，保留现有 Beta')
-    return dict(zip((s['id'] for s in sources), (key for key, _ in matches)))
+    by_alias = {source['alias']: set() for source in sources}
+    for key, alias in read_arguments(metadata.get('arguments', '')).items():
+        if alias in by_alias:
+            by_alias[alias].add(key)
+    bindings = {}
+    used = set()
+    for source in sources:
+        candidates = by_alias[source['alias']]
+        control = source.get('control')
+        if not control and len(candidates) == 1:
+            control = next(iter(candidates))
+        if control not in candidates or control in used:
+            raise ValueError(f"第 {source['id']} 行无法唯一匹配正式版参数，请核对应用开关")
+        bindings[source['id']] = control
+        used.add(control)
+    if used != set().union(*by_alias.values()):
+        raise ValueError('正式版参数与来源不一致，保留现有 Beta')
+    return bindings
 
 
 def convert_sources(sources, bodies, parser, http_bodies):

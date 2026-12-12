@@ -25,6 +25,7 @@ on:
       - 'Clash/Script/MyStash.stoverride'
       - '.github/scripts/render-mihomo-overlay.py'
       - '.github/scripts/render-stash-gist.py'
+      - '.github/scripts/gist_yaml.py'
       - '.github/scripts/publish-mihomo-gist.py'
       - '.github/scripts/validate.py'
       - '.github/tests/test_mihomo_overlay.py'

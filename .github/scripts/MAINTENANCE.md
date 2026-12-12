@@ -213,6 +213,8 @@ Beta 使用固定提交及 SHA-256 校验的官方 [Script-Hub Beta](https://git
 
 `Sync Modules` 的正式版和 Beta 分成两个独立校验、发布的 job，Beta 在正式版结束后重新读取最新 master；一方失败不会阻止另一方发布，失败 job 仍保留红灯。Beta 在下载转换前先检查 Loon 桥接器。
 
+多个应用共用同一个域名别名时，在来源行上方填写 `;Loon 名称,正式版参数名`，例如 `;JDWaimai,京东外卖`。参数名与正式版开关一一对应，调整清单顺序不影响绑定。若匹配结果有歧义，保留原 Beta 文件。
+
 ## 私人 Mihomo Gist
 
 [Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 在 `Sync Config` 成功后，将 `Clash/Mihomo.yaml` 与 `sync-config/Enhanced/myscript.overlay.json` 合并，更新目标私密 Gist 的 `mihomo.yaml`。也可手动运行；只改生成器或工作流时会直接触发。公共基座和现有 JS/Stash 产物的生成方式不变。
@@ -225,7 +227,11 @@ Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动
 
 同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。
 
-Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读取 `snell.yaml`，该文件缺失、被截断或解析失败时会停止本次发布。
+Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，两份配置均停止发布。
+
+两份配置的节点来源均不允许重复的 YAML 键。内联 Provider 必须提供列表类型的 `payload`。在 `snell.yaml` 中可用 `payload: []` 清空节点。Mihomo 不接受空的内联 Provider，停用全部订阅时可填写 `proxy-providers: {}`。没有 Provider 且分组无候选项时，Mihomo 沿用 MyScript 的 `COMPATIBLE` 兜底，选中此项会直连。
+
+渲染 Stash、迁移或整理 Mihomo 节点时，`psk` 和 `password` 等凭据按字符串保留，端口和布尔开关保留原类型。
 
 `Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步两份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。两个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
 

@@ -152,6 +152,10 @@ class PrivateGistTests(unittest.TestCase):
     def test_missing_truncated_or_invalid_snell_blocks_publication_without_falling_back(self):
         for source in (None, {'content': 'proxies: []', 'truncated': True}, {'content': None},
                        {'content': ''}, {'content': 'rules: []'}, {'content': 'proxies: null'},
+                       {'content': 'proxies: [private-snell-value]\nproxies: []'},
+                       {'content': 'proxies: [{name: test, type: snell, psk: private-snell-value, psk: x}]'},
+                       {'content': 'proxies: [{name: test, type: snell, dialer-proxy: private-snell-value}]'},
+                       {'content': 'proxy-providers: {private-snell-value: {type: inline}}'},
                        {'content': 'proxies: [private-snell-value'}):
             gist = self.gist()
             if source is not None:
@@ -261,6 +265,10 @@ class PrivateGistTests(unittest.TestCase):
     def test_invalid_manual_providers_abort_without_logging_source_details(self):
         for providers in ('proxy-providers: [private-provider-value\n',
                           'proxy-providers: [private-provider-value]\n',
+                          'proxy-providers: {private-provider-value: {type: inline}}\n',
+                          'proxy-providers: {private-provider-value: {type: inline, payload: null}}\n',
+                          'proxy-providers: {private-provider-value: {type: inline, payload: []}}\n',
+                          'proxy-providers: {A: {url: private-provider-value}, A: {url: other}}\n',
                           'proxy-providers: {}\nproxy-providers: {}\n'):
             gist = self.gist(files={'mihomo.yaml': {'content': self.manual + providers, 'truncated': False}})
             output = io.StringIO()
