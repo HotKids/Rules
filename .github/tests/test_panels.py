@@ -296,7 +296,7 @@ class TileConfigurationTests(unittest.TestCase):
         home, *collapsed = config['tiles']
         self.assertFalse(home['collapsed'])
         self.assertEqual(home['title'], 'IP 信息卡')
-        self.assertEqual(collapsed[-1]['title'], 'IP 风控值')
+        self.assertEqual(collapsed[-1]['title'], 'IP 风险系数')
         self.assertEqual(home['icon'], 'https://ippure.com/logo.png')
         self.assertEqual(parse_qs(home['argument'])['mode'], ['home'])
         self.assertEqual(home['interval'], 600)

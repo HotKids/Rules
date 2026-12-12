@@ -1,13 +1,13 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.13 (2026-12-12)
+ * @version 6.5.14 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.14 (2026-12-12)
+ *   Stash 首页、独立卡与通知统一显示「IP 风险系数」。
  * - 6.5.13 (2026-12-12)
  *   Stash 仅首页显示「IPPure 风控值」，独立卡与通知显示「IP 风控值」。
  * - 6.5.12 (2026-12-12)
  *   Stash 本地 IP 卡在三种打码模式下均使用完整直连公网 IP 打开 IPPure，卡面仍按设置打码。
- * - 6.5.11 (2026-12-12)
- *   Stash 卡片及通知统一显示「IPPure 风控值」，移除首页评分后的占位空格。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -54,13 +54,13 @@ const hasTimers = typeof setTimeout === "function";
 // 图标统一由覆写提供；更新检测结果时保留卡片 Logo。
 const stashTiles = {
   summary: { title: "IP 信息卡", color: "#9E9E9E" },
-  risk: { title: "IP 风控值", color: "#88A788" },
+  risk: { title: "IP 风险系数", color: "#88A788" },
   dns: { title: "DNS 解析器", color: "#7357A6" },
   outbound: { title: "出口 IP", marker: "🅟", color: "#1565C0" },
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.13",
+  VERSION: "6.5.14",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -298,7 +298,7 @@ function toTraditionalGeo(text) {
 
 const IP_DISPLAY_TEXT = {
   "IP 信息卡": ["IP 資訊卡", "IP information"],
-  "IPPure 风控值": ["IPPure 風險值", "IPPure risk score"],
+  "IP 风险系数": ["IP 風險係數", "IP risk score"],
   "DNS 解析器": ["DNS 解析器", "DNS resolver"],
   "出口 IP": ["出口 IP", "Outbound IP"],
   "出口 IP⁴": ["出口 IP⁴", "Outbound IPv4"],
@@ -1727,7 +1727,7 @@ async function runStashSummary() {
   const region = info => info?.location ? displayStashGeo(info.countryCode, info.scope, info.location) : t("查询失败");
   const org = info => info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || "Unknown";
   const lines = [
-    field("IPPure 风控值", risk?.riskText || t("暂无有效评分")),
+    field(stashTiles.risk.title, risk?.riskText || t("暂无有效评分")),
     field("IP 类型", renderIPType(risk?.typeText || "类型未知 · 来源未知")), "",
     field("本地 IP", local?.ip ? m(local.ip) : t("查询失败")),
     field("地区", region(local)), field("运营商", org(local)), ""
