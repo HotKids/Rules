@@ -1049,6 +1049,16 @@ test('Stash local tile looks up Baidu via DIRECT without outbound probes',async(
   assert.ok(requests.every(r=>r.headers['X-Stash-Selected-Proxy']==='DIRECT'));
   assert.equal(notifications.length,0);
 });
+test('Stash local card links to the direct IP in every masking mode without changing visible masking',async()=>{
+  for(const mask of [0,1,2]) {
+    const {output,requests}=await ipPanel({system:'Windows',localIP:'203.0.113.42',outIP:'198.51.100.99',
+      argument:'tile=local&mode=collapsed&mask_ip='+mask});
+    assert.equal(output.url,'https://ippure.com/?ip=203.0.113.42');
+    assert.equal(output.title,'本地 IP\n'+['203.0.113.42','203.***.***.42','[IP 已隐藏]'][mask]);
+    assert.doesNotMatch(output.content,/203\.0\.113\.42|198\.51\.100\.99/);
+    assert.ok(requests.every(r=>!r.url.includes('ippure.com')));
+  }
+});
 test('Stash DNS tile displays resolver and Chinese geography without declaring a leak',async()=>{
   const {output,requests,notifications}=await ipPanel({argument:'tile=dns'});
   assert.equal(output.title,'DNS 解析器');assert.match(output.content,/203\.0\.113\.53/);
@@ -1161,9 +1171,9 @@ test('Stash collapsed IP summaries keep essential information visible and respec
   for(const service of ['outbound','local','risk']) {
     const {output}=await ipPanel({system:'Android',argument:`tile=${service}&mode=collapsed&mask_ip=2`});
     if(['outbound','local'].includes(service)) assert.match(output.title,/\[IP 已隐藏\]/);
-    assert.doesNotMatch(JSON.stringify(output),/198\.51\.100\.10|203\.0\.113\.2/);
+    assert.doesNotMatch(output.title+'\n'+output.content,/198\.51\.100\.10|203\.0\.113\.2/);
     assert.doesNotMatch(output.content,/\n/);
-    assert.equal(output.url,'https://ippure.com');
+    assert.equal(output.url,service==='local'?'https://ippure.com/?ip=203.0.113.2':'https://ippure.com');
   }
 });
 
@@ -1181,8 +1191,8 @@ test('Stash iOS uses single-line marker titles, short carrier names and the exis
     for(const tile of ['local','outbound','risk']) {
       const {output}=await ipPanel({system,argument:`tile=${tile}&mode=collapsed&mask_ip=2`});
       assert.doesNotMatch(output.title,/\n/);assert.doesNotMatch(output.content,/\n/);
-      assert.doesNotMatch(JSON.stringify(output),/203\.0\.113\.2|198\.51\.100\.10/);
-      assert.equal(output.url,'https://ippure.com');
+      assert.doesNotMatch(output.title+'\n'+output.content,/203\.0\.113\.2|198\.51\.100\.10/);
+      assert.equal(output.url,tile==='local'?'https://ippure.com/?ip=203.0.113.2':'https://ippure.com');
     }
   }
   for(const [organization,expected] of [
@@ -2372,7 +2382,8 @@ test('Stash fresh geography respects masking and flags without retaining old IPv
   assert.equal(r.output.title,'出口 IP');assert.match(r.output.content,/🇨🇳/);assert.doesNotMatch(r.output.content,/🇹🇼|198\.51|2001:|IPv6/);
   const localStore=new Map();await ipPanel({store:localStore,now,argument:'tile=local&mode=collapsed'});
   const local=await ipPanel({store:localStore,now:now+7*3600000,argument:'tile=local&mode=home&mask_ip=2'});
-  assert.equal(local.output.url,'https://ippure.com');assert.doesNotMatch(JSON.stringify(local.output),/203\.0\.113\.2/);
+  assert.equal(local.output.url,'https://ippure.com/?ip=203.0.113.2');
+  assert.doesNotMatch(local.output.title+'\n'+local.output.content,/203\.0\.113\.2/);
 });
 test('Stash purity reuses missing fields only for IPPure current IP and accepts fresh zero/false',async()=>{
   const store=new Map(), now=100000000, argument='tile=risk&mode=collapsed';

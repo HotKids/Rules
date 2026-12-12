@@ -127,7 +127,7 @@ def _stash_panel_schema(defaults: dict, stem: str) -> dict:
         "lang": "默认 zh-Hans（简体中文），可选 zh-Hant（繁體中文）或 en（English）。默认数据源由本地 IP 所在地区和显示语言决定。繁体界面会转换自动来源的地名，手动来源的地名及运营商名称保留原文。",
         "local_geoapi": "默认 auto。中国大陆 IP 在中文界面依次使用 baidu、bilibili 和 ipsb，英文界面优先使用 ipsb。港澳台、海外及无法确认属于中国大陆的地址按 remote_geoapi 查询本地 IP。手动指定来源优先，失败后尝试其余来源。",
         "remote_geoapi": "默认 auto：zh-Hans / zh-Hant 首选 ipapi-zh，en 首选 ipapi；显式来源优先保留，失败后尝试其余来源。ipapi-zh/ipapi 为同一接口的简体中文/英文，使用 HTTP；仅 auto 地名在繁体显示时转换。ipinfo 保留来源地名，IPPure 为额外可选源；运营商优先 ipinfo。",
-        "mask_ip": "0 关闭，1 部分打码，2 全部隐藏。部分打码时 rDNS 仅显示域名后缀，完全隐藏时省略 rDNS 行。打码设置适用于卡片和通知。",
+        "mask_ip": "0 关闭，1 部分打码，2 全部隐藏。部分打码时 rDNS 仅显示域名后缀，完全隐藏时省略 rDNS 行。打码设置适用于卡面和通知。点击本地 IP 卡时，IPPure 链接始终包含完整的本地公网 IP。",
         "tw_flag": "cn 显示 🇨🇳，tw 显示 🇹🇼。",
     }
     schema = {}

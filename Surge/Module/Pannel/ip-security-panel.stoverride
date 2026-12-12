@@ -69,7 +69,7 @@ arguments:
   mask_ip:
     type: select
     title: IP 打码（mask_ip）
-    description: 0 关闭，1 部分打码，2 全部隐藏。部分打码时 rDNS 仅显示域名后缀，完全隐藏时省略 rDNS 行。打码设置适用于卡片和通知。
+    description: 0 关闭，1 部分打码，2 全部隐藏。部分打码时 rDNS 仅显示域名后缀，完全隐藏时省略 rDNS 行。打码设置适用于卡面和通知。点击本地 IP 卡时，IPPure 链接始终包含完整的本地公网 IP。
     default: '0'
     options:
     - value: '0'

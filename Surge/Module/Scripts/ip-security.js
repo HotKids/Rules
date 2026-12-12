@@ -1,13 +1,13 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.11 (2026-12-12)
+ * @version 6.5.12 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.12 (2026-12-12)
+ *   Stash 本地 IP 卡在三种打码模式下均使用完整直连公网 IP 打开 IPPure，卡面仍按设置打码。
  * - 6.5.11 (2026-12-12)
  *   Stash 卡片及通知统一显示「IPPure 风控值」，移除首页评分后的占位空格。
  * - 6.5.10 (2026-12-12)
  *   Stash 首页 IP 信息卡撤销空行，改在评分等级后留白，减少单行预览露出 IP 类型的情况。
- * - 6.5.9 (2026-12-12)
- *   Stash 首页 IP 信息卡在 IPPure 系数与 IP 类型之间增加一个空行。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -60,7 +60,7 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.11",
+  VERSION: "6.5.12",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -1789,7 +1789,7 @@ async function runStashTile() {
       organization === "运营商未知" || !organization ? t("运营商未知") : organization
     ], location ? tile.color : "#9E9E9E", {
       title: heading(m(ip)), content: location ? compactStashIPContent(result, undefined, scope) : t("地区查询失败")
-    }, args.maskIP === 0 ? "https://ippure.com/?ip=" + encodeURIComponent(ip) : undefined);
+    }, "https://ippure.com/?ip=" + encodeURIComponent(ip));
   }
   if (args.tile === "dns") {
     const detected = await checkDNSLeak(args.proxy || undefined);
