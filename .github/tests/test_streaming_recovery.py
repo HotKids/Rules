@@ -318,7 +318,7 @@ class RulesBatchTests(unittest.TestCase):
         download.assert_called_once()
         self.assertEqual(events, ['download', 'rules', 'modules'])
         streaming.assert_called_once_with(prechecked=True, staged={})
-        convert.assert_called_once_with(self.rules)
+        convert.assert_called_once_with(self.rules, asn=unittest.mock.ANY)
         cleanup.assert_called_once_with(self.rules)
 
     def test_module_download_failure_happens_before_any_rule_or_module_writes(self):

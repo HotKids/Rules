@@ -24,7 +24,9 @@ from urllib.parse import unquote, urlsplit
 from _common import write_if_changed, prefetch_urls
 from mixed_history import read_mixed_history
 from mixed_sections import MixedSections
-from module_convert import GENERATED_HEADER, module_targets, merge_modules, render_surge, render_stash, apply_stash_ca, _rule_parts
+from singbox_asn import ASNPrefixes
+from module_convert import (GENERATED_HEADER, module_targets, merge_modules, render_surge,
+                            render_stash, stash_diagnostic_level, apply_stash_ca, _rule_parts)
 from config_sync.parser import parse_surge_profile
 from qx_scripts import prepare_qx_modules
 from loon_convert import prepare_loon_modules
@@ -1041,9 +1043,9 @@ def _referenced_singbox_sets():
     return result
 
 
-def _singbox_output(name, body, domainset, referenced, source_lines=()):
+def _singbox_output(name, body, domainset, referenced, source_lines=(), *, asn=None):
     content = (convert_domain_payload_to_singbox(body) if domainset
-               else convert_classical_payload_to_singbox(body, name))
+               else convert_classical_payload_to_singbox(body, name, asn=asn))
     path = SINGBOX_DIR / f"{name}.json"
     if content:
         return {path: content}
@@ -1057,7 +1059,7 @@ def _singbox_output(name, body, domainset, referenced, source_lines=()):
     return {}
 
 
-def _render_rule_file(source, rules, referenced):
+def _render_rule_file(source, rules, referenced, asn):
     text = source.read_text(encoding="utf-8")
     lines = text.splitlines()
     stem = source.stem
@@ -1077,18 +1079,18 @@ def _render_rule_file(source, rules, referenced):
     companion = CLASH_CIDR_COMPANION.get(stem)
     if companion and not domainset and (cidrs := convert_ipcidr_to_clash(text)):
         outputs[CLASH_DIR / companion] = cidrs
-    outputs.update(_singbox_output(stem, body, domainset, referenced, lines))
+    outputs.update(_singbox_output(stem, body, domainset, referenced, lines, asn=asn))
     return outputs
 
 
-def convert_all(rules=None):
+def convert_all(rules=None, *, asn=None):
     """Validate the complete conversion plan before replacing any client output."""
     rules = parse_sync_rules() if rules is None else rules
     sources = _check_rule_destinations(rules)
     referenced = _referenced_singbox_sets()
     outputs = {}
     for source in sources:
-        outputs.update(_render_rule_file(source, rules, referenced))
+        outputs.update(_render_rule_file(source, rules, referenced, asn))
     changed = sum(_write_rule_output(path, content) for path, content in outputs.items())
     print(f"  Surge → QX / Clash / sing-box: 更新 {changed} 个文件")
 
@@ -1412,19 +1414,45 @@ def convert_ipcidr_to_clash(text: str) -> str | None:
 
 # ── classical behavior ───────────────────────────────────────────────
 
-def _singbox_match(kind, value):
+def _domain_glob(pattern):
+    # Surge's '*' spans dots. Anchor the entire hostname and quote literals.
+    parts = []
+    i = 0
+    while i < len(pattern):
+        char = pattern[i]
+        if char == "[":
+            end = pattern.find("]", i + 1)
+            if end < 0 or not re.fullmatch(r"[a-zA-Z0-9._-]+", pattern[i + 1:end]):
+                raise ValueError(f"Unsupported DOMAIN-WILDCARD class: {pattern}")
+            parts.append(pattern[i:end + 1])
+            i = end
+        else:
+            parts.append({"*": ".*", "?": "."}.get(char, re.escape(char)))
+        i += 1
+    return "(?i)^" + "".join(parts) + "$"
+
+
+def _singbox_match(kind, value, asn, name):
+    if kind == "DOMAIN-WILDCARD":
+        return "domain_regex", [_domain_glob(value.partition(",")[0].strip())]
+    if kind == "IP-ASN":
+        number = value.partition(",")[0].strip()
+        if asn is None:
+            # Standalone conversions and tests stay offline.
+            path = REPO_ROOT / ".github/scripts/singbox-asn.json"
+            asn = ASNPrefixes(path).cached
+        try:
+            return "ip_cidr", asn(number)
+        except ValueError as error:
+            raise ValueError(f"{name}: IP-ASN {number}: {error}") from error
     if kind == "PROCESS-NAME" and ("*" in value or "?" in value):
         pattern = re.escape(value).replace(r"\*", r"[^/\\]*").replace(r"\?", r"[^/\\]")
-        return "process_path_regex", r"(^|[/\\])" + pattern + "$"
-    return SINGBOX_MAP.get(kind), value
+        return "process_path_regex", [r"(^|[/\\])" + pattern + "$"]
+    return SINGBOX_MAP.get(kind), [value]
 
 
-def convert_classical_payload_to_singbox(text: str, name: str = "") -> str | None:
-    """Clash classical payload: → sing-box JSON（外部规则已是 Clash 格式时使用）。
-
-    sing-box 无对应字段的规则类型（如 IP-ASN、DOMAIN-WILDCARD）会被丢弃；此处
-    统计并打印告警，避免「新增未映射类型 → 产物静默缺规则」不被察觉（见 SINGBOX_MAP）。
-    """
+def convert_classical_payload_to_singbox(text: str, name: str = "", *, asn=None) -> str | None:
+    """Convert classical payloads to sing-box, reporting any unsupported matchers."""
     groups: dict[str, list[str]] = {}
     logical_rules: list[dict] = []
     dropped: dict[str, int] = {}
@@ -1444,8 +1472,13 @@ def convert_classical_payload_to_singbox(text: str, name: str = "") -> str | Non
             sub = parse_and_rule(line)
             if not sub:
                 continue
-            matches = [_singbox_match(kind, value) for kind, value in sub]
-            sb_sub = [{key: [value]} for key, value in matches if key]
+            sb_sub = []
+            for kind, value in sub:
+                key, values = _singbox_match(kind, value, asn, name)
+                if not key:
+                    dropped[kind] = dropped.get(kind, 0) + 1
+                elif values:
+                    sb_sub.append({key: values})
             if sb_sub and len(sb_sub) == len(sub):
                 logical_rules.append({"type": "logical", "mode": "and", "rules": sb_sub})
             continue
@@ -1453,9 +1486,10 @@ def convert_classical_payload_to_singbox(text: str, name: str = "") -> str | Non
         parts = [p.strip() for p in line.split(",")]
         if len(parts) < 2:
             continue
-        sb_type, value = _singbox_match(parts[0], parts[1])
+        sb_type, values = _singbox_match(parts[0], parts[1], asn, name)
         if sb_type:
-            groups.setdefault(sb_type, []).append(value)
+            if values:
+                groups.setdefault(sb_type, []).extend(values)
         else:
             # 有类型前缀但 SINGBOX_MAP 无对应字段 → 记录后丢弃
             dropped[parts[0]] = dropped.get(parts[0], 0) + 1
@@ -1566,7 +1600,7 @@ def _has_effective_rule(lines, domainset):
     return False
 
 
-def fetch_external_rules(rules=None, prefetched=None):
+def fetch_external_rules(rules=None, prefetched=None, *, asn=None):
     """拉取 sync-rules.txt 外部规则。
 
     # >> Surge  → Surge/RULE-SET/<name>.list（首行加 fork header，Step 4 正常转换）
@@ -1683,7 +1717,7 @@ def fetch_external_rules(rules=None, prefetched=None):
         body = "payload:\n" + "\n".join(f"  - {r}" for r in all_rules) + "\n"
         clash_content = "### fork from " + " & ".join(fork_urls) + "\n" + body
         pending_clients[CLASH_DIR / f"{name}.yaml"] = clash_content
-        pending_clients.update(_singbox_output(name, body, name in clash_domainset_names, referenced))
+        pending_clients.update(_singbox_output(name, body, name in clash_domainset_names, referenced, asn=asn))
 
     for path, content in pending_surge.items():
         if _write_external_surge(path, content, path in mixed_targets):
@@ -1740,7 +1774,7 @@ def fetch_external_modules(rules=None, prefetched=None, *, prepared_qx=None, pre
                 mitm_lines = parse_surge_profile(REPO_ROOT / "Surge/Profile.conf")[3]
                 content = apply_stash_ca(content, mitm_lines)
             for warning in warnings:
-                print(f"  [WARN] {target}: {warning}")
+                print(f"  [{stash_diagnostic_level(warning)}] {target}: {warning}")
         else:
             content = render_surge(module)
         output_dir = REPO_ROOT / "Surge" / "Module"
@@ -1793,7 +1827,8 @@ def main():
     _check_script_plan_collisions(prepared_loon, prepared_qx)
 
     # Step 1: 拉取外部规则（Surge 文件 + Clash 直转）
-    fetch_external_rules(rules, prefetched)
+    asn = ASNPrefixes(REPO_ROOT / ".github/scripts/singbox-asn.json")
+    fetch_external_rules(rules, prefetched, asn=asn)
 
     # Step 1b: 拉取外部 sgmodule
     fetch_external_modules(rules, prefetched, prepared_qx=prepared_qx, prepared_loon=prepared_loon)
@@ -1807,10 +1842,11 @@ def main():
     _finish_streaming(rebuilds)
 
     # Step 4: Surge → QX / Clash / sing-box
-    convert_all(rules)
+    convert_all(rules, asn=asn)
 
     # Step 5: 清理
     cleanup_stale(rules)
+    asn.save()
 
     print(f"\n{'=' * 60}")
     print("  完成")

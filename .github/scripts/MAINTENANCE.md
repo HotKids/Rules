@@ -165,7 +165,15 @@ Surge RULE-SET 的 `IP-CIDR`、`IP-CIDR6` 在来源导入时自动补齐缺失�
 
 [sync-rules-owned.json](sync-rules-owned.json) 记录同步器实际管理的规则文件，清理只针对注册产物，包含 CIDR 的 `.txt` 伴生文件；手工文件仅有 `### fork from` 注释不会被认领或删除。
 
+sing-box 的 `DOMAIN-WILDCARD` 按 [Surge 域名规则](https://manual.nssurge.com/rules/domain.html) 转为全域名匹配的 `domain_regex`，忽略大小写。`*` 可跨越点号，`?` 代表单个字符，也支持简单字符组。
+
+同步器通过 [RIPEstat 宣告前缀](https://stat.ripe.net/docs/data-api/api-endpoints/announced-prefixes.html) 将 `IP-ASN` 转为 `ip_cidr`。每轮只查询一次各 ASN 的宣告，按[路由状态](https://stat.ripe.net/docs/data-api/api-endpoints/routing-status.html)排除其他 ASN 的更具体路由和多源宣告，再合并网段。BGP 快照与实时 ASN 数据库可能有差异。此转换仅影响 sing-box。
+
+[singbox-asn.json](singbox-asn.json) 保存最近一次校验通过的网段。查询失败、快照时间不一致或子网列表达到接口的 50 条上限时，沿用该 ASN 的上次结果并告警。没有可用快照时停止发布。确认已撤销的宣告会从快照移除。离线转换仅读取快照。
+
 ## Surge / Stash 模块同步
+
+Stash 转换器将省略 `extended-matching` 和嵌套条件中的 Surge 专有匹配选项记录为 `INFO`，保留原有逻辑结构。无法转换的规则或未知参数仍记录为 `WARN`。
 
 `sync-rules.txt` 的 `# >> Module` 段由 `Sync Rules` 每日及变更时同步；转换在 Action 内完成，不依赖在线转换服务。格式映射参考 [Script-Hub](https://github.com/Script-Hub-Org/Script-Hub)，按 [Stash 官方 HTTP 重写](https://stash.wiki/http-engine/rewrite) 和 [脚本配置](https://stash.wiki/script/rewrite-requests)生成原生字段。
 

@@ -213,7 +213,7 @@ process.stdout.write(JSON.stringify({result, preference: values.fixture}));
         with patch.object(self.runner, "_check_idle_streaming"), \
                 patch.object(self.runner, "parse_sync_rules", return_value=self.rules) as parse, \
                 patch.object(self.runner, "prefetch_urls", side_effect=download) as fetch, \
-                patch.object(self.runner, "fetch_external_rules", side_effect=lambda *_: events.append("rules")), \
+                patch.object(self.runner, "fetch_external_rules", side_effect=lambda *a, **kw: events.append("rules")), \
                 patch.object(self.runner, "_extract_streaming_edits", return_value=[]), patch.object(self.runner, "convert_all"), \
                 patch.object(self.runner, "cleanup_stale"):
             self.runner.main()

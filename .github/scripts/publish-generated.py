@@ -16,6 +16,7 @@ OUTPUTS = {
         "Surge/RULE-SET/", "Surge/Module/", "Quantumult/X/Filter/",
         "Clash/RuleSet/", "sing-box/source/", "sing-box/rule-set/",
         ".github/scripts/sync-rules-owned.json",
+        ".github/scripts/singbox-asn.json",
         ".github/scripts/qx-scripts-owned.json",
         ".github/scripts/loon-scripts-owned.json",
     ),

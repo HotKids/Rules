@@ -1,0 +1,98 @@
+"""Offline tests for Surge matchers and the per-run RIPEstat snapshot."""
+import importlib.util
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import singbox_asn as routes
+from module_convert import stash_diagnostic_level
+
+spec = importlib.util.spec_from_file_location("singbox_rules", SCRIPTS / "sync-rules.py")
+sync = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sync)
+
+
+class SingBoxRulesTests(unittest.TestCase):
+    def test_surge_globs_cross_dots_but_respect_literal_suffix_and_anchors(self):
+        text = ("payload:\n  - DOMAIN-WILDCARD,*play*.google.com\n"
+                "  - DOMAIN-WILDCARD,scontent-*.xx.fbcdn.net\n"
+                "  - DOMAIN-WILDCARD,cdn[0-9]?.example.org\n")
+        patterns = json.loads(sync.convert_classical_payload_to_singbox(text))["rules"][0]["domain_regex"]
+        for domain in ("PLAY.google.com", "a.player.x.google.com", "scontent-.xx.fbcdn.net", "cdn1a.example.org"):
+            self.assertTrue(any(re.search(p, domain) for p in patterns), domain)
+        for domain in ("play.google.com.bad", "playZgoogle.com", "ascontent-a.xx.fbcdn.net", "cdnab.example.org"):
+            self.assertFalse(any(re.search(p, domain) for p in patterns), domain)
+
+    def test_asn_matches_are_deduplicated_and_logical_rules_cannot_be_broadened(self):
+        text = ("payload:\n  - IP-ASN,123,no-resolve\n  - IP-CIDR,8.8.8.0/24\n"
+                "  - AND,((IP-ASN,123,no-resolve),(DOMAIN-WILDCARD,*.example.org))\n"
+                "  - AND,((IP-ASN,456),(DOMAIN,never.example.org))\n")
+        values = {"123": ["8.8.8.0/24", "2607:6bc0::/48"], "456": []}
+        items = json.loads(sync.convert_classical_payload_to_singbox(text, asn=values.__getitem__))["rules"]
+        self.assertEqual(len(items), 2)
+        self.assertEqual(set(items[0]["ip_cidr"]), set(values["123"]))
+        self.assertEqual(items[1]["rules"], [{"ip_cidr": values["123"]},
+                                             {"domain_regex": [r"(?i)^.*\.example\.org$"]}])
+
+    def test_stash_only_downgrades_known_compatibility_messages(self):
+        for flag in ("nested condition flags", "extended-matching"):
+            self.assertEqual(stash_diagnostic_level("[Rule] Surge-only options omitted: " + flag), "INFO")
+        for warning in ("[Rule] Surge-only options omitted: new-option", "[Rule] UNKNOWN,example,DIRECT",
+                        "[Rule] pre-matching omitted for incompatible rule: PROTOCOL,QUIC,REJECT"):
+            self.assertEqual(stash_diagnostic_level(warning), "WARN")
+
+
+class ASNTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "snapshot.json"
+        end = "2026-12-12T00:00:00"
+        start = "2026-12-11T00:00:00"
+        self.announced = {"resource": "5111", "query_endtime": end, "latest_time": end,
+                          "prefixes": [{"prefix": prefix, "timelines": [{"starttime": start, "endtime": stop}]}
+                                       for prefix, stop in (("80.47.64.0/19", end), ("80.47.95.0/24", end),
+                                                            ("80.47.96.0/24", start))]}
+        self.status = {"resource": "80.47.64.0/19", "query_time": end, "origins": [{"origin": 5111}],
+                       "more_specifics": [{"prefix": "80.47.64.0/20", "origin": 2497},
+                                          {"prefix": "80.47.80.0/20", "origin": 2497},
+                                          {"prefix": "80.47.95.0/24", "origin": 5111}]}
+
+    def test_only_the_most_specific_owner_matches_and_requests_are_shared(self):
+        snapshot = routes.ASNPrefixes(self.path)
+        with patch.object(routes, "_query", side_effect=[self.announced, self.status]) as fetch:
+            for name in ("Child", "Aggregate"):
+                text = sync.convert_classical_payload_to_singbox("payload:\n  - IP-ASN,5111\n", name, asn=snapshot)
+                self.assertEqual(json.loads(text)["rules"], [{"ip_cidr": ["80.47.95.0/24"]}])
+        self.assertEqual(fetch.call_count, 2)
+        snapshot.save()
+        self.assertEqual(json.loads(self.path.read_text()), {"5111": ["80.47.95.0/24"]})
+
+    def test_mixed_origins_and_withdrawals_are_not_used(self):
+        self.status["more_specifics"].append({"prefix": "80.47.95.0/24", "origin": 2497})
+        with patch.object(routes, "_query", side_effect=[self.announced, self.status]):
+            self.assertEqual(routes.announced_prefixes(5111), [])
+
+    def test_failed_incomplete_or_inconsistent_queries_reuse_previous_data(self):
+        self.path.write_text('{"5111":["80.47.95.0/24"]}')
+        for failure in (routes.DownloadError("fixture", "timeout"), {},
+                        dict(self.status, query_time="old"),
+                        dict(self.status, more_specifics=self.status["more_specifics"] * 17)):
+            snapshot = routes.ASNPrefixes(self.path)
+            with patch.object(routes, "_query", side_effect=[self.announced, failure]):
+                self.assertEqual(snapshot("5111"), ["80.47.95.0/24"])
+            snapshot.save()
+        with patch.object(routes, "_query", return_value={}):
+            with self.assertRaisesRegex(ValueError, "no verified snapshot"):
+                routes.ASNPrefixes(self.path)("123")
+
+    def test_explicit_withdrawal_is_different_from_a_failed_request(self):
+        self.path.write_text('{"5111":["80.47.95.0/24"]}')
+        with patch.object(routes, "_query", return_value=dict(self.announced, prefixes=[])):
+            self.assertEqual(routes.ASNPrefixes(self.path)("5111"), [])

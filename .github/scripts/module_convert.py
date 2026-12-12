@@ -214,6 +214,13 @@ def _stash_condition_flags(value):
     return value if parts == original else "(" + ",".join(parts) + ")"
 
 
+def stash_diagnostic_level(message):
+    if message in {"[Rule] Surge-only options omitted: extended-matching",
+                   "[Rule] Surge-only options omitted: nested condition flags"}:
+        return "INFO"
+    return "WARN"
+
+
 def render_stash(module, output_name):
     metadata, sections, urls = module
     defaults = _arguments(metadata.get("arguments", ""))
@@ -388,5 +395,5 @@ def render_stash(module, output_name):
     if arguments: comments += ["# 需使用支持覆写参数的 Stash；提前拦截为可选功能，默认关闭。"]
     # Routine Surge rule-option omissions stay in Action logs, not in the override.
     comments += ["# Not converted: " + warning for warning in warnings
-                 if not warning.startswith("[Rule] Surge-only options omitted: ")]
+                 if stash_diagnostic_level(warning) == "WARN"]
     return "\n".join(comments) + "\n" + yaml.safe_dump(result, allow_unicode=True, sort_keys=False, width=1000), warnings

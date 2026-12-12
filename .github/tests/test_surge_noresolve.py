@@ -125,7 +125,7 @@ class SurgeNoResolveTests(unittest.TestCase):
             events.append('streaming')
             target.write_text('# Keep heading\nIP-CIDR,192.0.2.0/24\n')
             return []
-        def convert(rules):
+        def convert(rules, *, asn):
             events.append('convert')
             self.assertEqual(target.read_text(), '# Keep heading\nIP-CIDR,192.0.2.0/24,no-resolve\n')
         with patch.object(self.runner, '_check_idle_streaming'), \
