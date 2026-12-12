@@ -104,7 +104,8 @@ class TileConfigurationTests(unittest.TestCase):
                         if stem == 'ip-security-panel':
                             self.assertNotIn('ipqs_key', args)
                             self.assertNotIn('maxmind_key', args)
-                            for key in ('lang', 'risk_api', 'local_geoapi', 'remote_geoapi', 'mask_ip', 'tw_flag'):
+                            self.assertNotIn('risk_api', entry['argument'])
+                            for key in ('lang', 'local_geoapi', 'remote_geoapi', 'mask_ip', 'tw_flag'):
                                 self.assertEqual(args.get(key), params.get(key))
                             self.assertEqual(args.get('notify'), params.get('notify') if args.get('task') == 'monitor' else 'false')
                         else:
@@ -173,8 +174,9 @@ class TileConfigurationTests(unittest.TestCase):
             original = {'risk_api': 'ipqs', 'remote_geoapi': remote,
                         'ipqs_key': 'secret-one', 'maxmind_key': 'account:secret-two'}
             result = stash._stash_panel_argument(
-                'tile=outbound&ipqs_key=old-key&maxmind_key=old-account', original, 'ip-security-panel')
-            self.assertEqual(parse_qs(result.partition('&stash_options=')[0]), {'tile': ['outbound'], 'risk_api': ['ippure'], 'remote_geoapi': ['ipapi-zh']})
+                'tile=outbound&risk_api=proxycheck&ipqs_key=old-key&maxmind_key=old-account&stash_options={}', original, 'ip-security-panel')
+            self.assertEqual(parse_qs(result.partition('&stash_options=')[0]), {'tile': ['outbound'], 'remote_geoapi': ['ipapi-zh']})
+            self.assertNotIn('risk_api', result)
             self.assertEqual(original['risk_api'], 'ipqs')
             self.assertEqual(original['remote_geoapi'], remote)
 
@@ -311,7 +313,8 @@ class TileConfigurationTests(unittest.TestCase):
         declaration = next(line.removeprefix('#!arguments=')
                            for line in (PANELS / 'ip-security-panel.sgmodule').read_text().splitlines()
                            if line.startswith('#!arguments='))
-        supported = {'lang', 'notify', 'risk_api', 'local_geoapi', 'remote_geoapi', 'mask_ip', 'tw_flag'}
+        self.assertNotIn('risk_api', config['arguments'])
+        supported = {'lang', 'notify', 'local_geoapi', 'remote_geoapi', 'mask_ip', 'tw_flag'}
         defaults = {key: [value] for key, value in (item.split(':', 1) for item in declaration.split(','))
                     if key in supported}
         self.assertEqual(parse_qs(monitor['argument'].partition('&stash_options=')[0], keep_blank_values=True), {

@@ -56,7 +56,7 @@ Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 
 
 `lang` 支持 `zh-Hans`（默认简体）、`zh-Hant`（繁体）和 `en`（英文）。`remote_geoapi=auto` 在中文界面首选 `ipapi-zh`，英文界面首选 `ipapi`。繁体界面会转换自动来源的地名，手动来源的地名及运营商、策略名称保留原文。已有配置如需启用自动选择，可将对应来源改为 `auto`。
 
-可通过参数指定首选数据源，失败后自动回退。Stash 风险来源顺序为 IPPure → ProxyCheck → Scamalytics；其他来源、打码及旗帜选项参见参数表。未知结果表示信息缺失或异常，不代表确定的 IP 类型。
+Surge 可通过 `risk_api` 指定首选评分来源，失败后自动回退。Stash 的信息卡、纯净度卡和通知仅使用 IPPure 评分。缺少评分或分类时，可复用同一 IP 在 24 小时内的有效字段。旧覆写中的 `risk_api` 不再生效。
 
 检测请求遵循当前分流，探测域名可能使用不同出口；比较结果前须确认策略及 IP 一致。
 

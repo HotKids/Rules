@@ -375,7 +375,7 @@ test('Stash skips unknown or error risk fields while keeping a valid false field
     score:{value:'未知',ts:now},isResidential:{value:'Error',ts:now},isBroadcast:{value:false,ts:now}
   }}})]]);
   const r=await ipPanel({store,now:now+600000,argument:'tile=risk&mode=collapsed',
-    ippureData:{ip:'198.51.100.10',fraudScore:'Error',isResidential:'未知'},intercept:failAlternativeRisk});
+    ippureData:{ip:'198.51.100.10',fraudScore:'Error',isResidential:'未知'}});
   assert.match(r.output.content,/类型未知 · 原生/);
   const fields=JSON.parse(store.get(key))[id].fields;
   assert.deepEqual(Object.keys(fields),['isBroadcast']);assert.equal(fields.isBroadcast.value,false);
@@ -493,10 +493,6 @@ async function ipPanel({client='stash', argument='', store=new Map(), outIP='198
   } finally {clearTimeout(deadline);handles.forEach(clearTimeout);activeTimers.clear();}
 }
 
-const failAlternativeRisk = (o,cb) => {
-  if(/proxycheck|scamalytics|ipqualityscore/.test(o.url)) {cb('timeout',null,null);return true;}
-};
-
 test('IP shared logs combine card and notification runs without changing their results',async()=>{
   const store=new Map();
   for(const tile of ['summary','outbound','local','risk']) {
@@ -569,8 +565,8 @@ test('Stash IP summary shows only the score and localized level on the first lin
 test('Stash summary and purity keep dynamic colors at all six Surge risk boundaries',async()=>{
   for(const [score,label,color] of [[0,'极度纯净','#0D6E3D'],[15,'极度纯净','#0D6E3D'],[16,'纯净','#2E9F5E'],[25,'纯净','#2E9F5E'],[26,'一般','#8BC34A'],[40,'一般','#8BC34A'],[41,'微风险','#FFC107'],[50,'微风险','#FFC107'],[51,'一般风险','#FF9800'],[70,'一般风险','#FF9800'],[71,'极度风险','#F44336'],[100,'极度风险','#F44336'],[null,'暂无有效评分','#9E9E9E'],[101,'暂无有效评分','#9E9E9E']]) {
     const ippureData={ip:'198.51.100.10',fraudScore:score,isResidential:false,isBroadcast:true};
-    const summary=await ipPanel({argument:'tile=summary&mode=home',ippureData,intercept:failAlternativeRisk});
-    const collapsed=await ipPanel({argument:'tile=risk&mode=collapsed',ippureData,intercept:failAlternativeRisk});
+    const summary=await ipPanel({argument:'tile=summary&mode=home',ippureData});
+    const collapsed=await ipPanel({argument:'tile=risk&mode=collapsed',ippureData});
     assert.equal(summary.output.backgroundColor,collapsed.output.backgroundColor);
     assert.equal(summary.output.backgroundColor,color);assert.ok(collapsed.output.title.includes(label));
     assert.equal(summary.output.content.split('\n')[0],
@@ -871,14 +867,13 @@ test('Stash native IPPure can succeed after six seconds and ignores duplicate ca
   assert.ok(!r.requests.some(o=>/cdn-cgi\/trace|api-ipv[46]/.test(o.url)));
 });
 
-test('Stash unavailable risk needs a valid fallback address before querying other risk sources',async()=>{
+test('Stash unavailable risk never triggers an auxiliary IP or scoring request',async()=>{
   for(const ippureData of [null,{ip:'999.1.1.1',fraudScore:null}]) {
     const r=await ipPanel({virtualTimers:true,argument:'tile=risk&mode=collapsed',
-      riskFailure:ippureData===null,ippureData,intercept(o,cb){return o.url.includes('api.ipify.org');}});
-    assert.equal(r.elapsed,5000);assert.equal(r.output.backgroundColor,'#9E9E9E');
+      riskFailure:ippureData===null,ippureData});
+    assert.equal(r.output.backgroundColor,'#9E9E9E');
     assert.doesNotMatch(JSON.stringify(r.output),/12%|999\.1\.1\.1/);
-    assert.equal(r.requests.filter(o=>o.url.includes('api.ipify.org')).length,1);
-    assert.ok(!r.requests.some(o=>/cdn-cgi\/trace|proxycheck|scamalytics/.test(o.url)));
+    assert.deepEqual(r.requests.map(o=>o.url),['https://my.ippure.com/v1/info']);
   }
 });
 
@@ -1007,13 +1002,16 @@ test('Stash outbound tile uses Chinese geography without timers or Surge API',as
     assert.equal(req.headers['X-Stash-Selected-Proxy'],req.url.includes('bilibili')?'DIRECT':encodeURIComponent('SG 节点'));
   }
 });
-test('Stash honors the selected risk source while retaining same-IP IPPure types',async()=>{
-  const result=await ipPanel({argument:'tile=risk&risk_api=proxycheck&ipqs_key=unused'});
-  assert.equal(result.requests.length,2);assert.equal(result.requests[0].url,'https://my.ippure.com/v1/info');
-  assert.ok(result.requests[1].url.includes('proxycheck.io/v2/198.51.100.10'));
-  assert.equal(result.output.title,'IP 纯净度');
-  assert.equal(result.output.content,'住宅 · 原生\n12% 极度纯净 (ProxyCheck)');
-  assert.equal(result.output.backgroundColor,'#0D6E3D');assert.equal(result.notifications.length,0);
+test('Stash ignores legacy scoring preferences in both the query and the native form',async()=>{
+  for(const risk_api of ['proxycheck','scamalytics','ipqs','null','ippure']) {
+    for(const arg of ['&risk_api='+risk_api,stashForm({risk_api})]) {
+      const result=await ipPanel({argument:'tile=risk&ipqs_key=unused'+arg});
+      assert.deepEqual(result.requests.map(o=>o.url),['https://my.ippure.com/v1/info']);
+      assert.equal(result.output.title,'IP 纯净度');
+      assert.equal(result.output.content,'住宅 · 原生\n12% 极度纯净 (IPPure)');
+      assert.equal(result.output.backgroundColor,'#0D6E3D');assert.equal(result.notifications.length,0);
+    }
+  }
 });
 test('Stash purity preserves classifications without a score and never invents missing types',async()=>{
   for(const [isResidential,isBroadcast,label] of [
@@ -1024,12 +1022,12 @@ test('Stash purity preserves classifications without a score and never invents m
   ]) {
     for(const fraudScore of [null,12]) {
       const {output,requests,notifications}=await ipPanel({argument:'tile=risk&mode=collapsed',
-        outIP:'192.0.2.22',ippureData:{ip:'192.0.2.22',isResidential,isBroadcast,fraudScore},intercept:failAlternativeRisk});
+        outIP:'192.0.2.22',ippureData:{ip:'192.0.2.22',isResidential,isBroadcast,fraudScore}});
       assert.equal(output.title,'IP 纯净度\n'+(fraudScore===null?'暂无有效评分':'12% 极度纯净'));
       assert.doesNotMatch(output.title+'\n'+output.content,/192\.0\.2\.22/);
       assert.equal(output.content,label);assert.equal(output.backgroundColor,fraudScore===null?'#9E9E9E':'#0D6E3D');
       assert.equal(output.url,'https://ippure.com/?ip=192.0.2.22');
-      assert.equal(requests.length,fraudScore===null?3:1);assert.equal(requests[0].url,'https://my.ippure.com/v1/info');
+      assert.equal(requests.length,1);assert.equal(requests[0].url,'https://my.ippure.com/v1/info');
       assert.equal(notifications.length,0);
     }
   }
@@ -1201,12 +1199,12 @@ test('Stash iOS uses single-line marker titles, short carrier names and the exis
     assert.equal(JSON.stringify(ios.output),JSON.stringify(android.output));
   }
 });
-test('Stash risk stays unknown only after all eligible sources fail',async()=>{
+test('Stash risk stays unknown when IPPure fails or returns invalid scores',async()=>{
   const failedRisk=await ipPanel({argument:'tile=risk',riskFailure:true});
   assert.equal(failedRisk.output.backgroundColor,'#9E9E9E');assert.match(failedRisk.output.content,/风险评分检测失败/);
-  assert.equal(failedRisk.requests.length,4);assert.equal(failedRisk.store.size,0);
+  assert.equal(failedRisk.requests.length,1);assert.equal(failedRisk.store.size,0);
   for(const data of [{},{fraudScore:null},{fraudScore:''},{fraudScore:false},{fraudScore:101},{fraudScore:-1}]) {
-    const bad=await ipPanel({argument:'tile=risk',ippureData:data,intercept:failAlternativeRisk});
+    const bad=await ipPanel({argument:'tile=risk',ippureData:data});
     assert.equal(bad.output.backgroundColor,'#9E9E9E');assert.match(bad.output.content,/暂无有效评分/);
   }
   for(const [score,color] of [[0,'#0D6E3D'],[40,'#8BC34A'],[70,'#FF9800']]) {
@@ -2377,13 +2375,13 @@ test('Stash purity reuses missing fields only for IPPure current IP and accepts 
     ippureData:{ip:'198.51.100.10',fraudScore:0,isResidential:false,isBroadcast:false}});
   assert.equal(fresh.output.content,'机房 · 原生');assert.equal(fresh.output.title,'IP 纯净度\n0% 极度纯净');
   for(const ip of ['198.51.100.11',undefined,'','Unknown','999.1.1.1']) {
-    const next=await ipPanel({store,now:now+1800000,argument,outIP:'198.51.100.10',ippureData:{ip},intercept:failAlternativeRisk});
+    const next=await ipPanel({store,now:now+1800000,argument,outIP:'198.51.100.10',ippureData:{ip}});
     assert.equal(next.output.backgroundColor,'#9E9E9E');assert.match(next.output.content,/类型未知/);
     assert.equal(next.requests.filter(o=>o.url.includes('ippure')).length,1);
-    assert.ok(next.requests.some(o=>o.url.includes('proxycheck')));
+    assert.equal(next.requests.length,1);
   }
   const failed=await ipPanel({store,now:now+1800000,argument,riskFailure:true});
-  assert.equal(failed.output.content,'风险评分检测失败');assert.equal(failed.requests.length,4);
+  assert.equal(failed.output.content,'风险评分检测失败');assert.equal(failed.requests.length,1);
 });
 test('Stash failed refreshes do not renew old fields and all-expired geography stays unknown',async()=>{
   const store=new Map(), now=100000000, argument='tile=risk&mode=collapsed';
@@ -2527,18 +2525,23 @@ test('TikTok HK about page is unavailable; infrastructure ALISG is never a user 
   assert.equal((await tile('tiktok',pixelResponses['tiktok-sg'])).output.content,'SG');
 });
 
-test('Stash optional risk providers use the measured address, reject invalid scores and do not reuse Surge score cache',async()=>{
-  for(const source of ['scamalytics','proxycheck']) {
-    const store=new Map([['riskScoreCache',JSON.stringify({ip:'198.51.100.10',score:99,api:source,hasKey:true,ts:100000})]]);
-    const original=store.get('riskScoreCache');
-    const r=await ipPanel({store,now:100000000,argument:`tile=risk&risk_api=${source}&ipqs_key=fixture-secret`,intercept(o,cb){
-      if(o.url.includes('scamalytics')){cb(null,{status:200},'<div class="score">Fraud Score: 68</div>');return true;}
-      if(source==='proxycheck'&&o.url.includes('proxycheck')){cb(null,{status:200},JSON.stringify({'198.51.100.10':{risk:null}}));return true;}
-    }});
-    assert.equal(store.get('riskScoreCache'),original);
-    assert.match(r.output.content,source==='scamalytics'?/68% 一般风险 \(Scamalytics\)/:/12% 极度纯净 \(IPPure\)/);
+test('Stash summary and notifications never substitute third-party scores or Surge cache',async()=>{
+  const ip='198.51.100.11', now=100000000;
+  const original=JSON.stringify({ip,score:33,source:'ProxyCheck',api:'proxycheck',hasKey:false,ts:now/1000});
+  const store=new Map([['riskScoreCache',original]]);
+  const legacy='risk_api=proxycheck&ipqs_key=fixture-secret'+stashForm({risk_api:'scamalytics'});
+  const options={store,now,outIP:ip,ippureData:{ip,isResidential:true,isBroadcast:false}};
+  await monitor({store,now,argument:legacy});
+  const notification=await monitor({...options,argument:legacy});
+  const summary=await ipPanel({...options,argument:'tile=summary&mode=home&'+legacy});
+  assert.equal(summary.output.content.split('\n')[0],'IP 风控值：暂无有效评分');
+  assert.equal(notification.notifications.length,1);
+  assert.match(notification.notifications[0][2],/风控：未知（检测失败） \| 类型：住宅 · 原生/);
+  assert.equal(store.get('riskScoreCache'),original);
+  for(const r of [summary,notification]) {
+    assert.equal(r.requests.filter(o=>o.url==='https://my.ippure.com/v1/info').length,1);
+    assert.ok(!r.requests.some(o=>/ipqualityscore|proxycheck|scamalytics|\/v1\/card/.test(o.url)));
     assert.doesNotMatch(r.logs.join('\n'),/fixture-secret/);
-    assert.ok(r.requests.filter(o=>/ipqualityscore|proxycheck|scamalytics/.test(o.url)).every(o=>o.url.includes('198.51.100.10')));
   }
 });
 
@@ -2918,15 +2921,13 @@ test('Missing MaxMind credentials skip that stage and all failed exit sources re
   }
 });
 
-test('Stash default risk falls back to the remaining providers and all explicit risk preferences work in both clients',async()=>{
+test('Surge retains all four scoring preferences and their fallback order',async()=>{
   const orders={ipqs:['ipqs','proxycheck','ippure','scamalytics'],proxycheck:['proxycheck','ipqs','ippure','scamalytics'],
     ippure:['ippure','ipqs','proxycheck','scamalytics'],scamalytics:['scamalytics','ipqs','proxycheck','ippure']};
-  for(const client of ['surge','stash']) for(const [preferred,configuredOrder] of Object.entries(orders)) {
-    if(client==='stash'&&preferred==='ipqs')continue;
-    const order=client==='stash'?configuredOrder.filter(source=>source!=='ipqs'):configuredOrder;
+  for(const [preferred,order] of Object.entries(orders)) {
     for(let success=0;success<order.length;success++) {
       const working=new Set(order.slice(success)), scores={ipqs:22,proxycheck:33,ippure:44,scamalytics:55};
-      const r=await ipPanel({client,argument:`tile=risk&mode=home&risk_api=${preferred}&ipqs_key=fixture-key`,
+      const r=await ipPanel({client:'surge',argument:`tile=risk&mode=home&risk_api=${preferred}&ipqs_key=fixture-key`,
         ippureData:{ip:'198.51.100.10',isResidential:true,fraudScore:working.has('ippure')?44:null},intercept(o,cb){
           const source=o.url.includes('ipqualityscore')?'ipqs':o.url.includes('proxycheck')?'proxycheck':o.url.includes('scamalytics')?'scamalytics':null;
           if(!source)return false;
@@ -2942,12 +2943,6 @@ test('Stash default risk falls back to the remaining providers and all explicit 
       assert.doesNotMatch(r.logs.join('\n'),/fixture-key/);
     }
   }
-  const fallback=await ipPanel({argument:'tile=risk',ippureData:{ip:'198.51.100.10',fraudScore:null}});
-  assert.match(fallback.output.content,/12% 极度纯净 \(ProxyCheck\)/);
-  assert.ok(!fallback.requests.some(o=>o.url.includes('ipqualityscore')));
-  const noIP=await ipPanel({argument:'tile=risk',ippureData:{},ipFailure:true});
-  assert.equal(noIP.output.backgroundColor,'#9E9E9E');
-  assert.ok(!noIP.requests.some(o=>/ipqualityscore|proxycheck|scamalytics/.test(o.url)));
 });
 
 test('Stash defaults to Chinese ip-api geography even when IPPure returns a complete English location',async()=>{
@@ -2976,7 +2971,7 @@ test('Stash never calls credential-only providers even when legacy arguments inc
         assert.ok(!/ipqualityscore|geolite.info/.test(o.url));
         if(o.url.includes('ip-api.com/json/')){cb('timeout',null,null);return true;}
       }});
-    assert.equal(r.output.content.split('\n')[0],'IP 风控值：12% 极度纯净');
+    assert.equal(r.output.content.split('\n')[0],'IP 风控值：暂无有效评分');
     assert.match(r.output.content,/地区：🇸🇬 Singapore, SG/);
     assert.doesNotMatch(r.logs.join('\n'),/secret-one|secret-two/);
   }

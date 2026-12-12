@@ -1,13 +1,13 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.5 (2026-12-12)
+ * @version 6.5.6 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.6 (2026-12-12)
+ *   Stash 信息卡、纯净度卡及通知仅使用 IPPure 评分，移除评分来源选项。Surge 保留多来源回退。
  * - 6.5.5 (2026-12-12)
  *   Stash 首页 IP 信息卡的风控值仅显示百分比和风险等级，省略评分来源。
  * - 6.5.4 (2026-12-12)
  *   日志跟随 IP 打码。Surge 校验出口地址族，事件缓存到期或切换数据源时重新检测，同一网络静默刷新。
- * - 6.5.3 (2026-12-09)
- *   Surge 代理策略只取出口探测请求的策略，不再被走直连的本地 IP 地区查询误报为 DIRECT；拿到出口 IP 后立即读取。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -18,8 +18,8 @@
  * - local_geoapi：auto（默认）在中国大陆按语言选择，其他地区及无法确认时跟随 remote_geoapi。baidu / bilibili / ipsb 可固定本地首选来源。
  * - remote_geoapi：auto（默认）简体/繁体首选 ipapi-zh，英文首选 ipapi，入口使用相同首选；亦可指定 ipinfo / maxmind / maxmind-zh。
  *   出口依既有顺序回退，MaxMind 无凭据跳过；Stash 不使用 MaxMind，可额外选择 ippure。
- * - risk_api：ipqs / proxycheck / ippure / scamalytics 指定优先源；Surge 自动按上述顺序回退，缺 Key 跳过 IPQS。
- *   Stash 默认 IPPure，失败按 ProxyCheck → Scamalytics 回退，不使用 IPQS。
+ * - risk_api（仅 Surge）：ipqs / proxycheck / ippure / scamalytics 指定优先源；Surge 自动按上述顺序回退，缺 Key 跳过 IPQS。
+ *   Stash 仅使用 IPPure /v1/info 的评分及分类字段，忽略旧覆写的 risk_api。
  * - ipqs_key：IPQualityScore API Key，仅 Surge，可选；maxmind_key：account_id:license_key，仅 Surge，可选。
  * - mask_ip：0 关闭（默认）/ 1 部分打码 / 2 全部隐藏。Stash 固定按参数显示，Surge 保留点击切换。
  * - tw_flag：cn / tw；未传参时 Surge 默认 cn、Stash 默认 tw，配套覆写显式传入 cn；不随显示语言改变。
@@ -60,7 +60,7 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.5",
+  VERSION: "6.5.6",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -212,7 +212,7 @@ function parseArguments() {
     if (split >= 0) {
       try {
         const options = JSON.parse($argument.slice(split + "&stash_options=".length));
-        for (const key of ["lang", "risk_api", "local_geoapi", "remote_geoapi", "mask_ip", "tw_flag", "notify",
+        for (const key of ["lang", "local_geoapi", "remote_geoapi", "mask_ip", "tw_flag", "notify",
           "stash_api", "stash_api_url", "stash_api_secret"]) {
           if (["string", "boolean", "number"].includes(typeof options?.[key])) arg[key] = String(options[key]);
         }
@@ -236,7 +236,6 @@ function parseArguments() {
   const notifyVal = clean(arg.notify).toLowerCase();
   const notify = notifyVal !== "false";
   const mode = clean(arg.mode);
-  const riskApi = clean(arg.risk_api).toLowerCase();
   const lang = ["zh-Hans", "zh-Hant", "en"].includes(clean(arg.lang)) ? clean(arg.lang) : "zh-Hans";
   const localGeoPreference = clean(arg.local_geoapi) || "auto";
   const remoteGeoPreference = clean(arg.remote_geoapi) || "auto";
@@ -253,7 +252,7 @@ function parseArguments() {
     stashAPIURL: isStash ? clean(arg.stash_api_url) : "",
     stashAPISecret: isStash ? clean(arg.stash_api_secret) : "",
     ipqsKey: isStash ? "" : clean(arg.ipqs_key),
-    riskApi: isStash && riskApi === "ipqs" ? "ippure" : riskApi || (isStash ? "ippure" : ""),
+    riskApi: isStash ? "ippure" : clean(arg.risk_api).toLowerCase(),
     maxmindKey: isStash ? "" : clean(arg.maxmind_key),
     localGeoAuto: localGeoPreference === "auto",
     remoteGeoAuto: remoteGeoPreference === "auto",
@@ -1070,15 +1069,14 @@ async function getPolicyAndEntrance() {
 }
 
 // ==================== 风险评分获取 ====================
-// 优先尝试指定源，失败后继续其余源；Stash 默认 IPPure，指定其他源时复用此流程。
-// Surge 不填或其他值 → IPQS → ProxyCheck → IPPure → Scamalytics；Stash 不使用 IPQS。
+// 仅 Surge：指定源优先，默认顺序为 IPQS → ProxyCheck → IPPure → Scamalytics。
 // Surge 缓存策略：出口 IP、risk_api、是否带 Key 均未变化，且缓存未超过 riskCacheTTL
 // （默认 24 小时）且评分有效时直接复用；未知、错误或过期缓存重新查询
-async function getRiskScore(ip) {
+async function getSurgeRiskScore(ip) {
   const api = args.riskApi;
   const hasKey = !!args.ipqsKey;
 
-  const cached = !isStash && $persistentStore.read(CONFIG.storeKeys.riskCache);
+  const cached = $persistentStore.read(CONFIG.storeKeys.riskCache);
   if (cached) {
     try {
       const c = JSON.parse(cached);
@@ -1098,7 +1096,6 @@ async function getRiskScore(ip) {
     score = Number(score);
     if (!Number.isFinite(score) || score < 0 || score > 100) return null;
     IPLog.log("风险评分：采用 " + source);
-    if (isStash) return { score, source };
     $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, ip, score, source, api, hasKey, ts: Math.floor(Date.now() / 1000) }), CONFIG.storeKeys.riskCache);
     IPLog.log("风险评分已缓存: " + score + "% (" + source + ")");
     return { score, source };
@@ -1126,7 +1123,6 @@ async function getRiskScore(ip) {
       const result = saveAndReturn(info.fraudScore, "IPPure");
       if (result) return result;
     }
-    if (isStash) return null;
     IPLog.log("IPPure /v1/info 未确认目标评分，回落到 /v1/card");
     const card = await getIPPureCard(ip);
     if (card?.score != null) return saveAndReturn(card.score, "IPPure");
@@ -1145,7 +1141,7 @@ async function getRiskScore(ip) {
   const tryMap = { ipqs: tryIPQS, proxycheck: tryProxyCheck, ippure: tryIPPure, scamalytics: tryScamalytics };
   if (api && !tryMap[api]) IPLog.log("未知 risk_api: " + api + "，按默认顺序回退");
 
-  const defaults = isStash ? ["proxycheck", "ippure", "scamalytics"] : ["ipqs", "proxycheck", "ippure", "scamalytics"];
+  const defaults = ["ipqs", "proxycheck", "ippure", "scamalytics"];
   const order = defaults.includes(api) ? [api, ...defaults.filter(key => key !== api)] : defaults;
   for (const key of order) {
     if (key === "ipqs" && !args.ipqsKey) {
@@ -1655,28 +1651,19 @@ function compactStashIPContent({ shortLocation, organization, countryCode }, fal
 }
 
 async function getStashRiskResult() {
-  // IPPure 成功时沿用原生结果；首选评分不可用才按同一实测 IP 查询剩余来源。
+  // 评分和分类只读 IPPure，旧覆写的风险源参数不参与查询。
   const info = await getIPPureInfo();
-  let pureIP = stashCacheIP(info?.ip);
-  const freshScore = typeof info?.fraudScore === "number" ? info.fraudScore :
-    (typeof info?.fraudScore === "string" && info.fraudScore.trim() ? Number(info.fraudScore) : NaN);
-  let { data } = stashLastGood("risk", pureIP, stashFields({
-    score: freshScore, isResidential: info?.isResidential, isBroadcast: info?.isBroadcast
+  if (!info) return null;
+  const pureIP = stashCacheIP(info.ip);
+  const freshScore = typeof info.fraudScore === "number" ? info.fraudScore :
+    (typeof info.fraudScore === "string" && info.fraudScore.trim() ? Number(info.fraudScore) : NaN);
+  const { data } = stashLastGood("risk", pureIP, stashFields({
+    score: freshScore, isResidential: info.isResidential, isBroadcast: info.isBroadcast
   }));
-  const usePure = args.riskApi === "ippure" && Number.isFinite(data.score) && data.score >= 0 && data.score <= 100;
-  if (usePure) IPLog.log("风险评分：采用 IPPure");
-  let selected = null;
-  if (!usePure) {
-    if (!pureIP) {
-      pureIP = (await fetchOutbound4())?.ip || "";
-      data = {}; // 无有效 IP 的 IPPure 字段不能套到备用探测地址上。
-    }
-    if (pureIP) selected = await getRiskScore(pureIP);
-  }
-  const score = usePure ? data.score : selected?.score;
-  const source = usePure ? "IPPure" : selected?.source || "Unavailable";
+  const score = data.score;
+  const source = "IPPure";
   const valid = Number.isFinite(score) && score >= 0 && score <= 100;
-  if (!info && !valid) return null;
+  if (valid) IPLog.log("风险评分：采用 IPPure");
   const ipType = typeof data.isResidential === "boolean" ? (data.isResidential ? "住宅 IP" : "机房 IP") : "类型未知";
   const ipSrc = typeof data.isBroadcast === "boolean" ? (data.isBroadcast ? "广播 IP" : "原生 IP") : "来源未知";
   const { label: level, color } = riskText(valid ? score : null);
@@ -1922,7 +1909,7 @@ async function runStashTile() {
     // DNS 泄露检测需要走代理策略，必须在取得 policy 后执行
     const outboundLookup = { ip: outIP, geography: getOutboundGeo(outIP, normalizeIpSb(outRaw)) };
     const [riskInfo, ipTypeResult, localGeo, outGeo, trafficResult] = await Promise.all([
-      getRiskScore(outIP),
+      getSurgeRiskScore(outIP),
       getIPType(outIP),
       getLocalGeo(localRaw, outboundLookup),
       outboundLookup.geography,

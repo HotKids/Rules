@@ -9,11 +9,11 @@
 # local_geoapi / remote_geoapi 默认 auto，显式指定来源优先，失败后尝试其余来源；运营商优先 ipinfo。
 # 首页补充 DNS 解析器与 rDNS；DNS 查询最多等待 1.5 秒，rDNS 复用运营商查询。
 # 免密钥数据源、打码、旗帜参数取 Surge 默认值；Stash 不使用 IPQS/MaxMind，凭据不随源文件同步。
-# risk_api=null 在 Stash 按 IPPure → ProxyCheck → Scamalytics 回退，指定源失败后尝试其余来源。
+# 风险评分及 IP 类型仅取自 IPPure /v1/info，保留同一 IP 的有效缓存。
 # notify 默认值用于定时任务，卡片保持关闭通知；event_delay 和点击切换打码仅适用于 Surge。
-# Stash 可选 risk_api=ippure/proxycheck/scamalytics；local_geoapi=auto/baidu/bilibili/ipsb；remote_geoapi=auto/ipapi-zh/ipapi/ipinfo/ippure。
+# Stash 可选 local_geoapi=auto/baidu/bilibili/ipsb；remote_geoapi=auto/ipapi-zh/ipapi/ipinfo/ippure。
 # 首页聚合卡片需客户端支持首页 Tile；通知独立于卡片。
-# 支持覆写参数的客户端可调整数据源、打码和通知；设备上的选择独立于同步的默认值。
+# 支持覆写参数的客户端可调整地区数据源、打码和通知；设备上的选择独立于同步的默认值。
 # 卡片 interval 保持整数，以兼容不会展开覆写参数的客户端，不在参数表单中提供。
 # 本机 API 默认关闭。需在“外部访问”启用控制接口并填写实际地址/密钥；仅首页和通知调用。
 # API 显示的是出口探测域名的规则预测，不代表其他服务线路；接口不支持或失败则省略相关信息。
@@ -36,20 +36,6 @@ arguments:
       label: 繁體中文
     - value: en
       label: English
-  risk_api:
-    type: select
-    title: 风险评分来源（risk_api）
-    description: 自动：IPPure → ProxyCheck → Scamalytics；指定来源优先，失败后尝试其余来源。Stash 仅使用免密钥服务。
-    default: 'null'
-    options:
-    - value: 'null'
-      label: 自动回退
-    - value: ippure
-      label: ippure
-    - value: proxycheck
-      label: proxycheck
-    - value: scamalytics
-      label: scamalytics
   local_geoapi:
     type: select
     title: 本地地区首选（local_geoapi）
@@ -131,7 +117,7 @@ tiles:
     icon: 'https://ippure.com/logo.png'
     backgroundColor: '#9E9E9E'
     collapsed: false
-    argument: 'tile=summary&mode=home&notify=false&log=shared&risk_api=null&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"risk_api":${args.risk_api|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json},"stash_api":${args.stash_api|json},"stash_api_url":${args.stash_api_url|json},"stash_api_secret":${args.stash_api_secret|json}}'
+    argument: 'tile=summary&mode=home&notify=false&log=shared&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json},"stash_api":${args.stash_api|json},"stash_api_url":${args.stash_api_url|json},"stash_api_secret":${args.stash_api_secret|json}}'
   - name: hotkids-ip-security-outbound
     interval: 600
     title: '出口 IP'
@@ -140,7 +126,7 @@ tiles:
     icon: 'https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/drasl-light.png'
     backgroundColor: '#9E9E9E'
     collapsed: true
-    argument: 'tile=outbound&mode=collapsed&notify=false&log=shared&risk_api=null&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"risk_api":${args.risk_api|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json}}'
+    argument: 'tile=outbound&mode=collapsed&notify=false&log=shared&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json}}'
   - name: hotkids-ip-security-local
     interval: 600
     title: '本地 IP'
@@ -149,7 +135,7 @@ tiles:
     icon: 'https://cdn.jsdelivr.net/gh/selfhst/icons/png/target-light.png'
     backgroundColor: '#9E9E9E'
     collapsed: true
-    argument: 'tile=local&mode=collapsed&notify=false&log=shared&risk_api=null&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"risk_api":${args.risk_api|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json}}'
+    argument: 'tile=local&mode=collapsed&notify=false&log=shared&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json}}'
   - name: hotkids-ip-security-risk
     interval: 600
     title: 'IP 纯净度'
@@ -158,7 +144,7 @@ tiles:
     icon: 'https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/adguard-home-central-manager-light.png'
     backgroundColor: '#9E9E9E'
     collapsed: true
-    argument: 'tile=risk&mode=collapsed&notify=false&log=shared&risk_api=null&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"risk_api":${args.risk_api|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json}}'
+    argument: 'tile=risk&mode=collapsed&notify=false&log=shared&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json}}'
 
 # 通知使用日常分流，不受长按测试节点影响；需要 Stash 保持连接。
 cron:
@@ -170,7 +156,7 @@ cron:
     - name: hotkids-ip-security-notify
       cron: '*/10 * * * *'
       timeout: 25
-      argument: 'task=monitor&notify=true&log=shared&risk_api=null&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"risk_api":${args.risk_api|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json},"notify":${args.notify|json},"stash_api":${args.stash_api|json},"stash_api_url":${args.stash_api_url|json},"stash_api_secret":${args.stash_api_secret|json}}'
+      argument: 'task=monitor&notify=true&log=shared&local_geoapi=auto&remote_geoapi=auto&mask_ip=0&tw_flag=cn&lang=zh-Hans&stash_options={"lang":${args.lang|json},"local_geoapi":${args.local_geoapi|json},"remote_geoapi":${args.remote_geoapi|json},"mask_ip":${args.mask_ip|json},"tw_flag":${args.tw_flag|json},"notify":${args.notify|json},"stash_api":${args.stash_api|json},"stash_api_url":${args.stash_api_url|json},"stash_api_secret":${args.stash_api_secret|json}}'
 
 script-providers:
   hotkids-ip-security:
