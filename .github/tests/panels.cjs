@@ -376,7 +376,7 @@ test('Stash skips unknown or error risk fields while keeping a valid false field
   }}})]]);
   const r=await ipPanel({store,now:now+600000,argument:'tile=risk&mode=collapsed',
     ippureData:{ip:'198.51.100.10',fraudScore:'Error',isResidential:'未知'}});
-  assert.match(r.output.content,/类型未知 · 原生/);
+  assert.match(r.output.content,/类型未知 · 原生 IP/);
   const fields=JSON.parse(store.get(key))[id].fields;
   assert.deepEqual(Object.keys(fields),['isBroadcast']);assert.equal(fields.isBroadcast.value,false);
   assert.equal(fields.isBroadcast.ts,now);
@@ -540,7 +540,7 @@ test('Stash home summary keeps full geography and organization in the approved d
   });
   assert.equal(output.title,'IP 信息卡');assert.equal(output.backgroundColor,'#FFC107');
   assert.equal(output.content,[
-    'IP 风控值：42% 微风险 (IPPure)','IP 类型：住宅 · 原生','',
+    'IPPure 系数：42% 微风险','IP 类型：住宅 IP · 原生 IP','',
     '本地 IP：203.0.113.2','地区：🇨🇳 广东省深圳市','运营商：中国电信','',
     '出口 IP⁴：198.51.100.10','出口 IP⁶：2001:db8:85a3::8a2e:370:7334',
     '地区：🇭🇰 Kai Tsui Court, 東區, 香港','运营商：HKT Limited','',
@@ -555,10 +555,18 @@ test('Stash home summary keeps full geography and organization in the approved d
     /bilibili|opendata|api\.ip\.sb\/geoip\//.test(r.url)?'DIRECT':encodeURIComponent('HK 节点'));
 });
 
-test('Stash IP summary displays the IPPure source after each localized risk level',async()=>{
-  for(const [lang,expected] of [['zh-Hans','IP 风控值：2% 极度纯净 (IPPure)'],['zh-Hant','IP 風險值：2% 極度純淨 (IPPure)'],['en','IP risk score: 2% Very clean (IPPure)']]) {
-    const r=await ipPanel({argument:`tile=summary&mode=home&lang=${lang}`,ippureData:{ip:'198.51.100.10',fraudScore:2}});
-    assert.equal(r.output.content.split('\n')[0],expected);
+test('Stash summary and Windows tile use localized IPPure labels without duplicate attribution',async()=>{
+  const ippureData={ip:'198.51.100.10',fraudScore:2,isResidential:true,isBroadcast:false};
+  for(const [lang,label,level,type] of [
+    ['zh-Hans','IPPure 系数','极度纯净','住宅 IP · 原生 IP'],
+    ['zh-Hant','IPPure 係數','極度純淨','住宅 IP · 原生 IP'],
+    ['en','IPPure score','Very clean','Residential IP · Native IP']]) {
+    const run=arg=>ipPanel({system:'Windows',argument:arg+'&lang='+lang,ippureData});
+    const summary=await run('tile=summary&mode=home');
+    const tile=await run('tile=risk&mode=collapsed');
+    assert.equal(summary.output.content.split('\n')[0],label+(lang==='en'?': ':'：')+'2% '+level);
+    assert.equal(tile.output.title,label+'\n2% '+level);
+    assert.equal(tile.output.content,type);
   }
 });
 
@@ -570,9 +578,9 @@ test('Stash summary and purity keep dynamic colors at all six Surge risk boundar
     assert.equal(summary.output.backgroundColor,collapsed.output.backgroundColor);
     assert.equal(summary.output.backgroundColor,color);assert.ok(collapsed.output.title.includes(label));
     assert.equal(summary.output.content.split('\n')[0],
-      'IP 风控值：'+collapsed.output.title.split('\n')[1]+(Number.isFinite(score)&&score>=0&&score<=100?' (IPPure)':''));
+      'IPPure 系数：'+collapsed.output.title.split('\n')[1]);
     assert.equal(summary.output.content.split('\n')[1],'IP 类型：'+collapsed.output.content);
-    assert.match(summary.output.content,/IP 类型：机房 · 广播/);
+    assert.match(summary.output.content,/IP 类型：机房 IP · 广播 IP/);
   }
 });
 
@@ -581,7 +589,7 @@ test('Stash home summary retains independent results, hides absent IPv6 and hono
     {riskFailure:true,localIP:null,ipFailure:true}]) {
     const {output}=await ipPanel({argument:'tile=summary&mode=home',...failure});
     assert.equal(output.title,'IP 信息卡');
-    assert.match(output.content,failure.riskFailure?/IP 风控值：暂无有效评分/:/IP 风控值：12% 极度纯净/);
+    assert.match(output.content,failure.riskFailure?/IPPure 系数：暂无有效评分/:/IPPure 系数：12% 极度纯净/);
     assert.match(output.content,failure.localIP===null?/本地 IP：查询失败/:/本地 IP：203\.0\.113\.2/);
     assert.match(output.content,failure.ipFailure?/出口 IP：查询失败/:/出口 IP：198\.51\.100\.10/);
     assert.doesNotMatch(output.content,/出口 IP[⁴⁶]|IPv6/);
@@ -604,7 +612,7 @@ test('Stash home summary starts local and IPPure concurrently and shares the off
     }
     return true;
   }});
-  assert.equal(pending.size,2);assert.match(result.output.content,/IP 风控值：12% 极度纯净/);
+  assert.equal(pending.size,2);assert.match(result.output.content,/IPPure 系数：12% 极度纯净/);
   assert.match(result.output.content,/出口 IP：198\.51\.100\.10/);
   assert.equal(result.requests.filter(o=>o.url.includes('ippure')).length,1);
   assert.ok(!result.requests.some(o=>/api\.ipify.org|cdn-cgi\/trace|api-ipv4/.test(o.url)));
@@ -617,7 +625,7 @@ test('Stash keeps IPPure geography when optional DNS and rDNS lookups fail',asyn
       ippureData:{ip:'198.51.100.10',countryCode:'US',...fields,asOrganization:'Example Network Limited',fraudScore:42,isResidential:true,isBroadcast:false},
       intercept(o,cb) {if(/ip-api.com|ipinfo/.test(o.url)){cb('timeout',null,null);return true;}}
     });
-    assert.match(result.output.content,/IP 风控值：42% 微风险/);
+    assert.match(result.output.content,/IPPure 系数：42% 微风险/);
     assert.ok(result.output.content.includes(`地区：🇺🇸 ${location}\n运营商：Example Network Limited`));
     assert.equal(result.requests.filter(o=>o.url.includes('ippure')).length,1);
     assert.ok(!result.requests.some(o=>/api\.ipify|api-ipv4|cdn-cgi\/trace/.test(o.url)));
@@ -728,7 +736,7 @@ test('Stash accepts official IPPure IPv6 risk without using its metadata for the
     const r=await ipPanel({argument:'tile=summary&mode=home',timers,outIPv6:'2001:db8::99',
       ippureData:{ip:'2001:DB8::2',city:'IPv6 City',asOrganization:'IPv6 ISP',fraudScore:42}});
     assert.match(r.output.content,/出口 IP⁴：198\.51\.100\.10\n出口 IP⁶：2001:db8::2/);
-    assert.match(r.output.content,/IP 风控值：42% 微风险/);
+    assert.match(r.output.content,/IPPure 系数：42% 微风险/);
     assert.doesNotMatch(r.output.content,/IPv6 City|IPv6 ISP/);
     assert.equal(r.requests.filter(o=>o.url.includes('ippure')).length,1);
     assert.equal(r.requests.filter(o=>o.url==='https://api.ipify.org?format=json').length,1);
@@ -749,7 +757,7 @@ test('Stash uses one IPv4 ipify fallback after official IPPure fails and never r
     assert.ok(probes.every(o=>o.headers['X-Stash-Selected-Proxy']===encodeURIComponent('HK 节点')));
     assert.ok(probes.every(o=>o.timeout>0 && o.timeout<=5));
     assert.equal(probes.find(o=>o.url.includes('api6.ipify.org')).timeout,3);
-    assert.match(r.output.content,/IP 风控值：暂无有效评分/);
+    assert.match(r.output.content,/IPPure 系数：暂无有效评分/);
   }
 });
 
@@ -834,7 +842,7 @@ test('Stash optional IPv6 has one three-second attempt and cannot hold back an o
   assert.doesNotMatch(r.output.content,/出口 IP[⁴⁶]/);
   const ipv6=r.requests.filter(o=>/2606:4700|api-ipv6|api6\.ipify/.test(o.url));
   assert.equal(ipv6.length,1);assert.equal(ipv6[0].timeout,3);
-  assert.match(r.output.content,/IP 风控值：12% 极度纯净/);
+  assert.match(r.output.content,/IPPure 系数：12% 极度纯净/);
   const stalledPure=await ipPanel({virtualTimers:true,argument:'tile=summary&mode=home',intercept(o,cb,{schedule}){
     if(o.url.includes('ippure')){schedule(()=>cb('request timed out',null,null),5000);return true;}
     return o.url.includes('api6.ipify');
@@ -860,7 +868,7 @@ test('Stash native IPPure can succeed after six seconds and ignores duplicate ca
   }});
   assert.equal(delayedCalls,1);assert.equal(r.elapsed,6000);
   assert.match(r.output.content,/出口 IP：198\.51\.100\.99/);
-  assert.match(r.output.content,/IP 风控值：42% 微风险 \(IPPure\)\nIP 类型：机房 · 广播/);
+  assert.match(r.output.content,/IPPure 系数：42% 微风险\nIP 类型：机房 IP · 广播 IP/);
   assert.doesNotMatch(JSON.stringify(r.output),/198\.51\.100\.88/);
   assert.equal(r.requests.filter(o=>o.url.includes('ippure')).length,1);
   assert.ok(!r.requests.some(o=>o.url.includes('api.ipify.org')));
@@ -881,7 +889,7 @@ test('Stash official risk does not require cross-endpoint IP equality or an inde
   for(const ip of ['203.0.113.2','2001:db8::10']) {
     const r=await ipPanel({argument:'tile=risk&mode=collapsed',ipFailure:true,
       ippureData:{ip,fraudScore:6,isResidential:true,isBroadcast:false}});
-    assert.equal(r.output.title,'IP 纯净度\n6% 极度纯净');assert.equal(r.output.content,'住宅 · 原生');
+    assert.equal(r.output.title,'IPPure 系数\n6% 极度纯净');assert.equal(r.output.content,'住宅 IP · 原生 IP');
     assert.equal(r.requests.length,1);assert.equal(r.requests[0].url,'https://my.ippure.com/v1/info');
     assert.doesNotMatch(r.logs.join('\n'),/未对应|203\.0\.113\.2|2001:db8/);
   }
@@ -893,7 +901,7 @@ test('Stash official fresh risk remains usable without a valid IP but cannot bor
   for(const ip of [undefined,null,'','999.1.1.1']) {
     const r=await ipPanel({store,argument:'tile=risk&mode=collapsed',
       ippureData:{ip,fraudScore:'0',isResidential:false,isBroadcast:false}});
-    assert.equal(r.output.title,'IP 纯净度\n0% 极度纯净');assert.equal(r.output.content,'机房 · 原生');
+    assert.equal(r.output.title,'IPPure 系数\n0% 极度纯净');assert.equal(r.output.content,'机房 IP · 原生 IP');
     assert.equal(r.output.backgroundColor,'#0D6E3D');assert.equal(r.output.url,'https://ippure.com');
     assert.equal(r.requests.length,1);assert.equal(JSON.stringify([...store]),before);
   }
@@ -930,7 +938,7 @@ test('Stash official IPPure response supplies the same exit, score, types and me
   const summary=await ipPanel({...options,argument:'tile=summary&mode=home&proxy=HK%20%E8%8A%82%E7%82%B9'});
   assert.match(summary.output.content,/本地 IP：203\.0\.113\.2/);
   assert.match(summary.output.content,/出口 IP：203\.0\.113\.2/);
-  assert.match(summary.output.content,/IP 风控值：6% 极度纯净 \(IPPure\)\nIP 类型：住宅 · 原生/);
+  assert.match(summary.output.content,/IPPure 系数：6% 极度纯净\nIP 类型：住宅 IP · 原生 IP/);
   assert.match(summary.output.content,/香港[\s\S]*China Mobile/);
   assert.doesNotMatch(summary.output.content,/198\.51\.100\.10|暂无有效评分/);
   const direct=summary.requests.filter(o=>/bilibili|opendata|api\.ip\.sb\/geoip\//.test(o.url));
@@ -943,7 +951,7 @@ test('Stash official IPPure response supplies the same exit, score, types and me
   assert.match(outbound.output.content,/🇭🇰.*中国移动/);
   assert.ok(outbound.requests.every(o=>!o.headers?.['X-Stash-Selected-Proxy']));
   const risk=await ipPanel({...options,argument:'tile=risk&mode=collapsed'});
-  assert.equal(risk.output.title,'6% 极度纯净');assert.equal(risk.output.content,'住宅 · 原生');
+  assert.equal(risk.output.title,'IPPure 系数 6% 极度纯净');assert.equal(risk.output.content,'住宅 IP · 原生 IP');
   assert.equal(risk.output.backgroundColor,'#0D6E3D');assert.equal(risk.requests.length,1);
   const records=JSON.parse(store.get('stash.ip-security.last-good.v1'));
   assert.equal(records['risk:203.0.113.2'].fields.score.value,6);
@@ -954,7 +962,7 @@ test('Stash permits equal direct and outbound addresses when the selected route 
   const r=await ipPanel({argument:'tile=summary&mode=home&proxy=DIRECT',outIP:'203.0.113.2'});
   assert.match(r.output.content,/本地 IP：203\.0\.113\.2/);
   assert.match(r.output.content,/出口 IP：203\.0\.113\.2/);
-  assert.match(r.output.content,/IP 风控值：12% 极度纯净/);
+  assert.match(r.output.content,/IPPure 系数：12% 极度纯净/);
   assert.ok(r.requests.every(o=>o.headers['X-Stash-Selected-Proxy']==='DIRECT'));
 });
 
@@ -1007,23 +1015,23 @@ test('Stash ignores legacy scoring preferences in both the query and the native 
     for(const arg of ['&risk_api='+risk_api,stashForm({risk_api})]) {
       const result=await ipPanel({argument:'tile=risk&ipqs_key=unused'+arg});
       assert.deepEqual(result.requests.map(o=>o.url),['https://my.ippure.com/v1/info']);
-      assert.equal(result.output.title,'IP 纯净度');
-      assert.equal(result.output.content,'住宅 · 原生\n12% 极度纯净 (IPPure)');
+      assert.equal(result.output.title,'IPPure 系数');
+      assert.equal(result.output.content,'住宅 IP · 原生 IP\n12% 极度纯净');
       assert.equal(result.output.backgroundColor,'#0D6E3D');assert.equal(result.notifications.length,0);
     }
   }
 });
 test('Stash purity preserves classifications without a score and never invents missing types',async()=>{
   for(const [isResidential,isBroadcast,label] of [
-    [true,false,'住宅 · 原生'], [true,true,'住宅 · 广播'],
-    [false,false,'机房 · 原生'], [false,true,'机房 · 广播'],
+    [true,false,'住宅 IP · 原生 IP'], [true,true,'住宅 IP · 广播 IP'],
+    [false,false,'机房 IP · 原生 IP'], [false,true,'机房 IP · 广播 IP'],
     [undefined,undefined,'类型未知 · 来源未知'],
     ['true','false','类型未知 · 来源未知']
   ]) {
     for(const fraudScore of [null,12]) {
       const {output,requests,notifications}=await ipPanel({argument:'tile=risk&mode=collapsed',
         outIP:'192.0.2.22',ippureData:{ip:'192.0.2.22',isResidential,isBroadcast,fraudScore}});
-      assert.equal(output.title,'IP 纯净度\n'+(fraudScore===null?'暂无有效评分':'12% 极度纯净'));
+      assert.equal(output.title,'IPPure 系数\n'+(fraudScore===null?'暂无有效评分':'12% 极度纯净'));
       assert.doesNotMatch(output.title+'\n'+output.content,/192\.0\.2\.22/);
       assert.equal(output.content,label);assert.equal(output.backgroundColor,fraudScore===null?'#9E9E9E':'#0D6E3D');
       assert.equal(output.url,'https://ippure.com/?ip=192.0.2.22');
@@ -1066,7 +1074,7 @@ test('Stash scheduled notifications establish independent field baselines',async
   assert.equal(localChanged.notifications.length,1);
   assert.equal(localChanged.notifications[0][1],'Ⓓ 203.0.113.3 🅟 查询失败');
   assert.match(localChanged.notifications[0][2],/\n🅟 查询失败 .*\nⒹ 203\.0\.113\.3 /);
-  assert.match(localChanged.notifications[0][2],/风控：未知（检测失败）/);
+  assert.match(localChanged.notifications[0][2],/IPPure 系数：未知（检测失败）/);
   const disabled=await monitor({store,argument:'notify=false',outIP:'198.51.100.12'});
   assert.equal(disabled.notifications.length,0);assert.equal(disabled.requests.length,0);
 });
@@ -1097,7 +1105,7 @@ test('Stash changed-IP notifications use the Surge layout and the current detect
   assert.equal(title,'🔄 网络已切换');
   assert.equal(subtitle,'Ⓓ 203.0.113.3 🅟 198.51.100.11');
   const lines=body.split('\n');
-  assert.equal(lines[0],'🅟 风控：12% 极度纯净 (IPPure) | 类型：住宅 · 原生');
+  assert.equal(lines[0],'🅟 IPPure 系数：12% 极度纯净 | 类型：住宅 IP · 原生 IP');
   assert.match(lines[1],/^🅟 198\.51\.100\.11 .*Example$/);
   assert.equal(lines[2],'🅟 IPv6：2001:db8::11');
   assert.equal(lines[3],'Ⓓ 203.0.113.3 🇨🇳 广东省深圳市 · 中国电信');
@@ -1116,7 +1124,7 @@ test('Stash changed-IP notifications survive missing metadata and never attach a
   assert.equal(r.notifications.length,1);
   assert.equal(r.notifications[0][1],'Ⓓ 203.0.113.2 🅟 198.51.100.11');
   assert.match(r.notifications[0][2],/\n🅟 198\.51\.100\.11 地区查询失败 · 运营商未知\n/);
-  assert.match(r.notifications[0][2],/风控：未知（检测失败） \| 类型：类型未知 · 来源未知/);
+  assert.match(r.notifications[0][2],/IPPure 系数：未知（检测失败） \| 类型：类型未知 · 来源未知/);
   assert.doesNotMatch(r.notifications[0].join('\n'),/99%|机房|198\.51\.100\.10/);
 });
 test('Stash notification details respect masking and explicit route selection',async()=>{
@@ -1127,7 +1135,7 @@ test('Stash notification details respect masking and explicit route selection',a
     assert.equal(r.notifications[0][0],'🔄 网络已切换 | US Test');
     assert.equal(r.notifications[0][1],mask===1?'Ⓓ 203.***.***.3 🅟 198.***.***.10':'Ⓓ [IP 已隐藏] 🅟 [IP 已隐藏]');
     const lines=r.notifications[0][2].split('\n');
-    assert.match(lines[0],/^🅟 风控：/);
+    assert.match(lines[0],/^🅟 IPPure 系数：/);
     assert.ok(lines[1].startsWith(mask===1?'🅟 198.***.***.10 ':'🅟 [IP 已隐藏] '));
     assert.match(lines[2],/^🅟 IPv6：/);
     assert.ok(lines[3].startsWith(mask===1?'Ⓓ 203.***.***.3 ':'Ⓓ [IP 已隐藏] '));
@@ -1146,9 +1154,9 @@ test('Stash collapsed IP summaries keep essential information visible and respec
   assert.equal(local.output.content,'🇨🇳 深圳 · 中国电信');
   assert.equal(local.output.url,'https://ippure.com/?ip=203.0.113.2');
   const risk=await ipPanel({system:'Android',argument:'tile=risk&mode=collapsed'});
-  assert.equal(risk.output.title,'IP 纯净度\n12% 极度纯净');
+  assert.equal(risk.output.title,'IPPure 系数\n12% 极度纯净');
   assert.doesNotMatch(risk.output.title+'\n'+risk.output.content,/198\.51\.100\.10/);
-  assert.equal(risk.output.content,'住宅 · 原生');
+  assert.equal(risk.output.content,'住宅 IP · 原生 IP');
   assert.equal(risk.output.url,'https://ippure.com/?ip=198.51.100.10');
   for(const service of ['outbound','local','risk']) {
     const {output}=await ipPanel({system:'Android',argument:`tile=${service}&mode=collapsed&mask_ip=2`});
@@ -1168,8 +1176,8 @@ test('Stash iOS uses single-line marker titles, short carrier names and the exis
     assert.equal(local.output.title,'Ⓓ 203.0.113.2');
     assert.equal(local.output.content,'🇨🇳 深圳 · 中国电信');
     const risk=await ipPanel({system,argument:'tile=risk&mode=collapsed'});
-    assert.equal(risk.output.title,'12% 极度纯净');
-    assert.equal(risk.output.content,'住宅 · 原生');
+    assert.equal(risk.output.title,'IPPure 系数 12% 极度纯净');
+    assert.equal(risk.output.content,'住宅 IP · 原生 IP');
     for(const tile of ['local','outbound','risk']) {
       const {output}=await ipPanel({system,argument:`tile=${tile}&mode=collapsed&mask_ip=2`});
       assert.doesNotMatch(output.title,/\n/);assert.doesNotMatch(output.content,/\n/);
@@ -2311,7 +2319,7 @@ test('Stash summary keeps risk cache independent and never revives old geography
   for(const service of ['local','outbound','risk'])await ipPanel({store,now,argument:`tile=${service}&mode=collapsed`});
   const r=await ipPanel({store,now:now+600000,argument:'tile=summary&mode=home',
     intercept:failedGeography(),ippureData:{ip:'198.51.100.10'}});
-  assert.match(r.output.content,/IP 风控值：12% 极度纯净 \(IPPure\)\nIP 类型：住宅 · 原生/);
+  assert.match(r.output.content,/IPPure 系数：12% 极度纯净\nIP 类型：住宅 IP · 原生 IP/);
   assert.doesNotMatch(r.output.content,/台北|深圳|Example|中国电信/);
   assert.match(r.output.content,/本地 IP：203\.0\.113\.2\n地区：查询失败/);
   assert.match(r.output.content,/出口 IP：198\.51\.100\.10\n地区：查询失败/);
@@ -2373,7 +2381,7 @@ test('Stash purity reuses missing fields only for IPPure current IP and accepts 
   assert.equal(same.output.content,initial.output.content);assert.equal(same.output.title,initial.output.title);
   const fresh=await ipPanel({store,now:now+1200000,argument,
     ippureData:{ip:'198.51.100.10',fraudScore:0,isResidential:false,isBroadcast:false}});
-  assert.equal(fresh.output.content,'机房 · 原生');assert.equal(fresh.output.title,'IP 纯净度\n0% 极度纯净');
+  assert.equal(fresh.output.content,'机房 IP · 原生 IP');assert.equal(fresh.output.title,'IPPure 系数\n0% 极度纯净');
   for(const ip of ['198.51.100.11',undefined,'','Unknown','999.1.1.1']) {
     const next=await ipPanel({store,now:now+1800000,argument,outIP:'198.51.100.10',ippureData:{ip}});
     assert.equal(next.output.backgroundColor,'#9E9E9E');assert.match(next.output.content,/类型未知/);
@@ -2388,7 +2396,7 @@ test('Stash failed refreshes do not renew old fields and all-expired geography s
   await ipPanel({store,now,argument});
   await ipPanel({store,now:now+23*3600000,argument,ippureData:{ip:'198.51.100.10',fraudScore:90}});
   const partial=await ipPanel({store,now:now+25*3600000,argument,ippureData:{ip:'198.51.100.10'}});
-  assert.equal(partial.output.title,'IP 纯净度\n90% 极度风险');assert.match(partial.output.content,/类型未知 · 来源未知/);
+  assert.equal(partial.output.title,'IPPure 系数\n90% 极度风险');assert.match(partial.output.content,/类型未知 · 来源未知/);
   for(const service of ['local','outbound']) {
     const geoStore=new Map(), arg=`tile=${service}&mode=collapsed`;
     await ipPanel({store:geoStore,now,argument:arg});
@@ -2421,7 +2429,7 @@ test('Stash IP lookup failure never reuses a last-success address',async()=>{
   const store=new Map(), now=100000000, argument='tile=risk&mode=collapsed';
   await ipPanel({store,now,argument,outIPv6:'2001:db8::1',ippureData:{ip:'2001:db8::1',fraudScore:0,isResidential:false,isBroadcast:false}});
   const same=await ipPanel({store,now:now+600000,argument,outIPv6:'2001:db8::1',ippureData:{ip:'2001:DB8::1'}});
-  assert.equal(same.output.title,'IP 纯净度\n0% 极度纯净');assert.match(same.output.content,/机房 · 原生/);
+  assert.equal(same.output.title,'IPPure 系数\n0% 极度纯净');assert.match(same.output.content,/机房 IP · 原生 IP/);
   const changed=await ipPanel({store,now:now+600000,argument,ippureData:{ip:'2001:db8::2'}});
   assert.equal(changed.output.backgroundColor,'#9E9E9E');
   for(const ip of ['2001:::1',':2001::1','2001::1:']) {
@@ -2534,9 +2542,9 @@ test('Stash summary and notifications never substitute third-party scores or Sur
   await monitor({store,now,argument:legacy});
   const notification=await monitor({...options,argument:legacy});
   const summary=await ipPanel({...options,argument:'tile=summary&mode=home&'+legacy});
-  assert.equal(summary.output.content.split('\n')[0],'IP 风控值：暂无有效评分');
+  assert.equal(summary.output.content.split('\n')[0],'IPPure 系数：暂无有效评分');
   assert.equal(notification.notifications.length,1);
-  assert.match(notification.notifications[0][2],/风控：未知（检测失败） \| 类型：住宅 · 原生/);
+  assert.match(notification.notifications[0][2],/IPPure 系数：未知（检测失败） \| 类型：住宅 IP · 原生 IP/);
   assert.equal(store.get('riskScoreCache'),original);
   for(const r of [summary,notification]) {
     assert.equal(r.requests.filter(o=>o.url==='https://my.ippure.com/v1/info').length,1);
@@ -2700,7 +2708,7 @@ test('IP language renders English panel labels while preserving custom source ge
   for(const client of ['surge','stash']) {
     const r=await ipPanel({client,
       argument:'tile=summary&mode=home&notify=false&lang=en&local_geoapi=baidu&remote_geoapi=ipapi-zh'});
-    for(const label of ['Local IP','Outbound IP','Location','ISP','IP risk score','IP type']) {
+    for(const label of ['Local IP','Outbound IP','Location','ISP',client==='surge'?'IP risk score':'IPPure score','IP type']) {
       assert.ok(r.output.content.includes(label+': '),label);
     }
     assert.match(r.output.content,/广东省深圳市/);
@@ -2790,7 +2798,8 @@ test('IP language real network changes use English and traditional notification 
     assert.equal(heading,title+(client==='surge'?' | Test Proxy':''));
     assert.match(subtitle,/198\.51\.100\.11/);
     const firstLine=body.split('\n')[0];
-    assert.ok(firstLine.startsWith('🅟 '+risk));
+    const label=client==='surge'?risk:(lang==='en'?'IPPure score: ':'IPPure 係數：');
+    assert.ok(firstLine.startsWith('🅟 '+label));
     assert.ok(firstLine.includes(' | '+type));
     assert.ok(firstLine.includes(level));
     assert.match(firstLine,/12%/);
@@ -2812,7 +2821,8 @@ test('IP language unknown risk and type notification labels stay localized after
     const [heading,,body]=changed.notifications[0];
     assert.equal(heading,title+(client==='surge'?' | Test Proxy':''));
     const firstLine=body.split('\n')[0];
-    assert.ok(firstLine.startsWith('🅟 '+risk+unknown));
+    const label=client==='surge'?risk:(lang==='en'?'IPPure score: ':'IPPure 係數：');
+    assert.ok(firstLine.startsWith('🅟 '+label+unknown));
     assert.ok(firstLine.includes(' | '+type));
     assert.doesNotMatch(firstLine,/\d+%/);
     if(client==='stash') {
@@ -2971,7 +2981,7 @@ test('Stash never calls credential-only providers even when legacy arguments inc
         assert.ok(!/ipqualityscore|geolite.info/.test(o.url));
         if(o.url.includes('ip-api.com/json/')){cb('timeout',null,null);return true;}
       }});
-    assert.equal(r.output.content.split('\n')[0],'IP 风控值：暂无有效评分');
+    assert.equal(r.output.content.split('\n')[0],'IPPure 系数：暂无有效评分');
     assert.match(r.output.content,/地区：🇸🇬 Singapore, SG/);
     assert.doesNotMatch(r.logs.join('\n'),/secret-one|secret-two/);
   }

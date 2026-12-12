@@ -1,13 +1,13 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.7 (2026-12-12)
+ * @version 6.5.8 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.8 (2026-12-12)
+ *   Stash 卡片及通知统一显示「IPPure 系数」，省略重复的来源括号，分类恢复 IP 后缀。
  * - 6.5.7 (2026-12-12)
  *   Stash 首页 IP 信息卡恢复显示有效评分的来源 (IPPure)。
  * - 6.5.6 (2026-12-12)
  *   Stash 信息卡、纯净度卡及通知仅使用 IPPure 评分，移除评分来源选项。Surge 保留多来源回退。
- * - 6.5.5 (2026-12-12)
- *   Stash 首页 IP 信息卡的风控值仅显示百分比和风险等级，省略评分来源。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -54,13 +54,13 @@ const hasTimers = typeof setTimeout === "function";
 // 图标统一由覆写提供；更新检测结果时保留卡片 Logo。
 const stashTiles = {
   summary: { title: "IP 信息卡", color: "#9E9E9E" },
-  risk: { title: "IP 纯净度", color: "#88A788" },
+  risk: { title: "IPPure 系数", color: "#88A788" },
   dns: { title: "DNS 解析器", color: "#7357A6" },
   outbound: { title: "出口 IP", marker: "🅟", color: "#1565C0" },
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.7",
+  VERSION: "6.5.8",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -298,7 +298,7 @@ function toTraditionalGeo(text) {
 
 const IP_DISPLAY_TEXT = {
   "IP 信息卡": ["IP 資訊卡", "IP information"],
-  "IP 纯净度": ["IP 純淨度", "IP reputation"],
+  "IPPure 系数": ["IPPure 係數", "IPPure score"],
   "DNS 解析器": ["DNS 解析器", "DNS resolver"],
   "出口 IP": ["出口 IP", "Outbound IP"],
   "出口 IP⁴": ["出口 IP⁴", "Outbound IPv4"],
@@ -1447,7 +1447,7 @@ async function runStashMonitor() {
       " · " + (info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || t("运营商未知"));
     const title = t("🔄 网络已切换") + (args.proxy ? " | " + args.proxy : "");
     const subtitle = "Ⓓ " + m(current.localIP) + " 🅟 " + m(current.outIP);
-    const lines = ["🅟 " + field("风控", sameRisk?.valid ? formatRisk(sameRisk) : t("未知（检测失败）")) +
+    const lines = ["🅟 " + field(stashTiles.risk.title, sameRisk?.valid ? sameRisk.riskText : t("未知（检测失败）")) +
       " | " + field("类型", renderIPType(sameRisk?.typeText || "类型未知 · 来源未知")),
       "🅟 " + m(current.outIP) + " " + detail(outbound)];
     if (current.outIPv6) lines.push("🅟 " + field("IPv6", m(current.outIPv6)));
@@ -1661,15 +1661,13 @@ async function getStashRiskResult() {
     score: freshScore, isResidential: info.isResidential, isBroadcast: info.isBroadcast
   }));
   const score = data.score;
-  const source = "IPPure";
   const valid = Number.isFinite(score) && score >= 0 && score <= 100;
   if (valid) IPLog.log("风险评分：采用 IPPure");
   const ipType = typeof data.isResidential === "boolean" ? (data.isResidential ? "住宅 IP" : "机房 IP") : "类型未知";
   const ipSrc = typeof data.isBroadcast === "boolean" ? (data.isBroadcast ? "广播 IP" : "原生 IP") : "来源未知";
   const { label: level, color } = riskText(valid ? score : null);
-  const detail = valid ? formatRisk({ score, source }) : "暂无有效评分";
-  const typeText = [ipType.replace(/ IP$/, ""), ipSrc.replace(/ IP$/, "")].join(" · ");
-  return { ip: pureIP, score, source, valid, level, color, riskText: detail, typeText };
+  const detail = valid ? score + "% " + t(level) : t("暂无有效评分");
+  return { ip: pureIP, valid, color, riskText: detail, typeText: ipType + " · " + ipSrc };
 }
 
 function stashRemoteGeoFields(info) {
@@ -1729,7 +1727,7 @@ async function runStashSummary() {
   const region = info => info?.location ? displayStashGeo(info.countryCode, info.scope, info.location) : t("查询失败");
   const org = info => info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || "Unknown";
   const lines = [
-    field("IP 风控值", risk?.valid ? formatRisk(risk) : t("暂无有效评分")),
+    field(stashTiles.risk.title, risk?.riskText || t("暂无有效评分")),
     field("IP 类型", renderIPType(risk?.typeText || "类型未知 · 来源未知")), "",
     field("本地 IP", local?.ip ? m(local.ip) : t("查询失败")),
     field("地区", region(local)), field("运营商", org(local)), ""
@@ -1771,18 +1769,15 @@ async function runStashTile() {
     ...(args.mode === "collapsed" && compact ? compact : {})
   });
   const m = ip => maskIP(ip, args.maskIP);
-  const heading = detail => [isStashiOS ? tile.marker : t(tile.title), detail].filter(Boolean)
+  const heading = detail => [isStashiOS && tile.marker ? tile.marker : t(tile.title), detail]
     .join(isStashiOS ? " " : "\n");
   if (args.tile === "risk") {
     const result = await getStashRiskResult();
     if (!result) return fail("风险评分检测失败");
-    const { color, riskText, typeText, valid, score, level } = result;
-    const detail = valid ? riskText : t("暂无有效评分");
+    const { color, riskText: detail, typeText } = result;
     const shownType = renderIPType(typeText);
-    const percentText = valid ? score + "% " + t(level) : detail;
     return render([shownType, detail], color, {
-      // iOS 标题只放百分比；Android 保留标题第二行，正文均放类型。
-      title: heading(percentText), content: shownType
+      title: heading(detail), content: shownType
     }, args.maskIP === 0 && result.ip ? "https://ippure.com/?ip=" + encodeURIComponent(result.ip) : undefined);
   }
   if (args.tile === "local") {
