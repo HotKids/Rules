@@ -16,7 +16,7 @@ from config_sync.clash import (
     _yaml_sq,
 )
 from config_sync.common import _REGION_CODE, strip_emoji
-from gist_yaml import load_gist_yaml
+from gist_yaml import load_gist_yaml, validate_mihomo_nodes
 
 
 def _filter_anchors(prefix: str, groups: list[dict]) -> tuple[str, dict[str, str]]:
@@ -339,9 +339,7 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
         data = load_gist_yaml(result)
         groups = data["proxy-groups"]
         node_names = [p["name"] for p in proxies]
-        group_names = {g["name"] for g in groups}
-        if group_names.intersection(node_names):
-            raise ValueError("Editable node names conflict with generated groups")
+        validate_mihomo_nodes(proxies, provider_map, groups)
         for group in groups:
             if not (group.get("include-all-providers") or group.get("use") == ["Server"]):
                 continue

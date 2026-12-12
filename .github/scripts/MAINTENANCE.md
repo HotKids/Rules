@@ -169,7 +169,7 @@ sing-box 的 `DOMAIN-WILDCARD` 按 [Surge 域名规则](https://manual.nssurge.c
 
 同步器通过 [RIPEstat 宣告前缀](https://stat.ripe.net/docs/data-api/api-endpoints/announced-prefixes.html) 将 `IP-ASN` 转为 `ip_cidr`。每轮只查询一次各 ASN 的宣告，按[路由状态](https://stat.ripe.net/docs/data-api/api-endpoints/routing-status.html)排除其他 ASN 的更具体路由和多源宣告，再合并网段。BGP 快照与实时 ASN 数据库可能有差异。此转换仅影响 sing-box。
 
-[singbox-asn.json](singbox-asn.json) 保存最近一次校验通过的网段。查询失败、快照时间不一致或子网列表达到接口的 50 条上限时，沿用该 ASN 的上次结果并告警。没有可用快照时停止发布。确认已撤销的宣告会从快照移除。离线转换仅读取快照。
+[singbox-asn.json](singbox-asn.json) 保存最近一次校验通过的网段，`_status` 记录最近成功校验的 UTC 日期和连续失败次数。RIPEstat 查询最多并发 3 个请求，每次同步累计限时 5 分钟。连续失败 3 次起在 Actions 标记警告。查询失败、快照时间不一致或子网列表达到接口的 50 条上限时，沿用该 ASN 的上次结果并告警。没有可用快照时停止发布。确认已撤销的宣告会从快照移除。离线转换仅读取快照。
 
 ## Surge / Stash 模块同步
 
@@ -227,7 +227,7 @@ Beta 使用固定提交及 SHA-256 校验的官方 [Script-Hub Beta](https://git
 
 [Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 在 `Sync Config` 成功后，将 `Clash/Mihomo.yaml` 与 `sync-config/Enhanced/myscript.overlay.json` 合并，更新目标私密 Gist 的 `mihomo.yaml`。也可手动运行；只改生成器或工作流时会直接触发。公共基座和现有 JS/Stash 产物的生成方式不变。
 
-在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；节点在内存中合并，通过运行器的临时 Git 仓库发布。日志仅记录发布状态，临时仓库在本轮操作结束后清理。遇到 HTTP 401，更新 GIST_TOKEN 后手动补跑；令牌须能读写目标 Gist。
+在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；节点在内存中合并，在运行器的临时目录中离线校验，通过临时 Git 仓库发布。日志仅记录发布状态，临时仓库在本轮操作结束后清理。遇到 HTTP 401，更新 GIST_TOKEN 后手动补跑；令牌须能读写目标 Gist。
 
 Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动维护，初始可为 `proxies: []`、`proxy-providers: {}`。每次同步原样保留这两个块，按现有筛选规则把节点加入对应分组。主动清空或删除 `proxy-providers` 后不会重新填入基座默认订阅。编辑节点后手动运行此 Action 即可刷新分组候选。手动块无效或 `proxies` 缺失时停止发布，避免用默认值覆盖手写内容。其余配置随基座和 overlay 更新，其中 `disabled_by_default` 在静态 YAML 中会实际移除对应分组和规则。
 
@@ -247,7 +247,9 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布�
 
 原一次性迁移工作流已合并进 `Sync Mihomo Gist` 的手动选项，`migrate_inline` 和 `compact_inline` 默认均关闭。迁移会将顶层 `proxies` 追加到已有内联 Provider 的 `payload`，原参数、顺序和其他 Provider 保持不变，顶层变为 `proxies: []`。相同节点只保留一次，同名但参数冲突时停止发布。
 
-不再依赖 `Manual`、`Snell` 等固定名称：迁移默认识别唯一的 `type: inline` Provider；没有或存在多个内联 Provider 时，用可选 `provider_name` 明确目标，也可显式命名新建一个。目标必须是内联类型。单行排版默认识别所有内联 Provider，节点使用 `- {name: ..., type: ...}`；也可按名称指定一个。后续改名不会影响普通同步或自动识别，节点及 Provider 顺序不会重排。普通同步继续原样保留两个手工区块；这些显式操作仅在 Action 进程内存中处理私人数据。
+不再依赖 `Manual`、`Snell` 等固定名称：迁移默认识别唯一的 `type: inline` Provider；没有或存在多个内联 Provider 时，用可选 `provider_name` 明确目标，也可显式命名新建一个。目标必须是内联类型。单行排版默认识别所有内联 Provider，节点使用 `- {name: ..., type: ...}`；也可按名称指定一个。后续改名不会影响普通同步或自动识别，节点及 Provider 顺序不会重排。普通同步继续原样保留两个手工区块；临时校验文件在内核检查完成后自动清理。
+
+发布前检查常用协议的节点必填项，并使用固定版本的 Mihomo 校验本地节点、内联订阅及策略组依赖。离线校验用临时节点代替远程和文件订阅，不拉取外部订阅，不输出内核日志。Stash 单独校验节点和分组依赖。任一检查失败时，两份配置均不发布。
 
 ## 下载、验证与发布
 
@@ -260,6 +262,10 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布�
 | Sync Rules | Surge 规则、来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
 | Sync Modules | BlockAds 元数据、来源清单与聚合器变动；每天 UTC 16:27；手动 | 正式版与 Beta 各自聚合、验证、发布 |
 | Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，同次更新 mihomo.yaml / stash.yaml |
+
+自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Mihomo Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。
+
+Lint Scripts 在只读任务中校验 Script-Hub 解析器和哈啰上游脚本的 SHA-256，随后运行集成测试。若上游内容变动，请审查差异后更新对应校验值。离线测试未提供这两份文件时仍可跳过对应测试。
 
 共享验证入口和依赖变动会触发相应同步工作流；测试变动始终触发 Lint，模块专用测试另触发 Sync Modules。完整路径过滤以 [workflows/](../workflows/) 为准；面板修改不再无关地触发全部模块下载。
 

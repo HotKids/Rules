@@ -116,6 +116,9 @@ export function SubscriptionModal({
                   <Label>Filter (name contains)</Label>
                   <Input placeholder="optional" />
                 </TextField>
+                {format === "mihomo" && (
+                  <p className="text-sm">Mihomo 订阅会跳过 Snell v6 节点，仅保留 Snell v5 和 SS2022。</p>
+                )}
                 {format === "surge" && (
                   <TextField value={via} onChange={setVia}>
                     <Label>Relay (underlying-proxy)</Label>

@@ -138,7 +138,7 @@ process.stdout.write(JSON.stringify(context.result));'''
                 self.assertIn('proxies: []\n' + (gap or '\n') + heading + 'proxy-providers: {}\n', merged)
                 self.assertEqual(renderer.apply_manual_proxies(self.rendered, merged), merged)
 
-        nodes = 'proxies:\n  - name: example\n    password: |+\n      test\n'
+        nodes = 'proxies:\n  - name: example\n    type: socks5\n    server: example.invalid\n    port: 1080\n    password: |+\n      test\n'
         merged = renderer.apply_manual_proxies(self.rendered, nodes + heading + 'proxy-providers: {}\n')
         self.assertEqual(yaml.safe_load(merged)['proxies'], yaml.safe_load(nodes)['proxies'])
 
@@ -172,9 +172,17 @@ process.stdout.write(JSON.stringify(context.result));'''
             self.assertIn('HK personal', next(g for g in parsed['proxy-groups'] if g['name'] == '🇭🇰 Hong Kong')['proxies'])
         self.assertEqual(renderer.apply_manual_proxies(changed, updated), updated)
 
+    def test_invalid_private_nodes_are_rejected_in_both_source_types(self):
+        valid = dict(name='HK', type='snell', server='example.invalid', port=443, psk='private-test')
+        for node in ({'name': 'HK'}, {'name': 'HK', 'type': 'snell'}, dict(valid, port=0),
+                     dict(valid, name='DIRECT'), dict(valid, version=6), dict(valid, **{'dialer-proxy': 'Missing'})):
+            for source in ({'proxies': [node]}, {'proxies': [], 'proxy-providers': {'A': {'type': 'inline', 'payload': [node]}}}):
+                with self.assertRaises(ValueError):
+                    renderer.apply_manual_proxies(self.rendered, yaml.safe_dump(source))
+
     def test_empty_pools_follow_script_fallback_only_without_providers(self):
         manual = 'proxies: [{name: HK test, type: socks5, server: example.invalid, port: 1080}]\n'
-        inline = 'proxy-providers: {Local: {type: inline, payload: [{name: DE test, type: socks5, port: 1080}]}}\n'
+        inline = 'proxy-providers: {Local: {type: inline, payload: [{name: DE test, type: socks5, server: example.invalid, port: 1080}]}}\n'
         for provider in ('', 'proxy-providers: {}\n', 'proxy-providers:\n', inline):
             result = renderer.apply_manual_proxies(self.rendered, manual + provider)
             groups = {g['name']: g for g in yaml.safe_load(result)['proxy-groups']}
@@ -209,7 +217,7 @@ process.stdout.write(JSON.stringify(context.result));'''
             self.assertNotIn('private-test', str(failure.exception))
 
     def test_migration_and_compaction_preserve_unquoted_credentials(self):
-        node = '{name: example, type: socks5, port: 1080, username: 000123, password: on, udp: false}'
+        node = '{name: example, type: socks5, server: example.invalid, port: 1080, username: 000123, password: on, udp: false}'
         manual = f'proxies: [{node}]\n'
         inline = f'proxy-providers:\n  Local:\n    type: inline\n    payload: [{node}]\n'
         self.assertIn(manual, renderer.apply_manual_proxies(self.rendered, manual))
@@ -287,7 +295,7 @@ process.stdout.write(JSON.stringify(context.result));'''
     def test_compact_inline_nodes_are_single_line_and_keep_all_values(self):
         nodes = [{'name': 'HK test', 'type': 'socks5', 'server': 'example.invalid', 'port': 1080,
                   'password': 'test # : , [ ]', 'udp': True, 'headers': {'Example': 'line1\nline2'}},
-                 {'name': 'JP test', 'type': 'ss', 'port': 443, 'password': '0' * 1000}]
+                 {'name': 'JP test', 'type': 'ss', 'server': 'example.invalid', 'cipher': 'aes-128-gcm', 'port': 443, 'password': '0' * 1000}]
         providers = {'Other': {'type': 'http', 'url': 'https://example.invalid/unchanged'},
                      'Manual': {'type': 'inline', 'payload': nodes,
                                 'health-check': {'enable': True, 'interval': 600}}}
@@ -304,9 +312,9 @@ process.stdout.write(JSON.stringify(context.result));'''
 
     def test_compact_discovers_all_renamed_inline_providers_and_keeps_order(self):
         providers = {
-            'Snell': {'type': 'inline', 'payload': [{'name': 'Z first', 'port': 1080}]},
+            'Snell': {'type': 'inline', 'payload': [{'name': 'Z first', 'type': 'socks5', 'server': 'example.invalid', 'port': 1080}]},
             'Remote': {'type': 'http', 'url': 'https://example.invalid/sub'},
-            '任意新名字': {'type': 'inline', 'payload': [{'name': 'A second', 'port': 2080}]},
+            '任意新名字': {'type': 'inline', 'payload': [{'name': 'A second', 'type': 'socks5', 'server': 'example.invalid', 'port': 2080}]},
         }
         existing = yaml.safe_dump({'proxies': [], 'proxy-providers': providers},
                                   allow_unicode=True, sort_keys=False)

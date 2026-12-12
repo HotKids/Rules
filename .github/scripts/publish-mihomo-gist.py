@@ -152,6 +152,30 @@ def _file_content(files, name):
     return entry['content']
 
 
+def _check_mihomo(content):
+    """Test the final node/group graph without reading remote subscriptions or rules."""
+    from gist_yaml import load_gist_yaml
+    try:
+        data = load_gist_yaml(content)
+        providers = {}
+        for name, provider in (data.get('proxy-providers') or {}).items():
+            if provider['type'] == 'inline':
+                providers[name] = provider
+            else:
+                providers[name] = {'type': 'inline', 'payload': [
+                    {'name': 'offline-placeholder', 'type': 'socks5', 'server': '192.0.2.1', 'port': 1080}]}
+        check = {'proxies': data['proxies'], 'proxy-providers': providers,
+                 'proxy-groups': data['proxy-groups'], 'rules': ['MATCH,DIRECT']}
+        with tempfile.TemporaryDirectory(prefix='private-mihomo-') as directory:
+            path = Path(directory) / 'check.yaml'
+            path.write_text(json.dumps(check, ensure_ascii=False), encoding='utf-8')
+            subprocess.run(['mihomo', '-t', '-d', directory, '-f', str(path)], check=True,
+                           cwd=directory, env={'PATH': os.environ['PATH'], 'HOME': directory},
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+    except Exception:
+        raise PublishError('Mihomo offline node/group validation failed; no changes published.') from None
+
+
 def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base):
     if gist.get('public') is not False:
         raise PublishError('Refusing to publish: the target must be a private Gist.')
@@ -159,6 +183,7 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
     target = _file_content(files, 'mihomo.yaml')
     content = _apply_manual_proxies(content, target, migrate_inline=migrate_inline,
                                    compact_inline=compact_inline, provider_name=provider_name)
+    _check_mihomo(content)
     changes = {}
     if target != content:
         changes['mihomo.yaml'] = content

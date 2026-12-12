@@ -5,7 +5,7 @@ import re
 
 import yaml
 
-from gist_yaml import load_gist_yaml
+from gist_yaml import load_gist_yaml, validate_node
 
 
 _METADATA = {'name', 'desc', 'author', 'category', 'icon'}
@@ -91,9 +91,7 @@ def render(stash_base_text: str, snell_text: str) -> str:
         if not isinstance(items, list):
             raise ValueError('Node sources must contain a list')
         for node in items:
-            if not isinstance(node, dict) or not all(
-                    isinstance(node.get(key), str) and node[key].strip() for key in ('name', 'type')):
-                raise ValueError('Invalid node definition')
+            validate_node(node)
             name = node['name']
             if name in by_name:
                 if by_name[name] != node:

@@ -40,6 +40,23 @@ class SingBoxRulesTests(unittest.TestCase):
         self.assertEqual(items[1]["rules"], [{"ip_cidr": values["123"]},
                                              {"domain_regex": [r"(?i)^.*\.example\.org$"]}])
 
+    def test_nested_cidr_options_and_negated_regex(self):
+        raw = r'AND,((IP-CIDR,192.0.2.0/24),(OR,((IP-CIDR6,2001:db8::/32),(NOT,((DOMAIN-REGEX,"^x{1,3}\.test$"))))))'
+        payload = sync.convert_clash([sync.ensure_cidr_no_resolve(raw)])
+        data = json.loads(sync.convert_classical_payload_to_singbox(payload))['rules'][0]
+        self.assertEqual(data['rules'][0], {'ip_cidr': ['192.0.2.0/24']})
+        inner = data['rules'][1]
+        self.assertEqual(inner['mode'], 'or')
+        self.assertEqual(inner['rules'], [{'ip_cidr': ['2001:db8::/32']},
+                                          {'domain_regex': [r'^x{1,3}\.test$'], 'invert': True}])
+
+    def test_malformed_or_unsupported_conditions_never_leave_a_partial_match(self):
+        for child in ('IP-ASN', 'DOMAIN,', 'NOT,((DOMAIN,a),(DOMAIN,b))', 'DOMAIN,a,unexpected'):
+            with self.assertRaises(ValueError):
+                sync.convert_classical_payload_to_singbox(f'payload:\n  - AND,((DOMAIN,a),({child}))')
+        self.assertIsNone(sync.convert_classical_payload_to_singbox(
+            'payload:\n  - OR,((DOMAIN,a),(NOT,((USER-AGENT,foo))))'))
+
     def test_stash_only_downgrades_known_compatibility_messages(self):
         for flag in ("nested condition flags", "extended-matching"):
             self.assertEqual(stash_diagnostic_level("[Rule] Surge-only options omitted: " + flag), "INFO")
@@ -72,7 +89,28 @@ class ASNTests(unittest.TestCase):
                 self.assertEqual(json.loads(text)["rules"], [{"ip_cidr": ["80.47.95.0/24"]}])
         self.assertEqual(fetch.call_count, 2)
         snapshot.save()
-        self.assertEqual(json.loads(self.path.read_text()), {"5111": ["80.47.95.0/24"]})
+        saved = json.loads(self.path.read_text())
+        self.assertEqual(saved["5111"], ["80.47.95.0/24"])
+        self.assertEqual(saved["_status"]["5111"]["failures"], 0)
+        self.assertTrue(saved["_status"]["5111"]["verified"])
+
+    def test_budget_is_shared_and_fallback_age_survives_repeated_failures(self):
+        self.path.write_text(json.dumps({"5111": ["80.47.95.0/24"], "123": [],
+            "_status": {"5111": {"verified": "2026-01-01", "failures": 2}}}))
+        snapshot = routes.ASNPrefixes(self.path, budget=0)
+        with patch.object(routes, "fetch_url") as network, patch("builtins.print") as log:
+            self.assertEqual(snapshot("5111"), ["80.47.95.0/24"])
+            self.assertIn("::warning::", log.call_args.args[0])
+            self.assertEqual(snapshot("123"), [])
+            network.assert_not_called()
+        snapshot.save()
+        state = json.loads(self.path.read_text())["_status"]
+        self.assertEqual(state["5111"], {"verified": "2026-01-01", "failures": 3})
+        with patch.object(routes, "_query", return_value=dict(self.announced, prefixes=[])):
+            next_run = routes.ASNPrefixes(self.path)
+            self.assertEqual(next_run("5111"), [])
+            next_run.save()
+            self.assertEqual(json.loads(self.path.read_text())["_status"]["5111"]["failures"], 0)
 
     def test_mixed_origins_and_withdrawals_are_not_used(self):
         self.status["more_specifics"].append({"prefix": "80.47.95.0/24", "origin": 2497})

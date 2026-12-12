@@ -33,6 +33,9 @@ on:
       - '.github/tests/test_mihomo_stash.py'
       - '.github/scripts/requirements.txt'
       - '.github/actions/setup-runtime/**'
+      - '.github/actions/install-cores/**'
+      - '.github/scripts/install-cores.py'
+      - '.github/scripts/toolchain.json'
       - '.github/workflows/sync-mihomo-gist.yml'
   # Overlay changes trigger Sync Config first. Wait for its validated base output.
   # The bot's generated commit does not itself trigger another push workflow.
@@ -59,10 +62,28 @@ jobs:
         with:
           ref: master
           persist-credentials: false
+      # Cache a public success marker only. The checkout can be newer than github.sha.
+      - name: Identify the checked-out revision
+        id: inputs
+        if: (github.event_name == 'push' || github.event_name == 'workflow_run') && github.run_attempt == 1
+        run: git rev-parse HEAD > "$RUNNER_TEMP/sync-mihomo-gist-ok" && echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check whether this revision already passed
+        id: previous
+        if: steps.inputs.outputs.revision != ''
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/sync-mihomo-gist-ok
+          key: sync-mihomo-gist-v1-${{ steps.inputs.outputs.revision }}
+          lookup-only: true
       - uses: ./.github/actions/setup-runtime
+      - uses: ./.github/actions/install-cores
+        with:
+          tools: mihomo
       - name: Validate committed configurations
+        if: steps.previous.outputs.cache-hit != 'true'
         run: python3 .github/scripts/validate.py --artifacts-only
       - name: Check private publication and overlay generation
+        if: steps.previous.outputs.cache-hit != 'true'
         run: python3 -m unittest discover -s .github/tests -p 'test_mihomo_*.py'
       - name: Generate temporary configuration
         run: >-

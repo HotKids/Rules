@@ -22,6 +22,17 @@ spec.loader.exec_module(beta)
 
 
 class BetaTests(unittest.TestCase):
+    def test_aggregation_rejects_duplicate_titles_controls_and_prefixed_options(self):
+        module = beta.load_aggregator()
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / 'out'
+            for second in ('Example去广告', 'Example', 'Example-ad'):
+                texts = {key: f'#!name={title}\n{args}\n[Rule]\nDOMAIN,example.invalid,REJECT\n'
+                         for key, title, args in [('a', 'Example去广告', '#!arguments=ad:true'), ('b', second, '')]}
+                with self.assertRaisesRegex(ValueError, '重复'):
+                    module.aggregate(url_alias_list=[('a', 'one'), ('b', 'two')], source_texts=texts, output_file=out)
+                self.assertFalse(out.exists())
+
     def test_name_belongs_to_next_row_and_disabled_names_do_not_leak(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'sources.txt'

@@ -53,6 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
           filter: blob:none
       - uses: ./.github/actions/setup-runtime
       - uses: ./.github/actions/install-cores
@@ -63,10 +64,14 @@ jobs:
           python3 .github/scripts/validate.py --artifacts-only
           sing-box check -c sing-box/config.json
 
+      - name: Prepare verified integration fixtures
+        run: python3 .github/scripts/prepare-test-fixtures.py
+
       - name: Regenerate and validate in a separate worktree
         run: |
           git worktree add --detach "$RUNNER_TEMP/lint-generated" HEAD
           cd "$RUNNER_TEMP/lint-generated"
+          test -s "$SCRIPT_HUB_PARSER" && test -s "$QX_RUNTIME_UPSTREAM" || exit 1
           python3 .github/scripts/sync-config.py
           python3 .github/scripts/validate.py
           sing-box check -c sing-box/config.json

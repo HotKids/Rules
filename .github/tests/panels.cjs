@@ -3377,3 +3377,44 @@ test('Stash geography failures never invoke the new Surge GeoIP endpoint',async(
   assert.equal(r.requests.some(o=>o.url.includes('/v1/geoip')),false);
   assert.doesNotMatch(r.output.content,/ASN 组织/);
 });
+
+test('Surge logs mask all probe and entrance addresses before and after tapping', async()=>{
+  for(const mask of [0,1]){
+    const store=new Map(), opts={client:'surge',argument:'mask_ip='+mask,store,outIPv6:'2001:db8::10'};
+    if(!mask) await ipPanel({...opts,now:100000000});
+    const r=await ipPanel({...opts,now:100001000});
+    assert.doesNotMatch(r.logs.join('\n'),/203\.0\.113\.2|198\.51\.100\.10|192\.0\.2\.1|2001:db8::10/);
+    assert.match(r.logs.join('\n'),/出口 IP: 198\.\*/);
+  }
+});
+
+test('Surge rejects invalid or swapped trace and backup families before risk lookups',async()=>{
+  for(const outIP of ['2001:db8::1','not-an-ip','999.1.1.1']){
+    const r=await ipPanel({client:'surge',outIP,outIPv6:'198.51.100.10'});
+    assert.match(r.output.title,/IP 获取失败/);
+    assert.ok(r.requests.some(o=>o.url.includes('api-ipv4.ip.sb')));
+    assert.ok(r.requests.some(o=>o.url.includes('api-ipv6.ip.sb')));
+    assert.ok(!r.requests.some(o=>/ippure|proxycheck/.test(o.url)));
+  }
+  const r=await ipPanel({client:'surge',outIPv6:'2001:db8::10',intercept(o,cb){
+    if(o.url.includes('trace')){cb(null,{status:200},'ip=bad\n');return true;}
+  }});
+  assert.match(r.logs.join('\n'),/IPv4=198\.51\.100\.10; IPv6=2001:db8::10/);
+});
+
+test('Surge refreshes stale or changed EVENT sources without a second notification',async()=>{
+  const store=new Map(), run=(hours,source,extra={})=>ipPanel({client:'surge',store,
+    now:100000000+hours*3600000,virtualTimers:true,
+    argument:'TYPE=EVENT&event_delay=0.001&ipqs_key=fixture-key&risk_api='+source,...extra});
+  await run(0,'ippure');
+  assert.ok((await run(1,'ippure')).logs.includes('网络信息未变化，跳过'));
+  const changed=await run(2,'proxycheck');
+  assert.ok(changed.requests.some(o=>o.url.includes('proxycheck')));
+  assert.equal(changed.notifications.length,0);
+  assert.doesNotMatch(store.get('lastNetworkInfoEvent'),/fixture-key/);
+  const failure=await run(48,'proxycheck',{riskFailure:true});
+  assert.equal(failure.notifications.length,0);
+  const refresh=await run(49,'proxycheck');
+  assert.ok(refresh.requests.some(o=>o.url.includes('proxycheck')));
+  assert.equal(refresh.notifications.length,0);
+});

@@ -148,6 +148,7 @@ SINGBOX_MAP = {
     "DOMAIN":              "domain",
     "DOMAIN-SUFFIX":       "domain_suffix",
     "DOMAIN-KEYWORD":      "domain_keyword",
+    "DOMAIN-REGEX":        "domain_regex",
     "IP-CIDR":             "ip_cidr",
     "IP-CIDR6":            "ip_cidr",
     "PROCESS-NAME":        "process_name",
@@ -735,19 +736,68 @@ def sync_mixed_rules(rules=None, *, baseline=None, staged=None):
 #  解析辅助
 # ═══════════════════════════════════════════════════════════════════════
 
-def parse_and_rule(raw: str):
-    m = re.match(r"AND,\(\((.+)\)\)$", raw.strip())
-    if not m:
-        return None
-    inner = m.group(1)
-    parts = re.split(r"\),\s*\(", inner)
-    sub_rules = []
-    for p in parts:
-        p = p.strip().strip("()")
-        pieces = p.split(",", 1)
-        if len(pieces) == 2:
-            sub_rules.append((pieces[0].strip(), pieces[1].strip()))
-    return sub_rules if sub_rules else None
+_LOGICAL = {"AND", "OR", "NOT"}
+
+
+def _condition_fields(text):
+    """Split only at unquoted top-level commas, including regex quantifiers."""
+    parts, stack, quote, escaped, start = [], [], None, False, 0
+    pairs = {"(": ")", "[": "]", "{": "}"}
+    for i, char in enumerate(text):
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = None
+        elif char in "\"'":
+            quote = char
+        elif char in pairs and (not stack or stack[-1] != "]"):
+            stack.append(pairs[char])
+        elif char in ")]}" and (not stack or stack[-1] != "]" or char == "]"):
+            if not stack or stack.pop() != char:
+                raise ValueError("Unbalanced condition")
+        elif char == "," and not stack:
+            parts.append(text[start:i].strip())
+            start = i + 1
+    if stack or quote or escaped:
+        raise ValueError("Unterminated condition")
+    parts.append(text[start:].strip())
+    return parts
+
+
+def _unwrap_condition(value):
+    if not value.startswith("(") or not value.endswith(")"):
+        raise ValueError("Missing condition parentheses")
+    return value[1:-1].strip()
+
+
+def _condition(text, depth=0):
+    if depth > 32:
+        raise ValueError("Logical rule nesting too deep")
+    fields = _condition_fields(text)
+    if len(fields) < 2 or not fields[0] or not fields[1]:
+        raise ValueError("Missing condition type or value")
+    kind, value, *flags = fields
+    if any(flag.lower() not in {"no-resolve", "extended-matching", "pre-matching"} for flag in flags):
+        raise ValueError("Unknown condition option")
+    if kind not in _LOGICAL:
+        if value[0] in "\"'" and value[-1] == value[0]:
+            value = value[1:-1]
+        if not value:
+            raise ValueError("Empty condition")
+        return kind, value
+    children = _condition_fields(_unwrap_condition(value))
+    if (kind == "NOT" and len(children) != 1) or (kind != "NOT" and len(children) < 2):
+        raise ValueError("Invalid logical rule arity")
+    return kind, [_condition(_unwrap_condition(child), depth + 1) for child in children]
+
+
+def _clash_supported(condition):
+    kind, value = condition
+    return (all(_clash_supported(child) for child in value) if kind in _LOGICAL
+            else kind not in CLASH_SKIP)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -900,9 +950,8 @@ def convert_clash(lines: list[str]) -> str:
         if rule_type in CLASH_SKIP:
             continue
 
-        if rule_type == "AND":
-            sub_rules = parse_and_rule(body) or []
-            if any(st in CLASH_SKIP for st, sv in sub_rules):
+        if rule_type in _LOGICAL:
+            if not _clash_supported(_condition(body)):
                 continue
 
         rule_line = f"  - {','.join(parts)}"
@@ -1349,7 +1398,9 @@ def _iter_clash_payload_rules(text: str):
         if not in_payload:
             continue
         if stripped.startswith("- "):
-            rule = stripped[2:].strip().strip("'\"")
+            rule = stripped[2:].strip()
+            if len(rule) >= 2 and rule[0] in {"'", '"'} and rule[-1] == rule[0]:
+                rule = rule[1:-1]
             if rule and not rule.startswith("#"):
                 yield rule
 
@@ -1451,6 +1502,22 @@ def _singbox_match(kind, value, asn, name):
     return SINGBOX_MAP.get(kind), [value]
 
 
+def _singbox_condition(condition, asn, name, dropped):
+    kind, value = condition
+    if kind not in _LOGICAL:
+        key, values = _singbox_match(kind, value, asn, name)
+        if not key:
+            dropped[kind] = dropped.get(kind, 0) + 1
+        return {key: values} if key and values else None
+    children = [_singbox_condition(child, asn, name, dropped) for child in value]
+    # Never keep a partial expression, particularly under NOT.
+    if None in children:
+        return None
+    if kind == "NOT":
+        return {**children[0], "invert": not children[0].get("invert", False)}
+    return {"type": "logical", "mode": kind.lower(), "rules": children}
+
+
 def convert_classical_payload_to_singbox(text: str, name: str = "", *, asn=None) -> str | None:
     """Convert classical payloads to sing-box, reporting any unsupported matchers."""
     groups: dict[str, list[str]] = {}
@@ -1460,39 +1527,35 @@ def convert_classical_payload_to_singbox(text: str, name: str = "", *, asn=None)
         if line.startswith("#") or line.startswith("//"):
             continue
         # 剥掉 YAML 行内注释（`  # ...`），避免 "domain  # comment" 混入值
-        hash_idx = line.find("#")
-        if hash_idx > 0:
-            line = line[:hash_idx].rstrip().rstrip(",")
+        if " #" in line or "\t#" in line:
+            line = re.split(r"\s+#", line, maxsplit=1)[0].rstrip(",")
         line = line.strip()
 
-        if line.startswith("AND,"):
-            # 逻辑规则 → sing-box type:logical/mode:and（version 2 起即支持）。
-            # 所有子条件均为 sing-box 支持的类型才转换；含 USER-AGENT 等不支持
-            # 子类型则整条跳过（与 Clash preserve / QX 的处理一致）。
-            sub = parse_and_rule(line)
-            if not sub:
-                continue
-            sb_sub = []
-            for kind, value in sub:
-                key, values = _singbox_match(kind, value, asn, name)
-                if not key:
-                    dropped[kind] = dropped.get(kind, 0) + 1
-                elif values:
-                    sb_sub.append({key: values})
-            if sb_sub and len(sb_sub) == len(sub):
-                logical_rules.append({"type": "logical", "mode": "and", "rules": sb_sub})
+        kind = line.partition(",")[0].strip()
+        if kind in _LOGICAL:
+            try:
+                condition = _condition(line)
+            except ValueError as error:
+                raise ValueError(f"{name}: invalid {kind} rule: {error}") from error
+            logical = _singbox_condition(condition, asn, name, dropped)
+            if logical:
+                logical_rules.append(logical)
             continue
 
-        parts = [p.strip() for p in line.split(",")]
-        if len(parts) < 2:
-            continue
-        sb_type, values = _singbox_match(parts[0], parts[1], asn, name)
+        if kind == "DOMAIN-REGEX":
+            _, value = _condition(line)
+        else:
+            parts = line.split(",", 2)
+            if len(parts) < 2:
+                continue
+            value = parts[1].strip()
+        sb_type, values = _singbox_match(kind, value, asn, name)
         if sb_type:
             if values:
                 groups.setdefault(sb_type, []).extend(values)
         else:
             # 有类型前缀但 SINGBOX_MAP 无对应字段 → 记录后丢弃
-            dropped[parts[0]] = dropped.get(parts[0], 0) + 1
+            dropped[kind] = dropped.get(kind, 0) + 1
 
     if dropped:
         label = f"{name} " if name else ""

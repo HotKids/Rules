@@ -29,7 +29,7 @@ cd snell-panel
 
 Snell V6 默认构建为 `v6.0.0`。可在 Worker 配置中设置 `SNELL_V6_VERSION` 指定其他构建。面板会在新生成的安装和升级命令中使用该版本，已有节点需在服务器上执行升级操作。
 
-订阅仅包含已启用且安装成功的节点，支持名称筛选、旗帜显示及 Surge `underlying-proxy` 设置。客户端须支持所选协议、版本和加密方式。
+订阅仅包含已启用且安装成功的节点，支持名称筛选、旗帜显示及 Surge `underlying-proxy` 设置。Mihomo 和 Mihomo Provider 订阅跳过 Snell V6，sing-box 订阅仅输出 SS2022。响应头 `X-Subscription-Incompatible` 显示跳过的节点数。若所选节点全部不兼容，接口返回 HTTP 422。
 
 节点菜单提供改名、隐藏、中转记录及 Snell V5 升级 V6 命令。安装与升级命令均需在服务器执行，中转端口转发需另行配置。
 

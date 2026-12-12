@@ -50,23 +50,43 @@ jobs:
           ref: master
           fetch-depth: 0
           filter: blob:none
+      # Cache a public success marker only. The checkout can be newer than github.sha.
+      - name: Identify the checked-out revision
+        id: inputs
+        if: (github.event_name == 'push' || github.event_name == 'workflow_run') && github.run_attempt == 1
+        run: git rev-parse HEAD > "$RUNNER_TEMP/sync-config-ok" && echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check whether this revision already passed
+        id: previous
+        if: steps.inputs.outputs.revision != ''
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/sync-config-ok
+          key: sync-config-v1-${{ steps.inputs.outputs.revision }}
+          lookup-only: true
       - uses: ./.github/actions/setup-runtime
+        if: steps.previous.outputs.cache-hit != 'true'
       - uses: ./.github/actions/install-cores
+        if: steps.previous.outputs.cache-hit != 'true'
         with:
           tools: sing-box
       - name: Capture generation inputs
+        if: steps.previous.outputs.cache-hit != 'true'
         run: python3 .github/scripts/publish-generated.py capture --kind config --state "$RUNNER_TEMP/config-publish.json"
 
       - name: Run sync script
+        if: steps.previous.outputs.cache-hit != 'true'
         run: python3 .github/scripts/sync-config.py
 
       - name: Validate before publishing
+        if: steps.previous.outputs.cache-hit != 'true'
         run: python3 .github/scripts/validate.py
 
       - name: Validate sing-box config before publishing
+        if: steps.previous.outputs.cache-hit != 'true'
         run: sing-box check -c sing-box/config.json
 
       - name: Publish validated configurations
+        if: steps.previous.outputs.cache-hit != 'true'
         run: >-
           python3 .github/scripts/publish-generated.py publish
           --state "$RUNNER_TEMP/config-publish.json"

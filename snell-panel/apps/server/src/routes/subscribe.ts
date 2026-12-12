@@ -8,7 +8,7 @@ import { nodes } from "../db/schema";
 import type { AppEnv } from "../env";
 import { extractToken, safeEqual } from "../middleware/auth";
 import { getSubscribeToken } from "../lib/settings";
-import { renderSubscription } from "../lib/subscription";
+import { subscriptionResult } from "../lib/subscription";
 
 const router = new Hono<AppEnv>();
 
@@ -44,7 +44,12 @@ router.get("/", async (c) => {
   const db = c.get("db");
   const rows = await db.select().from(nodes).where(and(...predicates)).orderBy(nodes.id);
 
-  return c.text(renderSubscription(rows, { format, via, showFlag }));
+  const result = subscriptionResult(rows, { format, via, showFlag });
+  c.header("X-Subscription-Incompatible", String(result.incompatible));
+  if (result.incompatible && !result.count) {
+    return c.json({ error: "No compatible nodes for this subscription format" }, 422);
+  }
+  return c.text(result.body);
 });
 
 function parseFormat(

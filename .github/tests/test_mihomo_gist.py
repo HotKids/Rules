@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 import sys
@@ -20,6 +21,26 @@ sys.path.insert(0, str(SCRIPTS))
 SPEC = importlib.util.spec_from_file_location('publish_mihomo_gist', SCRIPTS / 'publish-mihomo-gist.py')
 publisher = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(publisher)
+
+
+class CoreCheckTests(unittest.TestCase):
+    def test_offline_validation_omits_remote_sources_secrets_and_core_output(self):
+        inputs = []
+
+        def inspect(command, **kwargs):
+            inputs.append(Path(command[-1]).read_text())
+            raise RuntimeError('private-url')
+        with patch.object(publisher.subprocess, 'run', side_effect=inspect) as run:
+            with self.assertRaises(publisher.PublishError) as error:
+                publisher._check_mihomo('proxies: []\nproxy-groups: [{name: 🔰 Proxy}]\nproxy-providers: {A: {type: http, url: private-url}}')
+            run.assert_called_once()
+            self.assertNotIn('GIST_TOKEN', run.call_args.kwargs['env'])
+            self.assertEqual(run.call_args.kwargs['stdout'], subprocess.DEVNULL)
+            self.assertEqual(run.call_args.kwargs['stderr'], subprocess.DEVNULL)
+            self.assertEqual(len(inputs), 1)
+            self.assertNotIn('private-url', inputs[0])
+            self.assertIn('🔰 Proxy', inputs[0])
+            self.assertNotIn('private-url', str(error.exception))
 
 
 class PrivateGistTests(unittest.TestCase):
@@ -56,6 +77,10 @@ class PrivateGistTests(unittest.TestCase):
         environment = patch.dict(os.environ, {'MIHOMO_GIST_ID': 'a' * 32, 'GIST_TOKEN': 'dummy-test-token'})
         environment.start()
         self.addCleanup(environment.stop)
+        if not shutil.which('mihomo'):
+            core = patch.object(publisher, '_check_mihomo')
+            core.start()
+            self.addCleanup(core.stop)
         self.real_push = publisher._push_files
         git_push = patch.object(publisher, '_push_files', return_value=True)
         self.push = git_push.start()

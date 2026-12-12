@@ -260,7 +260,10 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
     # 模块名 -> {原始 key -> 带前缀 key}，用于将上游 {{{key}}} 占位符同步改名
     module_arg_key_renames: dict[str, dict[str, str]] = {}
 
-    for url, alias in url_alias_list:
+    # Validate uniqueness before using upstream titles as section keys.
+    # Refer to row numbers only so failures cannot disclose private source URLs.
+    titles, controls = {}, {}
+    for row, (url, alias) in enumerate(url_alias_list, 1):
         text = results.get(url)
         if not text:
             raise ValueError(f"模块来源为空，中止聚合: {url}")
@@ -269,8 +272,10 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
                    for lines in parsed["sections"].values() for line in lines):
             raise ValueError(f"模块缺少有效内容，中止聚合: {url}")
         name = parsed["meta"].get("name", url)
-        if name not in ordered_modules:
-            ordered_modules.append(name)
+        if name in titles:
+            raise ValueError(f"模块名称重复（第 {titles[name]}、{row} 项），中止聚合")
+        titles[name] = row
+        ordered_modules.append(name)
         if alias:
             display = name.replace("去广告", "").strip() or alias
             name_to_alias[name] = alias
@@ -302,6 +307,11 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
                 module_arg_key_renames[name] = renames
                 mod_arg_list = [(prefix + k, prefix + entry) for k, entry in mod_arg_list]
             module_args[name] = mod_arg_list
+        keys = ([name_to_display[name]] if alias else []) + [k for k, _ in mod_arg_list]
+        for key in keys:
+            if key in controls:
+                raise ValueError(f"模块参数重复（第 {controls[key]}、{row} 项），中止聚合")
+            controls[key] = row
         for desc_entry in parsed["meta"].get("arguments-desc", "").split("\n"):
             desc_entry = desc_entry.strip()
             if not desc_entry:

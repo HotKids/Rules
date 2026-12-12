@@ -1,14 +1,14 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.3 (2026-12-09)
+ * @version 6.5.4 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.4 (2026-12-12)
+ *   日志跟随 IP 打码。Surge 校验出口地址族，事件缓存到期或切换数据源时重新检测，同一网络静默刷新。
  * - 6.5.3 (2026-12-09)
  *   Surge 代理策略只取出口探测请求的策略，不再被走直连的本地 IP 地区查询误报为 DIRECT；拿到出口 IP 后立即读取。
  * - 6.5.2 (2026-12-03)
  *   rDNS 部分打码时只显示域名后缀，完全隐藏时省略整行，适用于 Surge 和 Stash。
  *   本地地区自动模式仅在中国大陆使用国内来源，港澳台及海外跟随出口地区和运营商来源。
- * - 6.5.1 (2026-12-02)
- *   Surge 核验 IPPure 的出口地址和卡片字段，错误或不完整结果继续回退；修复打码后的 rDNS 与日志显示。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -61,7 +61,7 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.3",
+  VERSION: "6.5.4",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -139,7 +139,7 @@ class IPLog {
     let text;
     try { text = values.map(value => IPLog.text(value)).join(" "); }
     catch { text = "[ip-security] 日志内容无法格式化"; }
-    if (args.maskIP === 2) text = redactAddresses(text, 2);
+    if (logMask) text = redactAddresses(text, logMask);
     if (!isStash || args.log !== "shared" || args.task === "logs") {
       IPLog.native(text);
       return;
@@ -183,7 +183,7 @@ class IPLog {
     }
     pending.sort((a, b) => a.time - b.time || a.id.localeCompare(b.id));
     for (const entry of pending) {
-      IPLog.native(`[${new Date(entry.time).toISOString()}][${entry.scope}] ${entry.text}`);
+      IPLog.native(`[${new Date(entry.time).toISOString()}][${entry.scope}] ${logMask ? redactAddresses(entry.text, logMask) : entry.text}`);
     }
     for (const queue of queues) {
       try {
@@ -269,6 +269,7 @@ function parseArguments() {
 }
 
 const args = parseArguments();
+let logMask = args.maskIP;
 
 // 固定文案仅在显示阶段本地化；原始数据、内部枚举和缓存不翻译。
 // Traditional geographic display data, derived from opencc-data@1.4.2.
@@ -1088,7 +1089,7 @@ async function getRiskScore(ip) {
           typeof c.score === "number" && Number.isFinite(c.score) && c.score >= 0 && c.score <= 100 &&
           ["IPQS", "ProxyCheck", "IPPure", "Scamalytics"].includes(c.source)) {
         IPLog.log("风险评分命中缓存: " + c.score + "% (" + c.source + ")，已缓存 " + age + "s");
-        return { score: c.score, source: c.source };
+        return { score: c.score, source: c.source, ts: c.ts };
       }
     } catch (e) {}
   }
@@ -1178,7 +1179,7 @@ async function getIPType(ip) {
           complete(c.ipType, c.ipSrc)) {
         IPLog.log("IP 类型命中缓存: " + c.ipType + " | " + c.ipSrc + "，已缓存 " + age + "s");
         IPLog.log("IPPure 地址族: 本次命中已核对目标 IP 的类型缓存");
-        return { ipType: c.ipType, ipSrc: c.ipSrc };
+        return { ipType: c.ipType, ipSrc: c.ipSrc, ts: c.ts };
       }
     } catch (e) {}
   }
@@ -1289,13 +1290,19 @@ async function getTrafficStats() {
 
 // ==================== IP 获取 ====================
 // Cloudflare cdn-cgi/trace 纯文本响应（ip=x.x.x.x\nloc=US\n…）→ 对象
-function parseTrace(text) {
+function probeAddress(value, ipv6) {
+  const ip = stashCacheIP(value);
+  return ip && ip.includes(":") === ipv6 ? ip : null;
+}
+
+function parseTrace(text, ipv6) {
   if (!text || typeof text !== "string" || !text.includes("ip=")) return null;
   const o = {};
   text.trim().split("\n").forEach(l => {
     const i = l.indexOf("=");
     if (i > 0) o[l.slice(0, i)] = l.slice(i + 1);
   });
+  o.ip = probeAddress(o.ip, ipv6);
   return o.ip ? o : null;
 }
 
@@ -1345,11 +1352,12 @@ async function fetchOutbound4() {
   if (isStash) {
     return _stashOutbound4P || (_stashOutbound4P = probeStashOutbound4());
   }
-  const t = parseTrace(await httpRaw(CONFIG.urls.outboundTrace));
+  const t = parseTrace(await httpRaw(CONFIG.urls.outboundTrace), false);
   if (t) return { ip: t.ip, raw: { country_code: t.loc, country: t.loc } };
   IPLog.log("CF trace(v4) 失败，回落 ip.sb");
   const sb = await httpJSON(CONFIG.urls.outboundIP);
-  return sb?.ip ? { ip: sb.ip, raw: sb } : null;
+  const ip = probeAddress(sb?.ip, false);
+  return ip ? { ip, raw: sb } : null;
 }
 
 async function fetchOutbound6() {
@@ -1357,11 +1365,11 @@ async function fetchOutbound6() {
     return probeStashOutbound6();
   }
   const deadline = Date.now() + CONFIG.ipv6Timeout;
-  const t = parseTrace(await httpRaw(CONFIG.urls.outboundTrace6, null, null, deadline));
+  const t = parseTrace(await httpRaw(CONFIG.urls.outboundTrace6, null, null, deadline), true);
   if (t) return t.ip;
   IPLog.log("CF trace(v6) 失败，回落 ip.sb");
   const sb = await httpJSON(CONFIG.urls.outboundIPv6, null, null, deadline);
-  return sb?.ip || null;
+  return probeAddress(sb?.ip, true);
 }
 
 async function fetchIPs() {
@@ -1387,21 +1395,20 @@ async function fetchIPs() {
 
 // ==================== 网络变化检测 ====================
 function checkIPChange(localIP, outIP, outIPv6) {
-  if (!args.isEvent) return true;
-
-  const lastEvent = $persistentStore.read(CONFIG.storeKeys.lastEvent);
-  let lastData = {};
-  if (lastEvent) {
-    try { lastData = JSON.parse(lastEvent); } catch (e) {}
-  }
-
-  if (lastData.version === CONFIG.surgeCacheVersion && lastData.complete === true && localIP === lastData.localIP && outIP === lastData.outIP && outIPv6 === lastData.outIPv6) {
-    IPLog.log("网络信息未变化，跳过");
-    return false;
-  }
-
-  IPLog.log("网络信息已变化或上次检测未完成，重新检测");
-  return true;
+  if (!args.isEvent) return {};
+  let last;
+  try { last = JSON.parse($persistentStore.read(CONFIG.storeKeys.lastEvent) || "{}"); } catch {}
+  // 不记录凭据。自动来源随显示语言切换时沿用同一网络基线。
+  const sources = [args.riskApi, !!args.ipqsKey, args.localGeoAuto ? "auto" : args.localGeoApi,
+    args.remoteGeoAuto ? "auto" : args.remoteGeoApi, !!args.maxmindKey];
+  const same = last?.complete === true && last.version === CONFIG.surgeCacheVersion &&
+    localIP === last.localIP && outIP === last.outIP && outIPv6 === last.outIPv6;
+  const age = Math.floor(Date.now() / 1000) - last?.ts;
+  const skip = same && Number.isFinite(last.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
+    JSON.stringify(last.sources) === JSON.stringify(sources);
+  IPLog.log(skip ? "网络信息未变化，跳过" : same ? "事件缓存过期或来源变更，静默刷新" :
+    "网络信息已变化或上次检测未完成，重新检测");
+  return { skip, notify: !same, sources };
 }
 
 // Stash 通知专用上下文：不读取/写入节点测试卡片的记录。
@@ -1837,6 +1844,27 @@ async function runStashTile() {
     if (isStash) IPLog.log("请求线路：本地 DIRECT；出口 " + (args.proxy ? "使用参数指定的策略" : "遵循当前分流（长按测试时使用所选节点）"));
     if (isStash) return args.task === "monitor" ? await runStashMonitor() : await runStashTile();
 
+    // 探测前确定日志与面板打码级别，成功后才保存切换状态。
+    let lastRunTime, toggled = false;
+    const maskStored = parseInt($persistentStore.read(CONFIG.storeKeys.maskToggle), 10);
+    let maskMode = args.maskIP === 2 ? 2 : (Number.isInteger(maskStored) ? maskStored : args.maskIP);
+    if (args.maskIP !== 2 && !args.isEvent) {
+      const now = Math.floor(Date.now() / 1000);
+      const lastRun = parseInt($persistentStore.read(CONFIG.storeKeys.lastRun), 10) || 0;
+      lastRunTime = now;
+      const elapsed = now - lastRun;
+      const interval = args.panelInterval; // 需与 [Panel] update-interval 一致，经 panel_interval 参数传入（默认 600）
+      const tolerance = 15;
+      const remainder = elapsed % interval;
+      const isAutoRefresh = lastRun > 0 && elapsed > tolerance
+        && (remainder <= tolerance || remainder >= interval - tolerance);
+      if (lastRun > 0 && !isAutoRefresh) {
+        maskMode = maskMode === 1 ? 0 : 1;
+        toggled = true;
+      }
+    }
+    logMask = Math.max(args.maskIP, maskMode, maskStored === 1 ? 1 : 0);
+
     // 1. EVENT 触发时延迟等待网络稳定
     if (args.isEvent && args.eventDelay > 0) {
       IPLog.log("等待网络稳定 " + args.eventDelay + " 秒");
@@ -1855,7 +1883,8 @@ async function runStashTile() {
       (outIPv6 ? maskIP(outIPv6, args.maskIP) : "未探测到"));
 
     // 3. EVENT 模式下检查 IP 是否变化
-    if (!checkIPChange(localIP, outIP, outIPv6)) {
+    const event = checkIPChange(localIP, outIP, outIPv6);
+    if (event.skip) {
       return done({});
     }
 
@@ -1936,35 +1965,22 @@ async function runStashTile() {
     const riskResult = riskText(riskInfo.score);
     const { ipType, ipSrc } = ipTypeResult;
 
-    // 5. IP 打码：mask_ip=2 锁定全隐藏；0/1 手动点击切换
-    const maskStored = parseInt($persistentStore.read(CONFIG.storeKeys.maskToggle), 10);
-    let maskMode = args.maskIP === 2 ? 2 : (Number.isInteger(maskStored) ? maskStored : args.maskIP);
-    if (args.maskIP !== 2 && !args.isEvent) {
-      const now = Math.floor(Date.now() / 1000);
-      const lastRun = parseInt($persistentStore.read(CONFIG.storeKeys.lastRun), 10) || 0;
-      $persistentStore.write(String(now), CONFIG.storeKeys.lastRun);
-      const elapsed = now - lastRun;
-      const interval = args.panelInterval; // 需与 [Panel] update-interval 一致，经 panel_interval 参数传入（默认 600）
-      const tolerance = 15;
-      const remainder = elapsed % interval;
-      const isAutoRefresh = lastRun > 0 && elapsed > tolerance
-        && (remainder <= tolerance || remainder >= interval - tolerance);
-      if (lastRun > 0 && !isAutoRefresh) {
-        maskMode = maskMode === 1 ? 0 : 1;
-        $persistentStore.write(String(maskMode), CONFIG.storeKeys.maskToggle);
-      }
-    }
-    const logReverseDNS = displayReverseDNS(reverseDNS, Math.max(args.maskIP, maskMode));
+    if (lastRunTime !== undefined) $persistentStore.write(String(lastRunTime), CONFIG.storeKeys.lastRun);
+    if (toggled) $persistentStore.write(String(maskMode), CONFIG.storeKeys.maskToggle);
+    const logReverseDNS = displayReverseDNS(reverseDNS, logMask);
     if (logReverseDNS) IPLog.log("反向 DNS: " + logReverseDNS);
     const context = { localScope, localCountry, maskMode, policy, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, dnsLeak: dnsLeakResult, reverseDNS, traffic: trafficResult };
 
     if (finished) return;
     if (args.isEvent) {
-      sendNetworkChangeNotification(context);
+      if (event.notify) sendNetworkChangeNotification(context);
       // 类型 / 来源或评分未知时不能记为已完成，否则相同 IP 的下次事件无法重试。
       if (!_ippureCardFailed && typeof riskInfo.score === "number" && Number.isFinite(riskInfo.score) && riskInfo.score >= 0 && riskInfo.score <= 100 &&
           ["住宅 IP", "机房 IP"].includes(ipType) && ["广播 IP", "原生 IP"].includes(ipSrc)) {
-        $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, localIP, outIP, outIPv6, complete: true }), CONFIG.storeKeys.lastEvent);
+        const now = Math.floor(Date.now() / 1000);
+        const ts = Math.min(riskInfo.ts ?? now, ipTypeResult.ts ?? now);
+        $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, localIP, outIP, outIPv6,
+          ts, sources: event.sources, complete: true }), CONFIG.storeKeys.lastEvent);
       } else {
         IPLog.log("风险评分、类型或来源未确认，不保存事件完成记录，下次事件重新检测");
       }

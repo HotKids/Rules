@@ -89,7 +89,7 @@ class StashGistTests(unittest.TestCase):
             'headers': {'Authorization': ['Bearer test-only']}})
 
     def test_merged_node_secrets_keep_spelling_without_changing_typed_fields(self):
-        source = ('defaults: &base {type: snell, port: &port 443, psk: 000123, udp: true}\n'
+        source = ('defaults: &base {type: snell, server: example.invalid, port: &port 443, psk: 000123, udp: true}\n'
                   'proxies:\n  - {<<: *base, name: alpha}\n'
                   '  - {<<: *base, name: beta, psk: on}\n'
                   '  - {<<: *base, name: gamma, psk: *port}\n')
@@ -98,6 +98,14 @@ class StashGistTests(unittest.TestCase):
         for node in nodes:
             self.assertEqual(node['port'], 443)
             self.assertIs(node['udp'], True)
+
+    def test_rejects_incomplete_snell_in_top_level_and_inline_nodes(self):
+        for field in ('server', 'port', 'psk'):
+            node = self.nodes[0].copy()
+            del node[field]
+            for source in ({'proxies': [node]}, {'proxy-providers': {'A': {'type': 'inline', 'payload': [node]}}}):
+                with self.assertRaises(ValueError):
+                    renderer.render(self.base, yaml.safe_dump(source))
 
     def test_unresolved_or_cyclic_dependencies_are_rejected(self):
         first, second = self.nodes
@@ -120,7 +128,7 @@ class StashGistTests(unittest.TestCase):
             renderer.render(base.replace('^JP', '^HK'), yaml.safe_dump({'proxies': nodes}))
         for option in ('exclude-filter: "^SG`^HK"', 'exclude-type: "Shadowsocks|VMess"'):
             filtered = base.replace('filter: "^JP"', option)
-            nodes[0]['type'] = 'ss'
+            nodes[0].update(type='ss', cipher='aes-128-gcm', password='test')
             result = renderer.render(filtered, yaml.safe_dump({'proxies': nodes}))
             self.assertEqual(yaml.safe_load(result)['proxy-groups'], yaml.safe_load(filtered)['proxy-groups'])
 

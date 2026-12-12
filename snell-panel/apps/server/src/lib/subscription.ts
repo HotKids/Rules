@@ -16,6 +16,11 @@ export interface SubscriptionOptions {
 
 /** Render active nodes into a subscription document for the given format. */
 export function renderSubscription(nodes: NodeRow[], opts: SubscriptionOptions): string {
+  return subscriptionResult(nodes, opts).body;
+}
+
+export function subscriptionResult(nodes: NodeRow[], opts: SubscriptionOptions) {
+  let incompatible = 0;
   // Relay (underlying-proxy / dialer-proxy) is a Surge-only concept, so drop
   // `via` for the other formats — no relay is emitted for Shadowrocket/Mihomo.
   const o: SubscriptionOptions =
@@ -25,12 +30,22 @@ export function renderSubscription(nodes: NodeRow[], opts: SubscriptionOptions):
     // Skip disabled nodes and nodes not yet registered (no ip/port/psk).
     if (!n.enabled) continue;
     if (!n.ip || !n.port || !n.psk) continue;
+    // Never label a v6 server as v5. The pinned sing-box has no Snell outbound.
+    if (nodeProtocol(n) === "snell" && (o.format === "sing-box" ||
+        ((o.format === "mihomo" || o.format === "mihomo-provider") && n.version === "6"))) {
+      incompatible++;
+      continue;
+    }
     const name = composeNodeName(n, o);
     lines.push(formatLine(n, name, o));
   }
-  if (["mihomo", "stash", "mihomo-provider"].includes(o.format)) return "proxies:\n" + lines.join("\n");
-  if (o.format === "sing-box") return JSON.stringify({ outbounds: lines.map((line) => JSON.parse(line)) }, null, 2);
-  return lines.join("\n");
+  let body = lines.join("\n");
+  if (["mihomo", "stash", "mihomo-provider"].includes(o.format)) {
+    body = lines.length ? "proxies:\n" + body : "proxies: []";
+  } else if (o.format === "sing-box") {
+    body = JSON.stringify({ outbounds: lines.map((line) => JSON.parse(line)) }, null, 2);
+  }
+  return { body, incompatible, count: lines.length };
 }
 
 function composeNodeName(n: NodeRow, opts: SubscriptionOptions): string {
@@ -127,23 +142,13 @@ function formatMihomo(n: NodeRow, name: string, via?: string): string {
 }
 
 function formatSingBox(n: NodeRow, name: string): string {
-  if (nodeProtocol(n) === "ss2022") {
-    return JSON.stringify({
-      type: "shadowsocks",
-      tag: name,
-      server: n.ip,
-      server_port: n.port,
-      method: ss2022Method(n),
-      password: n.psk,
-    });
-  }
   return JSON.stringify({
-    type: "snell",
+    type: "shadowsocks",
     tag: name,
     server: n.ip,
     server_port: n.port,
-    version: Number(n.version),
-    psk: n.psk,
+    method: ss2022Method(n),
+    password: n.psk,
   });
 }
 
