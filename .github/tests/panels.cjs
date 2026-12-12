@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '../..');
 const read = name => fs.readFileSync(path.join(root, 'Surge/Module/Scripts', name), 'utf8');
 const quiet = {log(){},error(){}};
 
-async function tile(service, response, {client="stash", argument="", store=new Map(), now, environment, scriptMeta, intercept, timers}={}) {
+async function tile(service, response, {client="stash", argument="", store=new Map(), now, environment, scriptMeta, intercept, timers, source}={}) {
   const requests = [], logs = [], notifications = [];
   let deadline;
   try {
@@ -32,7 +32,7 @@ async function tile(service, response, {client="stash", argument="", store=new M
         if(now)ctx.Date=class extends Date {static now(){return now();}};
         // 默认不提供计时器以覆盖 Android；时限测试注入虚拟时钟。
         if(timers)Object.assign(ctx,timers);
-        try {vm.runInNewContext(read('media-check.js'),ctx,{timeout:1000});} catch(e){reject(e);}
+        try {vm.runInNewContext(source || read('media-check.js'),ctx,{timeout:1000});} catch(e){reject(e);}
       }),
       new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('tile did not finish')),2000);})
     ]);
@@ -397,7 +397,7 @@ test('Generated Mihomo scripts run with both subscription variants',()=>{
 async function ipPanel({client='stash', argument='', store=new Map(), outIP='198.51.100.10',
   outIPv6=null, localIP='203.0.113.2', riskFailure=false, missingNotification=false,
   notificationThrows=false, ipFailure=false, timers=false, ippureData, dnsFailure=false,
-  scriptType='tile', intercept, now, storageThrows=false, system, virtualTimers=false, recentRequests, apiIntercept}={}) {
+  scriptType='tile', intercept, now, storageThrows=false, system, virtualTimers=false, recentRequests, apiIntercept, network}={}) {
   const requests=[], rawRequests=[], notifications=[], apiCalls=[], outputs=[], handles=[], logs=[], requestEvents=[], timerEvents=[];
   const nativeNow=Date.now.bind(Date);
   const clockStart=now===undefined?100000000:now;
@@ -468,6 +468,7 @@ async function ipPanel({client='stash', argument='', store=new Map(), outIP='198
           // No $httpAPI; no JS timers unless explicitly requested.
         } else {
           ctx.$input={purpose:'panel'};
+          if(network)ctx.$network=network;
           ctx.$httpAPI=(method,path,body,cb)=>{
             apiCalls.push(path);
             if(apiIntercept && apiIntercept(method,path,cb,{schedule,now:testNow}))return;
@@ -829,7 +830,7 @@ test('Stash limits a fallback started near the script deadline to the remaining 
     return o.url.includes('api.ipify.org');
   }});
   const fallback=r.requestEvents.find(o=>o.url.includes('api.ipify.org'));
-  assert.equal(fallback.at-r.requestEvents[0].at,19000);assert.equal(fallback.timeout,0.75);
+  assert.equal(fallback.at-r.requestEvents[0].at,19000);assert.equal(fallback.timeout,1);
   assert.equal(r.elapsed,19750);assert.equal(r.output.content,'无法获取出口 IPv4');
 });
 
@@ -1301,7 +1302,8 @@ test('Surge EVENT retries an unknown type on the same IP and deduplicates only a
   assert.equal(store.has('lastNetworkInfoEvent'),false);
   const recovered=await ipPanel(options);
   assert.ok(recovered.requests.some(o=>o.url==='https://my.ippure.com/v1/info'));
-  assert.match(recovered.notifications[0][2],/类型：住宅 IP · 原生 IP/);
+  assert.equal(recovered.notifications.length,0);
+  assert.equal(JSON.parse(store.get('ipTypeCache')).ipSrc,'原生 IP');
   assert.equal(JSON.parse(store.get('lastNetworkInfoEvent')).complete,true);
   const skipped=await ipPanel({...options,riskFailure:true});
   assert.equal(skipped.notifications.length,0);
@@ -1319,7 +1321,8 @@ test('Surge EVENT retries an unknown risk score even when its IP type is complet
   assert.equal(store.has('lastNetworkInfoEvent'),false);
   const recovered=await ipPanel(options);
   assert.ok(recovered.requests.some(o=>o.url.includes('proxycheck')));
-  assert.match(recovered.notifications[0][2],/风控：12% 极度纯净/);
+  assert.equal(recovered.notifications.length,0);
+  assert.equal(JSON.parse(store.get('riskScoreCache')).score,12);
   assert.equal(JSON.parse(store.get('lastNetworkInfoEvent')).complete,true);
 });
 
@@ -1351,13 +1354,13 @@ test('Surge EVENT failures on a changed IP preserve the last successful event ba
   assert.equal(JSON.parse(store.get('lastNetworkInfoEvent')).complete,true);
 });
 
-test('Surge EVENT watchdog completion cannot save a baseline for an unfinished IPPure probe',async()=>{
+test('Surge EVENT missing IPPure responses do not block retries or save a complete baseline',async()=>{
   const store=new Map();
   const options={client:'surge',argument:'TYPE=EVENT&event_delay=0.001',virtualTimers:true,store};
   const timedOut=await ipPanel({...options,intercept(o){
     if(o.url==='https://my.ippure.com/v1/info') return true;
   }});
-  assert.equal(timedOut.output.title,'检测超时');
+  assert.ok(timedOut.elapsed<10000);assert.equal(timedOut.notifications.length,1);
   assert.equal(store.has('lastNetworkInfoEvent'),false);
   const recovered=await ipPanel(options);
   assert.ok(recovered.requests.some(o=>o.url.includes('ippure')));
@@ -1564,7 +1567,7 @@ test('Gemini original flags, explicit regional restrictions and unknown response
     [{body:'45631641,null,true ,2,1,200,"USA"'},'US'],
     [{body:'45617354,null,true'},'OK'],
     [{body:'not available in your country'},'NO'],
-    [{status:429,body:'not available in your country'},'NO'],
+    [{status:429,body:'not available in your country'},'ER'],
     [{body:'45631641,null,false 45617354,null,false ,2,1,200,"SGP"'},'SG'],
     [{body:',2,1,200,"SGP"'},'SG'],
     [{body:'<title>Just a moment...</title>45631641,null,true'},'ER'],
@@ -2162,12 +2165,13 @@ test('YouTube uses one normal request and can recover a failed primary probe',as
 test('Meta AI shows legal redirect region and tolerates a failed optional lookup',async()=>{
   for(const legal of [{url:'https://www.meta.com/sg/legal/',body:'Legal'},
     {body:'<link rel="canonical" href="https://www.meta.com/sg/legal/">'}]) {
-    const r=await tile('metaai',o=>o.url.endsWith('/ajax')?{status:404,body:'Not found'}:legal);
+    const r=await tile('metaai',o=>o.url.endsWith('/ajax')?pixelResponses['meta-ajax']:legal);
     assert.equal(r.output.title,'Meta AI');assert.equal(r.output.content,'SG');assert.equal(r.output.backgroundColor,'#0866FF');
     assert.equal(r.requests[1].timeout,1);
   }
   const failed=await tile('metaai',o=>o.url.endsWith('/ajax')?{status:400,body:'Bad request'}:{error:'Timeout'});
-  assert.equal(failed.output.content,'OK');
+  assert.equal(failed.output.content,'TO');
+  assert.equal(failed.requests[1].url,'https://www.meta.ai/');
 });
 test('Meta AI home fallback requires evidence and distinguishes blocked/rate-limited pages',async()=>{
   for(const [home,expected] of [[{body:'KadabraRootContainer "code":"en_US"'},'US'],
@@ -3183,7 +3187,7 @@ test('Optional Stash control API separates route predictions from measured IP an
     assert.equal(o.headers.Authorization,'Bearer '+secret);
     assert.equal(o.headers['X-Stash-Selected-Proxy'],'DIRECT');
     assert.equal(o['auto-cookie'],false);assert.equal(o['auto-redirect'],false);
-    assert.ok(o.timeout<=1.5);
+    assert.ok(Number.isInteger(o.timeout)&&o.timeout>0&&o.timeout<=2);
     const pathname=new URL(o.url).pathname;
     cb(null,{status:200},JSON.stringify(pathname==='/connections'?{uploadTotal:1024,downloadTotal:2048}:
       pathname==='/rules/match'?{outbound:'HK Node',chain:['Proxy','HK Node']}:{server:'192.0.2.100'}));
@@ -3373,7 +3377,8 @@ test('Surge local GeoIP never-callback requests stop at 500ms and leave ordinary
     apiIntercept(method,p){return p.startsWith('/v1/geoip?');}});
   assert.notEqual(r.output.title,'检测超时');assert.notEqual(r.output.title,'检测异常');
   assert.ok(r.elapsed<=1000,r.elapsed);
-  assert.equal(r.timerEvents.filter(e=>e.delay===500).length,3);
+  assert.equal(r.apiCalls.filter(path=>path.startsWith('/v1/geoip?')).length,3);
+  assert.equal(r.elapsed,500);
   assert.match(r.output.content,/IP 类型：住宅 IP \| 原生 IP/);
 });
 
@@ -3458,4 +3463,163 @@ test('Surge refreshes stale or changed EVENT sources without a second notificati
   const refresh=await run(49,'proxycheck');
   assert.ok(refresh.requests.some(o=>o.url.includes('proxycheck')));
   assert.equal(refresh.notifications.length,0);
+});
+
+test('Stash Windows uses integer native timeouts and preserves millisecond JS deadlines',async()=>{
+  const r=await ipPanel({system:'Windows',virtualTimers:true,argument:'tile=summary'+stashForm(stashAPIDefaults),
+    intercept(o,cb) {
+      if(o.timeout!==undefined && (!Number.isInteger(o.timeout)||o.timeout<=0)) {
+        cb('invalid type: floating point, expected u64');return true;
+      }
+      if(localAPI(o.url)){cb(null,{status:200},'{"uploadTotal":22,"downloadTotal":400}');return true;}
+    }});
+  assert.ok(r.requests.every(o=>o.timeout===undefined||Number.isInteger(o.timeout)&&o.timeout>0));
+  assert.match(r.output.content,/DNS 解析器：203\.0\.113\.53/);
+  assert.match(r.output.content,/本机累计流量/);
+  const slow=await ipPanel({system:'Windows',virtualTimers:true,argument:'tile=summary',
+    intercept:o=>o.url.includes('edns.')||o.url.includes('api.ip.sb/geoip/')});
+  assert.equal(slow.elapsed,2500);
+  assert.match(slow.output.content,/DNS 解析器：查询失败/);
+});
+
+test('Surge optional lookups can lose callbacks without losing the entire panel',async()=>{
+  for(const target of ['/v1/traffic','/v1/requests/recent','edns.','/v1/card','/v1/info','192.0.2.1']) {
+    const r=await ipPanel({client:'surge',virtualTimers:true,
+      ippureData:target==='/v1/card'?{ip:'198.51.100.10'}:undefined,
+      apiIntercept:(m,path)=>path===target,intercept:o=>o.url.includes(target)});
+    assert.ok(r.elapsed<10000,target);
+    assert.match(r.output.content,/出口 IP：198\.51\.100\.10/,target);
+    if(target==='/v1/traffic')assert.doesNotMatch(r.output.content,/流量统计/);
+    if(target==='edns.')assert.match(r.output.content,/DNS 检测：检测失败/);
+  }
+});
+
+test('Surge DNS and entrance queries overlap after policy discovery',async()=>{
+  const r=await ipPanel({client:'surge',virtualTimers:true,intercept(o,cb,{schedule}){
+    if(o.url.includes('edns.')||o.url.includes('192.0.2.1')){
+      schedule(()=>cb(null,{status:503},''),400);return true;
+    }
+  }});
+  const starts=r.requestEvents.filter(e=>/edns\.|192\.0\.2\.1/.test(e.url)).map(e=>e.at);
+  assert.equal(starts.length,3);assert.equal(new Set(starts).size,1);assert.equal(r.elapsed,400);
+});
+test('Surge traffic selects active physical interfaces independently of key order',async()=>{
+  const entries=[['lo0',{in:99999}],['198.18.0.1',{in:88888,inCurrentSpeed:998}],
+    ['utun1',{in:33333,inCurrentSpeed:999}],['en0',{in:8000}],['pdp_ip0',{in:2048,out:1024,inCurrentSpeed:7}]];
+  for(const order of [entries,[...entries].reverse()]){
+    const r=await ipPanel({client:'surge',virtualTimers:true,apiIntercept(m,path,cb){
+      if(path==='/v1/traffic'){cb({interface:Object.fromEntries(order)});return true;}
+    }});
+    assert.match(r.output.content,/流量统计：↑ 1 KB  ↓ 2 KB/);
+  }
+});
+test('DNS requires a valid resolver IP and never infers a leak verdict from geography',async()=>{
+  for(const dns of [{},{ip:'999.1.1.1'},{ip:'0:0:0:0:0:0:0:0'},{ip:'203.0.113.53',geo:'China - Example DNS'},{ip:'2001:db8::1',geo:'Japan - Example DNS'}]) {
+    const r=await ipPanel({client:'surge',virtualTimers:true,intercept(o,cb){
+      if(o.url.includes('edns.')){cb(null,{status:200},JSON.stringify({dns}));return true;}
+    }});
+    assert.match(r.output.content,dns.geo?/DNS 解析器：.*Example DNS/:/DNS 检测：检测失败/);
+    assert.doesNotMatch(r.output.content,/泄露/);
+  }
+});
+test('Surge incomplete events retry silently, including a switch back to the last complete IP',async()=>{
+  const store=new Map(),run=(outIP,riskFailure)=>ipPanel({client:'surge',store,virtualTimers:true,outIP,riskFailure,argument:'TYPE=EVENT&event_delay=0.001'});
+  await run('198.51.100.10',false);
+  assert.equal((await run('198.51.100.11',true)).notifications.length,1);
+  const again=await run('198.51.100.11',true);
+  assert.equal(again.notifications.length,0);
+  assert.ok(again.requests.some(o=>o.url.includes('ippure')));
+  assert.equal((await run('198.51.100.10',false)).notifications.length,1);
+});
+
+test('Media monitor preserves known regions on generic OK while still reporting a real region change',async()=>{
+  const store=new Map(),run=region=>tile('monitor',o=>!o.url.includes('claude.ai')?{status:503}:
+    o.url.endsWith('/trace')?(region?{body:'loc='+region}:{error:'Timeout'}):{body:'<title>Claude</title>'},
+    {store,argument:'mode=home&notify=true',scriptMeta:{type:'cron'}});
+  for(const region of ['US','','US',''])assert.equal((await run(region)).notifications.length,0);
+  assert.match((await run('SG')).notifications[0][2],/Claude 区域变化 US → SG/);
+});
+test('Media probes never count an unresolved redirect or a generic Meta error as available',async()=>{
+  for(const service of ['chatgpt','claude','metaai']) {
+    const r=await tile(service,{status:302,headers:{Location:'https://example.org/'},body:'<html>Redirect</html>'});
+    assert.equal(r.output.content,'ER');
+  }
+  for(const status of [400,404])assert.equal((await tile('metaai',{status,body:'Not found'})).output.content,'ER');
+});
+test('Rate limited probes stop without retrying or parsing denial text',async()=>{
+  for(const service of ['youtube','tiktok','netflix','spotify','metaai','gemini']){
+    const r=await tile(service,{status:429,body:'Oh no! Premium is not available in your country'});
+    assert.equal(r.output.content,'ER',service);assert.equal(r.requests.length,1,service);
+  }
+});
+test('Netflix malformed price tables cannot replace usable data or extend its TTL',async()=>{
+  const key='stash_media_check_nf_prices_v1';
+  const row={country_code:'HK',currency:'HKD',plans:[{name:'premium',price:118}]};
+  const old=JSON.stringify({ts:1,body:JSON.stringify([row])}),store=new Map([[key,old]]);
+  for(const prices of [[],{},[null],[row,null],[row,{...row,currency:'TWD'}],[{...row,country_code:['HK']}],[{...row,currency:''}],[{...row,plans:[{name:'premium',price:null}]}]]) {
+    const r=await tile('netflix',o=>o.url.includes('latest.json')?{body:prices}:
+      {body:'<title>Watch Example | Netflix</title> "id":"hk","countryName":"Hong Kong"'},{store,argument:'nfprice=true'});
+    assert.equal(r.output.content,'HK | 118 HKD');assert.equal(store.get(key),old);
+  }
+});
+
+test('A rejected service or optional Viu check does not discard other services or overwrite its baseline',async()=>{
+  const source=read('media-check.js').replace('static async checkClaude() {','static async checkClaude() { throw Error("fixture");')
+    .replace('static async checkViu() {','static async checkViu() { throw Error("fixture");');
+  const store=new Map([['mediaCheckNotifyState',JSON.stringify({Claude:'1:SG',Viu:'1:HK'})]]);
+  const r=await tile('all',o=>o.url.includes('spotify')?{body:spotifyConfig('US')}:{status:503},
+    {client:'surge',argument:'viu=true&notify=true',source,store});
+  assert.match(r.output.content,/Claude\s+➟ ER/);
+  assert.match(r.output.content,/Spotify\s+➟ US/);
+  assert.doesNotMatch(r.output.content,/Viu/);
+  assert.equal(r.notifications.length,0);
+  assert.deepEqual(JSON.parse(store.get('mediaCheckNotifyState')),{Claude:'1:SG',Viu:'1:HK',Spotify:'1:US'});
+});
+
+test('Meta AJAX errors require independent Meta AI home evidence',async()=>{
+  for(const status of [400,404]){
+    const r=await tile('metaai',o=>o.url.endsWith('/ajax')?{status,body:'Not found'}:
+      {body:'KadabraRootContainer "code":"en_US"'});
+    assert.equal(r.output.content,'US');
+    assert.equal(r.requests[1].url,'https://www.meta.ai/');
+  }
+});
+test('Stash iOS stops at a rate-limited Gemini page even with a key and anonymous fallback',async()=>{
+  const r=await tile('gemini',{status:429,body:'not available in your country'},
+    {environment:stashIOS,argument:'geminiapikey=fixture'});
+  assert.equal(r.output.content,'ER');assert.equal(r.requests.length,1);
+});
+test('Netflix refresh repairs a fresh but invalid cache and reuses good prices on both clients',async()=>{
+  for(const client of ['stash','surge']){
+    const key=client==='stash'?'stash_media_check_nf_prices_v1':'media_check_nf_prices';
+    const store=new Map([[key,JSON.stringify({ts:100,body:'[]'})]]);
+    const response=o=>o.url.includes('latest.json')?{body:[{country_code:'HK',currency:'HKD',plans:[{name:'premium',price:118}]}]}:
+      o.url.includes('netflix.com')?{body:'<title>Watch Example</title> "id":"hk","countryName":"Hong Kong"'}:{status:503};
+    for(const time of [101,102]){
+      const r=await tile('netflix',response,{client,store,now:()=>time,argument:'nfprice=true'});
+      assert.match(r.output.content,/HK \| 118 HKD/);
+      assert.equal(r.requests.filter(o=>o.url.includes('latest.json')).length,time===101?1:0);
+    }
+  }
+});
+
+test('Surge gives the active primary interface priority over secondary interface counters',async()=>{
+  const r=await ipPanel({client:'surge',virtualTimers:true,network:{v4:{primaryInterface:'en0'}},apiIntercept(m,path,cb){
+    if(path!=='/v1/traffic')return;
+    cb({interface:{en0:{in:2048,out:1024},pdp_ip0:{in:999999,inCurrentSpeed:300}}});return true;
+  }});
+  assert.match(r.output.content,/流量统计：↑ 1 KB  ↓ 2 KB/);
+});
+test('Surge retries a failed notification without consuming the change or notifying twice',async()=>{
+  const store=new Map(),run=notificationThrows=>ipPanel({client:'surge',store,virtualTimers:true,notificationThrows,argument:'TYPE=EVENT&event_delay=0.001'});
+  assert.equal((await run(true)).notifications.length,0);
+  assert.equal(store.has('ipSecurityLastNotified'),false);
+  assert.equal((await run(false)).notifications.length,1);
+  assert.equal((await run(false)).notifications.length,0);
+});
+
+test('Gemini anonymous reply rate limiting cannot turn an inconclusive homepage into a region denial',async()=>{
+  const r=await tile('gemini',o=>o.url.includes('/_/')?{status:429,body:'too many requests'}:{body:'unrecognized home'},
+    {environment:stashIOS});
+  assert.equal(r.output.content,'ER');
 });

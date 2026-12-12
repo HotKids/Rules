@@ -7,7 +7,7 @@
 # lang 默认 zh-Hans，可选 zh-Hant / en；界面文字与 auto 默认地理来源随语言切换。
 # 本地 auto 仅对中国大陆 IP 使用本地地区来源，其余地址按 remote_geoapi 查询。
 # local_geoapi / remote_geoapi 默认 auto，显式指定来源优先，失败后尝试其余来源；运营商优先 ipinfo。
-# 首页补充 DNS 解析器与 rDNS；DNS 查询最多等待 1.5 秒，rDNS 复用运营商查询。
+# 首页补充 DNS 解析器与 rDNS；DNS 查询等待 1.5 秒，无脚本计时器时由客户端按 2 秒超时处理。rDNS 复用运营商查询。
 # 免密钥数据源、打码、旗帜参数取 Surge 默认值；Stash 不使用 IPQS/MaxMind，凭据不随源文件同步。
 # 风险评分及 IP 类型仅取自 IPPure /v1/info，保留同一 IP 的有效缓存。
 # notify 默认值用于定时任务，卡片保持关闭通知；event_delay 和点击切换打码仅适用于 Surge。

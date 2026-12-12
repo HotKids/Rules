@@ -1,16 +1,14 @@
 /**
  * 流媒体与 AI 服务检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 2.3.2 (2026-12-12)
+ * @version 2.3.3 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 2.3.3 (2026-12-12)
+ *   隔离单项异常，限流时停止重试，收紧重定向和 Meta AI 判据。
+ *   地区暂缺时保留通知基线，校验 Netflix 价格表后再更新缓存。
  * - 2.3.2 (2026-12-12)
  *   Stash 的 ChatGPT 和 Claude 地区探针改用 5 秒整数超时，修复 Windows 拒绝小数参数导致的 ER。
  * - 2.3.1 (2026-12-02)
  *   修复 Surge 的 Viu 失效与恢复通知，面板仍仅在可用时显示 Viu。
- * - 2.3 (2026-11-09)
- *   适配 Stash 独立卡片、汇总、长按节点检测及统一日志收集；统一 NO / ER / TO 状态显示。
- *   完善 Gemini 的 Stash iOS 检测与限时匿名兜底；香港网页可用时显示 HK | API: NO。
- *   保留错误不更新通知基线的行为。
- *   修复 HBO Max 新版 geoData 与地区 Cookie 解析，保留旧页面兼容。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/media-check.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://github.com/oneclickvirt/UnlockTests/tree/main/transnation
@@ -46,7 +44,7 @@ function finishPanel({ backgroundColor, ...panel }) {
 
 // 全局配置常量
 const CONFIG = {
-  VERSION: "2.3.2",
+  VERSION: "2.3.3",
   UA: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   TIMEOUT: 8000,
   // Windows 版 Stash 要求 HTTP 超时为整数秒，Surge 保持原有时限。
@@ -176,21 +174,24 @@ function notifyUnlockChanges(services) {
   try { prev = JSON.parse($persistentStore.read(key)) || {}; } catch (e) {}
   if (!prev || typeof prev !== "object" || Array.isArray(prev)) prev = {};
   const next = { ...prev };
+  // 仅地区代码参与地区比较。OK、Premium、Web Only 等仍用于面板展示。
+  const regionOf = value => Utils.country(String(value || "").match(/^([A-Z]{2})(?:$| \|| \()/)?.[1]);
   const changes = [];
   services.forEach(s => {
     const st = s.result.status;
     if (st === STATUS.TIMEOUT || st === STATUS.ERROR) return;
     const avail = st === STATUS.OK || st === STATUS.COMING;
-    const region = s.result.region || "";
-    const cur = avail ? `1:${region}` : "0";
+    const region = regionOf(s.result.region);
     const old = prev[s.name];
-    next[s.name] = cur;
-    if (typeof old !== "string" || old === cur) return;
-    const oldAvail = old.charAt(0) === "1";
-    const oldRegion = old.slice(2);
-    if (!avail) changes.push(`🔴 ${s.name} 解锁失效`);
-    else if (!oldAvail) changes.push(`🟢 ${s.name} 已解锁${region ? `（${region}）` : ""}`);
-    else changes.push(`🔀 ${s.name} 区域变化 ${oldRegion || "?"} → ${region || "?"}`);
+    const oldAvail = typeof old === "string" && old.startsWith("1:");
+    const oldRegion = oldAvail ? regionOf(old.slice(2)) : "";
+    next[s.name] = avail ? "1:" + (region || oldRegion) : "0";
+    if (typeof old !== "string") return;
+    if (!avail && oldAvail) changes.push(`🔴 ${s.name} 解锁失效`);
+    else if (avail && !oldAvail) changes.push(`🟢 ${s.name} 已解锁${region ? `（${region}）` : ""}`);
+    else if (avail && oldRegion && region && oldRegion !== region) {
+      changes.push(`🔀 ${s.name} 区域变化 ${oldRegion} → ${region}`);
+    }
   });
   $persistentStore.write(JSON.stringify(next), key);
   if (changes.length) $notification.post("🎬 解锁状态变化", "", changes.join("\n"));
@@ -223,6 +224,7 @@ class Utils {
         if (error) {
           const failure = new Error(Utils.errorMessage(error));
           failure.phase = phase;
+          if (error.status === 429) failure.status = 429;
           MediaLog.log(`[HTTP] ${method} ${target}; 阶段=${phase}; 耗时=${Date.now() - started}ms; 错误类型=${typeof error}; ${Utils.errorDetails(error)}${phase === "callback" && typeof error === "string" ? "; 客户端未暴露底层错误链" : ""}`);
           reject(failure);
         } else {
@@ -242,7 +244,8 @@ class Utils {
         try {
           const status = Number(response && (response.status || response.statusCode));
           if (!status) return settle(new Error(response ? "Invalid Response: missing HTTP status" : "Invalid Response: missing response"), null, "response");
-          if (status >= 500) return settle(new Error(`HTTP ${status}`), null, "http");
+          // 限流页可能包含“地区不可用”等通用文案，不交给服务页解析器。
+          if (status === 429 || status >= 500) return settle(Object.assign(new Error("HTTP " + status), { status }), null, "http");
           const normalizedHeaders = {};
           Object.entries(response.headers || {}).forEach(([key, value]) => {
             normalizedHeaders[key.toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value);
@@ -338,6 +341,7 @@ class Utils {
   }
 
   static errorResult(error) {
+    if (error?.status === 429) return { ...this.createResult(STATUS.ERROR, "Error"), reason: "rate-limit" };
     const message = Utils.errorMessage(error);
     return /\btimeout\b|timed.?out|超时/i.test(message) || (/NSURLErrorDomain/.test(message) && /code=-1001\b/.test(message))
       ? this.createResult(STATUS.TIMEOUT, "Timeout")
@@ -347,9 +351,8 @@ class Utils {
 
   // HTTP 错误、限流、验证页都属于未知；只让服务专属的明确限制进入 NO。
   static responseProblem(res) {
-    if (res.status === 429) return { ...this.createResult(STATUS.ERROR, "Error"), reason: "rate-limit" };
     if (this.isChallenge(res)) return { ...this.createResult(STATUS.ERROR, "Error"), reason: "challenge" };
-    if (res.status < 200 || res.status >= 400 || !res.body.trim()) return this.createResult(STATUS.ERROR, "Error");
+    if (res.status < 200 || res.status >= 300 || !res.body.trim()) return this.createResult(STATUS.ERROR, "Error");
     return null;
   }
 
@@ -478,50 +481,44 @@ class ServiceChecker {
       : Utils.createResult(STATUS.FAIL, "NO");
   }
 
-  /**
-   * Netflix 价格表预取（与各服务检测并行发起，避免检测完成后再串行等一个 RTT）
-   * 价格表更新频率低，本地缓存 24 小时；请求失败时回退过期缓存
-   * @returns {Promise<Object|null>} 价格表 HTTP 响应（或缓存等价物）
-   */
-  static fetchNetflixPrices() {
-    const CACHE_KEY = IS_STASH ? "stash_media_check_nf_prices_v1" : "media_check_nf_prices";
-    const TTL = 86400000; // 24h
-
-    let cached = null;
+  // 仅接受有效的 Premium 价格。空表、错误页和无效缓存均不可作为新数据。
+  static netflixPrices(body) {
     try {
-      cached = JSON.parse($persistentStore.read(CACHE_KEY));
-    } catch { /* 无缓存或缓存损坏 */ }
-
-    if (cached?.body && Date.now() - cached.ts < TTL) {
-      return Promise.resolve({ status: 200, body: cached.body });
-    }
-
-    return Utils.request({ url: "https://raw.githubusercontent.com/tompec/netflix-prices/main/data/latest.json", timeout: 2000 })
-      .then(res => {
-        if (res?.status === 200 && res.body && Array.isArray(JSON.parse(res.body))) {
-          $persistentStore.write(JSON.stringify({ ts: Date.now(), body: res.body }), CACHE_KEY);
-          return res;
-        }
-        // 非 200 → 回退过期缓存
-        return cached?.body ? { status: 200, body: cached.body } : res;
-      })
-      .catch(() => (cached?.body ? { status: 200, body: cached.body } : null));
+      const rows = JSON.parse(body);
+      if (!Array.isArray(rows) || !rows.length) return null;
+      const prices = new Map();
+      for (const row of rows) {
+        if (typeof row?.country_code !== "string" || !/^[A-Z]{2}$/.test(row.country_code) ||
+            typeof row.currency !== "string" || !/^[A-Z]{3}$/.test(row.currency) ||
+            !Array.isArray(row.plans) || prices.has(row.country_code)) return null;
+        const plan = row.plans.find(p => p?.name === "premium" && Number.isFinite(p.price) && p.price > 0);
+        if (!plan) return null;
+        prices.set(row.country_code, plan.price + " " + row.currency);
+      }
+      return prices;
+    } catch { return null; }
   }
 
-  /**
-   * Netflix 价格查询（从预取的价格表中查找）
-   * @param {Promise<Object|null>} pricesPromise - fetchNetflixPrices() 返回的 Promise
-   * @param {string} region - 地区代码
-   * @returns {Promise<string>} 价格字符串
-   */
-  static async getNetflixPrice(pricesPromise, region) {
+  // 与服务检测并行，沿用原有缓存格式。上游异常时不延长过期缓存的寿命。
+  static async fetchNetflixPrices() {
+    const key = IS_STASH ? "stash_media_check_nf_prices_v1" : "media_check_nf_prices";
+    let cached;
+    try { cached = JSON.parse($persistentStore.read(key)); } catch {}
+    const previous = this.netflixPrices(cached?.body);
+    const age = Date.now() - cached?.ts;
+    if (previous && Number.isFinite(cached.ts) && age >= 0 && age < 86400000) return previous;
     try {
-      const res = await pricesPromise;
-      if (!res || res.status !== 200) return "";
-      const country = JSON.parse(res.body).find(i => i.country_code === region);
-      const plan = country?.plans?.find(p => p.name === "premium");
-      return plan ? `${plan.price} ${country.currency}` : "";
-    } catch { return ""; }
+      const res = await Utils.request({ url: "https://raw.githubusercontent.com/tompec/netflix-prices/main/data/latest.json", timeout: 2000 });
+      const fresh = res.status === 200 && this.netflixPrices(res.body);
+      if (!fresh) return previous;
+      try { $persistentStore.write(JSON.stringify({ ts: Date.now(), body: res.body }), key); } catch {}
+      return fresh;
+    } catch { return previous; }
+  }
+
+  static async getNetflixPrice(pricesPromise, region) {
+    const prices = await pricesPromise;
+    return prices?.get(region) || "";
   }
 
   /**
@@ -679,7 +676,10 @@ class ServiceChecker {
           const region = Utils.country(res.body.match(/"(?:countryCode|contentRegion|INNERTUBE_CONTEXT_GL)"\s*:\s*"([A-Z]{2})"/)?.[1]);
           return Utils.createResult(STATUS.OK, region || "Premium");
         }
-      } catch (error) { unknown = Utils.errorResult(error); }
+      } catch (error) {
+        unknown = Utils.errorResult(error);
+        if (unknown.reason === "rate-limit") return unknown;
+      }
     }
     return unknown;
   }
@@ -775,7 +775,7 @@ class ServiceChecker {
       const region = Utils.traceRegion(trace);
       // 保留原来的地区检测口径：Cloudflare 浏览器挑战不等于地区不支持。
       // 仅在 trace 确认受支持地区时回落；未知 403、限流和地区限制仍不算通过。
-      if (Utils.isChallenge(login) && login.status !== 429 && CLAUDE_REGIONS.has(region)) {
+      if ((login.status === 403 || login.status === 200) && Utils.isChallenge(login) && CLAUDE_REGIONS.has(region)) {
         MediaLog.log("Claude: browser challenge; regional result from trace (" + region + ")");
         return Utils.createResult(STATUS.OK, region);
       }
@@ -801,10 +801,11 @@ class ServiceChecker {
     // 每个请求使用剩余预算；系统暂停 JS 调度时，实际墙钟耗时仍可能超过预算。
     try {
       const primary = await this.checkGeminiPrimary(started + 2000);
+      if (primary.reason === "rate-limit") return primary;
       if (![STATUS.ERROR, STATUS.TIMEOUT].includes(primary.status) && primary.reason !== "unrecognized-homepage") return primary;
       MediaLog.log(`[Gemini v${CONFIG.VERSION}] 首页未确认（${primary.region}），启用 Stash iOS 匿名兜底；剩余预算=${Math.max(0, deadline - Date.now())}ms；免登录、免密钥，仅发送随机校验词`);
       const fallback = await this.checkGeminiAnonymous(deadline);
-      if (fallback.status === STATUS.OK) return fallback;
+      if (fallback.status === STATUS.OK || fallback.reason === "rate-limit") return fallback;
       if (fallback.status === STATUS.TIMEOUT) {
         MediaLog.log(`[Gemini v${CONFIG.VERSION}] 匿名回复超时，未确认可用`);
         return fallback;
@@ -844,6 +845,7 @@ class ServiceChecker {
         if (res.status === 200) unknown = { ...Utils.createResult(STATUS.FAIL, "NO"), reason: "unrecognized-homepage" };
       }
     } catch (error) { unknown = logError("首页", error); }
+    if (unknown.reason === "rate-limit") return unknown;
     const apiKey = (ARGS.geminiapikey || "").trim();
     if (apiKey && !["0", "null", "undefined"].includes(apiKey.toLowerCase()) && !/[{}]/.test(apiKey)) {
       const timeout = deadline === undefined ? CONFIG.TIMEOUT : deadline - Date.now();
@@ -984,12 +986,12 @@ class ServiceChecker {
       const ajax = await Utils.request({ url: "https://www.meta.ai/ajax", headers: { Accept: "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8" } });
       const parsed = parseHome(ajax);
       if (parsed.status === STATUS.FAIL || parsed.status === STATUS.OK || ["challenge", "rate-limit"].includes(parsed.reason)) return parsed;
-      // /ajax 的 400/404 和明确的 401 登录要求均属于端点协议响应，不是地区限制。
+      // 只有已核实的 401 登录要求可选查地区。普通 400/404 需回到 Meta AI 首页找可用证据。
       let authRequired = false;
       if (ajax.status === 401) {
         try { authRequired = JSON.parse(ajax.body).error === "Authentication required"; } catch (_) {}
       }
-      if (ajax.status === 400 || ajax.status === 404 || authRequired) {
+      if (authRequired) {
         let region = "";
         try {
           const legal = await Utils.request({ url: "https://www.meta.com/legal/", timeout: 1000 });
@@ -1017,7 +1019,10 @@ class ServiceChecker {
         if (issue) { unknown = issue; continue; }
         const region = Utils.country(res.body.match(/"region"\s*:\s*"([a-z]{2,3})"/i)?.[1]);
         if (res.status === 200 && region) return Utils.createResult(STATUS.OK, region);
-      } catch (error) { unknown = Utils.errorResult(error); }
+      } catch (error) {
+        unknown = Utils.errorResult(error);
+        if (unknown.reason === "rate-limit") return unknown;
+      }
     }
     return unknown;
   }
@@ -1034,7 +1039,7 @@ class ServiceChecker {
       if (res.status === 403 && /been blocked/i.test(res.body)) return Utils.createResult(STATUS.FAIL, "NO");
       const issue = Utils.responseProblem(res);
       if (issue) return issue;
-      return res.status === 200 || res.status === 302
+      return res.status === 200
         ? Utils.createResult(STATUS.OK, "OK")
         : Utils.createResult(STATUS.ERROR, "Error");
     } catch (error) { return Utils.errorResult(error); }
@@ -1142,15 +1147,18 @@ async function runServiceTile(service) {
     const pricesPromise = !monitor && args.nfprice !== "false" ? ServiceChecker.fetchNetflixPrices() : null;
     // 汇总与独立卡片共用服务表，顺序和新增服务只维护一次。
     const definitions = Object.entries(SERVICES);
-    const viuPromise = !IS_STASH && args.viu === "true" ? ServiceChecker.checkViu() : Promise.resolve(null);
-    const results = await Promise.all(definitions.map(([, definition]) => checkService(definition)));
+    // Viu 也纳入同一批异常隔离，避免单项拒绝导致整个面板丢失。
+    const checks = definitions.map(([, definition]) => checkService(definition));
+    if (!IS_STASH && args.viu === "true") checks.push(checkService({ title: "Viu", check: "checkViu" }));
+    const settled = await Promise.allSettled(checks);
+    const results = settled.map(item => item.status === "fulfilled" ? item.value : Utils.errorResult(item.reason));
+    const viu = results[definitions.length];
     const services = definitions.map(([id, definition], index) => ({
       name: id === "youtube" ? "YouTube" : definition.title, result: results[index]
     }));
     if (results[0].status === STATUS.OK && pricesPromise) {
       services[0].suffix = await ServiceChecker.getNetflixPrice(pricesPromise, results[0].region);
     }
-    const viu = await viuPromise;
 
     if (args.notify === "true" && args.mode !== "collapsed") {
       try { notifyUnlockChanges(viu ? services.concat({ name: "Viu", result: viu }) : services); }

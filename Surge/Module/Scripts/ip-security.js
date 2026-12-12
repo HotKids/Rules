@@ -1,13 +1,14 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.15 (2026-12-12)
+ * @version 6.5.16 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.16 (2026-12-12)
+ *   Stash 使用整数秒 HTTP 超时。Surge 限制单项等待，并行查询 DNS 和入口地区。
+ *   按网卡活动选择流量统计，校验 DNS 解析器，分开记录通知和检测完成状态。
  * - 6.5.15 (2026-12-12)
  *   Surge 与 Stash 在中国大陆默认优先使用哔哩哔哩查询本地地区，百度次之。英文仍优先使用 ip.sb。
  * - 6.5.14 (2026-12-12)
  *   Stash 首页、独立卡与通知统一显示「IP 风险系数」。
- * - 6.5.13 (2026-12-12)
- *   Stash 仅首页显示「IPPure 风控值」，独立卡与通知显示「IP 风控值」。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -37,7 +38,7 @@
  * - Surge 风险及完整类型按出口 IP 缓存 24 小时；未知或错误不缓存，事件未完成时下次重试。
  *   类型使用 IPPure info → card → ProxyCheck；Stash 保留同一 IP 的有效评分与类型字段，失败不延长旧字段时间。
  * - Surge 从近期请求中的出口探测读取策略与入口，/v1/geoip 只补缺失的国家/ASN；Stash 不调用 Surge API。
- * - DNS 使用 edns.ip-api.com。Surge 保留既有地区提示；Stash 只显示解析器地区，不据此判断泄露。
+ * - DNS 使用 edns.ip-api.com，显示本次观测到的解析器，不依据国家判断泄露。
  * - Stash 首页及三张折叠卡片共用回退和配色；iOS 折叠卡片保持单行。
  * - Stash 通知基线独立于节点测试；首次仅记录，只有 IP 变化时发送通知，切换语言不触发通知。
  * - 繁体地名只在 auto 显示阶段转换；自定义来源的地名、策略及运营商原名保持原样。
@@ -61,13 +62,14 @@ const stashTiles = {
 };
 const localGeoSources = ["bilibili", "baidu", "ipsb"];
 const CONFIG = {
-  VERSION: "6.5.15",
+  VERSION: "6.5.16",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
                        // 避免面板自动刷新（update-interval，默认 600s）反复消耗 IPQS 等按次计费额度
   storeKeys: {
     lastEvent: "lastNetworkInfoEvent",
+    lastNotified: "ipSecurityLastNotified",
     lastPolicy: "lastProxyPolicy",
     riskCache: "riskScoreCache",
     ipTypeCache: "ipTypeCache",
@@ -341,9 +343,7 @@ const IP_DISPLAY_TEXT = {
   "来源未知": ["來源未知", "Unknown origin"],
   "未知": ["未知", "Unknown"],
   "未知（检测失败）": ["未知（檢測失敗）", "Unknown (check failed)"],
-  "无泄露": ["無洩漏", "No leak"],
-  "⚠️ 泄露!": ["⚠️ 洩漏!", "⚠️ Leak detected!"],
-  "⚠️ DNS 泄露!": ["⚠️ DNS 洩漏!", "⚠️ DNS leak detected!"],
+  "解析器与本地公网 IP 相同": ["解析器與本地公網 IP 相同", "Resolver matches local public IP"],
   "[IP 已隐藏]": ["[IP 已隱藏]", "[IP hidden]"],
   "（ASN 组织）": ["（ASN 組織）", " (ASN organization)"],
   "极度纯净": ["極度純淨", "Very clean"],
@@ -466,7 +466,12 @@ function logHTTPFailure(url, status, error) {
   IPLog.log("[IP HTTP] " + host + "：" + reason);
 }
 
-function httpRaw(url, policy, headers, deadline = requestDeadline) {
+// Windows Stash 在请求发出前就会拒绝小数秒。原生超时向上取整，JS 计时器仍按毫秒截止。
+function stashTimeout(ms) {
+  return Math.ceil(ms / 1000);
+}
+
+function httpRaw(url, policy, headers, deadline = isStash ? requestDeadline : Date.now() + 3500, inspect) {
   const remaining = Math.min(deadline, requestDeadline) - Date.now();
   if (finished || remaining < 100) return Promise.resolve(null);
   return new Promise(resolve => {
@@ -478,13 +483,16 @@ function httpRaw(url, policy, headers, deadline = requestDeadline) {
       settled = true;
       if (timer !== null && typeof clearTimeout === "function") clearTimeout(timer);
       const status = Number(response?.status || response?.statusCode);
+      if (inspect) {
+        try { inspect(status, response, data); } catch (_) { IPLog.log("响应摘要不可用"); }
+      }
       if (error || !(status >= 200 && status < 300)) logHTTPFailure(url, status, error);
       resolve(!error && status >= 200 && status < 300 ? (data || null) : null);
     };
     if (headers) req.headers = { ...headers };
     if (isStash) {
       // IPPure 与官方脚本一样使用原生 HTTP 默认值；其他请求的 timeout 单位为秒。
-      if (!nativeIPPure) req.timeout = Math.min(5, remaining / 1000);
+      if (!nativeIPPure) req.timeout = Math.min(5, stashTimeout(remaining));
       const selected = policy || args.proxy;
       if (selected) req.headers = { ...req.headers, "X-Stash-Selected-Proxy": encodeURIComponent(selected) };
       // 不用新增的 5 秒脚本截止截断 IPPure；保留总期限，避免原生请求不回调时挂起。
@@ -493,11 +501,8 @@ function httpRaw(url, policy, headers, deadline = requestDeadline) {
       if (nativeIPPure && !req.headers) req = url;
     } else {
       if (policy) req.policy = policy;
-      // 分级地理查询需在单次请求超时后继续回退；总期限仍由看门狗控制。
-      if (deadline !== requestDeadline) {
-        req.timeout = remaining / 1000;
-        if (hasTimers) timer = setTimeout(() => complete("script wait deadline", null, null), remaining);
-      }
+      req.timeout = remaining / 1000;
+      if (hasTimers) timer = setTimeout(() => complete("script wait deadline", null, null), remaining);
     }
     try {
       $httpClient.get(req, complete);
@@ -516,9 +521,16 @@ function wait(ms) {
 }
 
 function surgeAPI(method, path) {
-  if (isStash || typeof $httpAPI !== "function") return Promise.resolve(null);
-  return new Promise(r => {
-    $httpAPI(method, path, null, res => r(res));
+  const remaining = Math.min(500, requestDeadline - Date.now());
+  if (isStash || typeof $httpAPI !== "function" || !hasTimers || finished || remaining < 100) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), remaining);
+    const complete = value => {
+      if (typeof clearTimeout === "function") clearTimeout(timer);
+      resolve(value);
+    };
+    try { $httpAPI(method, path, null, complete); }
+    catch (_) { complete(null); }
   });
 }
 
@@ -549,7 +561,7 @@ function stashControlAPI(path, deadline) {
     try {
       $httpClient.get({ url: args.stashAPIURL.replace(/\/$/, "") + path,
         headers: { Authorization: "Bearer " + args.stashAPISecret, "X-Stash-Selected-Proxy": "DIRECT" },
-        timeout: remaining / 1000, "auto-cookie": false, "auto-redirect": false
+        timeout: stashTimeout(remaining), "auto-cookie": false, "auto-redirect": false
       }, complete);
     } catch (_) { complete("request failed"); }
   });
@@ -632,28 +644,21 @@ function parseIPPureCard(body) {
     ipSrc: broadcast === native ? null : broadcast ? "广播 IP" : "原生 IP" };
 }
 function getIPPureCard(ip) {
-  return _ippureCardP || (_ippureCardP = new Promise(resolve => {
-    try {
-      $httpClient.get({ url: CONFIG.urls.ipTypeCard }, (error, response, data) => {
-        const status = Number(response?.status || response?.statusCode);
-        const contentType = Object.entries(response?.headers || {}).find(([name]) => name.toLowerCase() === "content-type")?.[1] || "未提供";
-        IPLog.log("IPPure /v1/card 响应: HTTP=" + (status || 0) + "; Content-Type=" + contentType +
-          "; 正文类型=" + Object.prototype.toString.call(data) + "; 长度=" + (data?.length || data?.byteLength || 0));
-        if (args.maskIP !== 2) IPLog.log("IPPure /v1/card 正文摘要: " + ippureLogText(data));
-        const success = !error && status >= 200 && status < 300;
-        if (!success) logHTTPFailure(CONFIG.urls.ipTypeCard, status, error);
-        const card = success ? parseIPPureCard(data) : null;
-        IPLog.log("IPPure /v1/card 返回地址: " + (card ? maskIP(card.ip, args.maskIP) : "未取得有效 IP") +
-          "; 面板出口IPv4=" + maskIP(ip, args.maskIP) + "; " + (card?.ip === ip ? "一致" : "无法确认目标"));
-        _ippureCardFailed = !card || card.ip !== ip;
-        resolve(_ippureCardFailed ? null : card);
-      });
-    } catch (error) {
-      _ippureCardFailed = true;
-      logHTTPFailure(CONFIG.urls.ipTypeCard, 0, error);
-      resolve(null);
-    }
-  }));
+  if (_ippureCardP) return _ippureCardP;
+  const inspect = (status, response, data) => {
+    const contentType = Object.entries(response?.headers || {}).find(([name]) => name.toLowerCase() === "content-type")?.[1] || "未提供";
+    IPLog.log("IPPure /v1/card 响应: HTTP=" + (status || 0) + "; Content-Type=" + contentType +
+      "; 正文类型=" + Object.prototype.toString.call(data) + "; 长度=" + (data?.length || data?.byteLength || 0));
+    if (args.maskIP !== 2) IPLog.log("IPPure /v1/card 正文摘要: " + ippureLogText(data));
+  };
+  _ippureCardP = httpRaw(CONFIG.urls.ipTypeCard, null, null, Date.now() + 2500, inspect).then(data => {
+    const card = data ? parseIPPureCard(data) : null;
+    IPLog.log("IPPure /v1/card 返回地址: " + (card ? maskIP(card.ip, args.maskIP) : "未取得有效 IP") +
+      "; 面板出口IPv4=" + maskIP(ip, args.maskIP) + "; " + (card?.ip === ip ? "一致" : "无法确认目标"));
+    _ippureCardFailed = !card || card.ip !== ip;
+    return _ippureCardFailed ? null : card;
+  });
+  return _ippureCardP;
 }
 // 同轮摘要的出口与风险回退共用一次 IPv4 探测，不跨运行保存。
 let _stashOutbound4P = null;
@@ -1032,16 +1037,17 @@ async function getPolicyAndEntrance() {
 
   async function findInRecent(limit) {
     const res = await surgeAPI("GET", "/v1/requests/recent");
-    return (res?.requests || []).slice(0, limit).find(i => exitProbeHosts.includes(requestHost(i?.URL)));
+    if (!Array.isArray(res?.requests)) return null;
+    return res.requests.slice(0, limit).find(i => exitProbeHosts.includes(requestHost(i?.URL))) || false;
   }
 
   let hit = await findInRecent(50);
-  if (!hit) {
+  if (hit === false) {
     IPLog.log("未找到策略记录，等待后重试 (1/2)");
     await wait(CONFIG.policyRetryDelay);
     hit = await findInRecent(50);
   }
-  if (!hit) {
+  if (hit === false) {
     IPLog.log("未找到策略记录，等待后重试 (2/2)");
     await wait(CONFIG.policyRetryDelay * 2);
     hit = await findInRecent(100);
@@ -1214,26 +1220,22 @@ async function getIPType(ip) {
   return saveAndReturn(ipType || "未知", ipSrc || "未知");
 }
 
-// ==================== DNS 泄露检测 ====================
-async function checkDNSLeak(policy, deadline) {
+// ==================== DNS 解析器检测 ====================
+async function getDNSResolver(policy, deadline) {
   const c = "abcdefghijklmnopqrstuvwxyz0123456789";
   function randStr(len) { let s = ""; for (let i = 0; i < len; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
 
   // edns.ip-api.com：随机子域触发 DNS 查询，服务端返回解析器 IP 和地理信息
   const ednsData = await httpJSON(CONFIG.urls.dnsLeakEdns(randStr(32)), policy, null, deadline);
-  if (!ednsData?.dns) {
-    IPLog.log("DNS 泄露检测失败");
-    return { leaked: null, resolvers: null };
+  const ip = stashCacheIP(ednsData?.dns?.ip);
+  if (!ip || /^[0.:]+$/.test(ip)) {
+    IPLog.log("DNS 解析器检测失败");
+    return null;
   }
-  const ip = ednsData.dns.ip || "";
-  const geo = ednsData.dns.geo || "";
-  const isChina = /China|中国/i.test(geo);
-  const name = (geo.includes(" - ") ? geo.split(" - ").pop().trim() : (geo || ip)).replace(/\s*communications\s+corporation/gi, "");
-  const resolvers = ip ? [{ ip, name, geo, isChina }] : [];
-  // 既有启发式：解析器位于中国即作提示；未比较本地 ISP，不能证明有/无 DNS 泄露。
-  const leaked = isChina;
-  IPLog.log("DNS 解析器: " + (resolvers.length ? resolvers[0].name + (isChina ? " [CN]" : "") : "无"));
-  return { leaked, resolvers: resolvers.length > 0 ? resolvers : null };
+  const geo = validGeoText(ednsData.dns.geo) ? ednsData.dns.geo.trim() : "";
+  const name = geo.split(" - ").pop().replace(/\s*communications\s+corporation/gi, "").trim();
+  IPLog.log("DNS 解析器: " + (name || ip));
+  return { ip, name, geo };
 }
 
 // ==================== 流量统计 ====================
@@ -1261,20 +1263,20 @@ async function getTrafficStats() {
     IPLog.log("流量统计获取失败");
     return null;
   }
-  if (args.maskIP !== 2) IPLog.log("流量统计原始数据: " + JSON.stringify(data).slice(0, 300));
-
-  // Surge 返回 interface 为嵌套字典 { en0: {...}, pdp_ip0: {...}, lo0: {...} }
-  let network = null;
-  if (data.interface && typeof data.interface === "object") {
-    const keys = Object.keys(data.interface).filter(k => k !== "lo0");
-    if (keys.length > 0) {
-      network = data.interface[keys[0]];
-      IPLog.log("使用网卡: " + keys[0]);
-    }
-  }
-  if (!network) network = data.connector || data;
-  const upload = network.out ?? 0;
-  const download = network.in ?? 0;
+  // 优先使用系统报告的主接口。无法取得时依次比较实时速率、累计流量和接口名。
+  const counters = value => value && (Number.isFinite(value.in) || Number.isFinite(value.out));
+  const primary = typeof $network !== "undefined" ? $network?.v4?.primaryInterface || $network?.v6?.primaryInterface : "";
+  const entries = Object.entries(data.interface || {}).filter(([key, value]) =>
+    !/^(?:lo\d*|utun\d*|tun\d*|awdl\d*|llw\d*)$/i.test(key) && !stashCacheIP(key) && counters(value));
+  const amount = n => Number.isFinite(n) && n > 0 ? n : 0;
+  const rate = v => amount(v.inCurrentSpeed) + amount(v.outCurrentSpeed);
+  const total = v => amount(v.in) + amount(v.out);
+  entries.sort(([a, x], [b, y]) => Number(b === primary) - Number(a === primary) ||
+    rate(y) - rate(x) || total(y) - total(x) || a.localeCompare(b));
+  const network = entries[0]?.[1] || (counters(data.connector) ? data.connector : data);
+  if (!counters(network)) return null;
+  if (entries.length) IPLog.log("使用网卡: " + entries[0][0]);
+  const upload = amount(network.out), download = amount(network.in);
   const rawStart = data.startTime;
   const startMs = rawStart
     ? (typeof rawStart === "number" && rawStart < 1e12 ? rawStart * 1000 : new Date(rawStart).getTime())
@@ -1397,14 +1399,18 @@ function checkIPChange(localIP, outIP, outIPv6) {
   // 不记录凭据。自动来源随显示语言切换时沿用同一网络基线。
   const sources = [args.riskApi, !!args.ipqsKey, args.localGeoAuto ? "auto" : args.localGeoApi,
     args.remoteGeoAuto ? "auto" : args.remoteGeoApi, !!args.maxmindKey];
-  const same = last?.complete === true && last.version === CONFIG.surgeCacheVersion &&
-    localIP === last.localIP && outIP === last.outIP && outIPv6 === last.outIPv6;
+  const matches = record => record?.localIP === localIP && record.outIP === outIP && record.outIPv6 === outIPv6;
+  const same = last?.complete === true && last.version === CONFIG.surgeCacheVersion && matches(last);
+  // 旧版本仅保存完成记录。升级后首次沿用它，检测未完成时只更新独立的通知基线。
+  let notified;
+  try { notified = JSON.parse($persistentStore.read(CONFIG.storeKeys.lastNotified) || "null"); } catch (_) {}
+  const notify = args.notify && !(notified ? matches(notified) : same);
   const age = Math.floor(Date.now() / 1000) - last?.ts;
-  const skip = same && Number.isFinite(last.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
+  const skip = same && !notify && Number.isFinite(last.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
     JSON.stringify(last.sources) === JSON.stringify(sources);
-  IPLog.log(skip ? "网络信息未变化，跳过" : same ? "事件缓存过期或来源变更，静默刷新" :
+  IPLog.log(skip ? "网络信息未变化，跳过" : same && !notify ? "事件缓存过期或来源变更，静默刷新" :
     "网络信息已变化或上次检测未完成，重新检测");
-  return { skip, notify: !same, sources };
+  return { skip, notify, sources };
 }
 
 // Stash 通知专用上下文：不读取/写入节点测试卡片的记录。
@@ -1547,22 +1553,15 @@ function buildOutboundSection(outIP, outIPv6, outInfo, maskMode, reverseDNS) {
   return lines;
 }
 
-function buildPanelContent({ localScope, localCountry, maskMode, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, dnsLeak, reverseDNS, traffic }) {
+function buildPanelContent({ localScope, localCountry, maskMode, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, resolver, reverseDNS, traffic }) {
   const m = ip => maskIP(ip, maskMode);
   const lines = [field("IP 风控值", formatRisk(riskInfo))];
-  if (dnsLeak) {
-    if (dnsLeak.leaked === null) {
-      lines.push(field("DNS 检测", t("检测失败")));
-    } else if (dnsLeak.resolvers) {
-      const names = [...new Set(dnsLeak.resolvers.map(r => r.name).filter(Boolean))];
-      if (dnsLeak.leaked) {
-        const leakedNames = [...new Set(dnsLeak.resolvers.filter(r => r.isChina).map(r => r.name))];
-        lines.push(field("DNS 检测", t("⚠️ 泄露!") + " " + leakedNames.join(", ")));
-      } else {
-        lines.push(field("DNS 检测", t("无泄露") + " (" + names.join(" / ") + ")"));
-      }
-    } else {
-      lines.push(field("DNS 检测", t("无泄露")));
+  if (resolver !== undefined) {
+    if (!resolver) lines.push(field("DNS 检测", t("检测失败")));
+    else {
+      const label = resolver.name ? redactAddresses(resolver.name, maskMode) : m(resolver.ip);
+      lines.push(field("DNS 解析器", label));
+      if (resolver.ip === localIP && localIP !== outIP) lines.push(t("解析器与本地公网 IP 相同"));
     }
   }
   lines.push(
@@ -1585,11 +1584,7 @@ function buildPanelContent({ localScope, localCountry, maskMode, riskInfo, ipTyp
 }
 
 // ==================== 通知内容构建 ====================
-function sendNetworkChangeNotification({ localScope, localCountry, policy, localIP, outIP, entranceIP, localInfo, entranceInfo, outInfo, riskInfo, ipType, ipSrc, maskMode, dnsLeak }) {
-  if (!args.notify) {
-    IPLog.log("通知已禁用 (notify=false)，跳过推送");
-    return;
-  }
+function sendNetworkChangeNotification({ localScope, localCountry, policy, localIP, outIP, entranceIP, localInfo, entranceInfo, outInfo, riskInfo, ipType, ipSrc, maskMode, resolver }) {
   const m = ip => maskIP(ip, maskMode);
   const policyLabel = typeof policy === "string" ? policy.trim() : "";
   const title = t("🔄 网络已切换") + (policyLabel && !/^unknown$/i.test(policyLabel) ? " | " + policyLabel : "");
@@ -1603,10 +1598,7 @@ function sendNetworkChangeNotification({ localScope, localCountry, policy, local
   }
   bodyLines.push("Ⓓ " + m(localIP) + " " + displayGeo(localInfo?.country_code, localScope, localInfo?.city,
     localCountry) + " · " + renderASNOrganization(localInfo));
-  if (dnsLeak && dnsLeak.leaked && dnsLeak.resolvers) {
-    const leakedNames = [...new Set(dnsLeak.resolvers.filter(r => r.isChina).map(r => r.name))];
-    bodyLines.push(t("⚠️ DNS 泄露!") + " " + leakedNames.join(", "));
-  }
+  if (resolver && resolver.ip === localIP && localIP !== outIP) bodyLines.push(t("解析器与本地公网 IP 相同"));
   const body = bodyLines.join("\n");
   $notification.post(maskMode === 2 ? redactAddresses(title, 2) : title, subtitle,
     maskMode === 2 ? redactAddresses(body, 2) : body);
@@ -1615,7 +1607,7 @@ function sendNetworkChangeNotification({ localScope, localCountry, policy, local
 
 // ==================== Stash 独立卡片 ====================
 // 按选定数据源获取元数据，不调用 Surge API；无 JS 定时器时使用客户端请求超时。
-// 默认风险和类型取自同一次 IPPure 响应；其他风险源查询同一 IP，不用另一站点的出口代替。
+// Stash 风险和类型均取自 IPPure，仅复用同一 IP 的有效缓存字段。
 // 折叠卡片保留简短地区/运营商摘要，风险等级与颜色共用 Surge 的配置。
 // Android 用标题第二行显示 IP；iOS 标题也只有一行，改用标记与 IP 同行。
 function compactStashLocation(location, local = false) {
@@ -1721,9 +1713,9 @@ async function runStashSummary() {
   const outboundLookup = getStashExitGeography();
   const results = await Promise.allSettled([
     getStashRiskResult(), getStashLocalResult(undefined, outboundLookup), getStashOutboundResult(true, outboundLookup),
-    checkDNSLeak(args.proxy || undefined, Date.now() + 1500), getStashControlContext()
+    getDNSResolver(args.proxy || undefined, Date.now() + 1500), getStashControlContext()
   ]);
-  const [risk, local, outbound, dns, control] = results.map(result => result.status === "fulfilled" ? result.value : null);
+  const [risk, local, outbound, resolver, control] = results.map(result => result.status === "fulfilled" ? result.value : null);
   const m = ip => maskIP(ip, args.maskIP);
   const region = info => info?.location ? displayStashGeo(info.countryCode, info.scope, info.location) : t("查询失败");
   const org = info => info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || "Unknown";
@@ -1740,7 +1732,6 @@ async function runStashSummary() {
   }
   lines.push(field("地区", region(outbound)), field("运营商", org(outbound)));
   appendReverseDNS(lines, outbound?.reverseDNS, args.maskIP);
-  const resolver = dns?.resolvers?.[0];
   lines.push("", field("DNS 解析器", resolver ? m(resolver.ip) : t("查询失败")));
   if (resolver?.geo) lines.push(field("DNS 地区", displayDNSGeo(resolver.geo)));
   // 地区不能证明是否泄露；proxy 只代表调用者显式指定的策略，不推断实际节点。
@@ -1793,8 +1784,7 @@ async function runStashTile() {
     }, "https://ippure.com/?ip=" + encodeURIComponent(ip));
   }
   if (args.tile === "dns") {
-    const detected = await checkDNSLeak(args.proxy || undefined);
-    const resolver = detected.resolvers?.[0];
+    const resolver = await getDNSResolver(args.proxy || undefined);
     if (!resolver) return fail("DNS 解析器检测失败");
     const info = normalizeIpApi(await httpJSON(CONFIG.urls.ipApi(resolver.ip, args.lang === "en" ? "en" : "zh-CN")));
     return render([
@@ -1871,8 +1861,7 @@ async function runStashTile() {
     }
 
     // 出口探测已完成：立即读取它的策略，避免后续地理/风险请求和设备流量把记录挤出 recent 查询范围。
-    const policyLookup = getPolicyAndEntrance();
-    policyLookup.catch(() => {}); // 结果在下方 await，异常仍由外层 catch 处理
+    const policyLookup = getPolicyAndEntrance().catch(() => ({ policy: "Unknown", entranceIP: null }));
 
     // 4. 并行获取风险评分、IP 类型、地理信息和流量，同时等待策略与入口 IP。
     // 入口维持指定数据源查询；出口使用独立四级回退。remote_geoapi=ipinfo → ipinfo.io, ipapi/ipapi-zh → ip-api.com(en/zh, http 明文),
@@ -1902,47 +1891,42 @@ async function runStashTile() {
       return useIpApi ? normalizeIpApi(data) : normalizeIpInfo(data);
     }
 
-    // DNS 泄露检测需要走代理策略，必须在取得 policy 后执行
+    async function getEntranceInfo(ip) {
+      if (!ip || ip === outIP) return null;
+      const deadline = Date.now() + 2500;
+      const [raw, extra] = await Promise.all([
+        httpJSON(geoUrl(ip), null, geoHeaders, deadline),
+        needExtraOrg ? httpJSON(CONFIG.urls.ipInfo(ip), null, null, deadline) : null
+      ]);
+      const info = normalizeGeo(raw);
+      const org = extra && normalizeIpInfo(extra)?.org;
+      if (info && org) info.org = org;
+      return withSurgeGeoFallback(ip, info);
+    }
+
+    // 策略确定后立即并行查询入口和 DNS，不等待评分或出口地区。
+    const routeDetails = policyLookup.then(async ({ policy, entranceIP }) => {
+      const direct = !policy || policy === "DIRECT" || policy === "Unknown";
+      const [resolver, entranceInfo] = await Promise.all([
+        direct ? undefined : getDNSResolver(policy, Date.now() + 1500).catch(() => null),
+        getEntranceInfo(entranceIP).catch(() => null)
+      ]);
+      return { policy, entranceIP, resolver, entranceInfo };
+    });
     const outboundLookup = { ip: outIP, geography: getOutboundGeo(outIP, normalizeIpSb(outRaw)) };
-    const [riskInfo, ipTypeResult, localGeo, outGeo, trafficResult] = await Promise.all([
+    const [riskInfo, ipTypeResult, localGeo, outGeo, trafficResult, { policy, entranceIP, resolver, entranceInfo }] = await Promise.all([
       getSurgeRiskScore(outIP),
       getIPType(outIP),
       getLocalGeo(localRaw, outboundLookup),
       outboundLookup.geography,
-      getTrafficStats()
+      getTrafficStats().catch(() => null),
+      routeDetails
     ]);
     const localInfo = localGeo.info;
     const localScope = localGeo.source === "remote" ? "remote" : "local";
     const localCountry = localScope === "remote" ? geoLabel(localInfo) :
       localGeo.source === "ipsb" ? localInfo?.country_code : localInfo?.country_name;
     const outInfo = outGeo.info, reverseDNS = outGeo.reverseDNS;
-
-    // 记录仍可能缺失，内部会重试并降级到上次保存的策略。
-    const { policy, entranceIP } = await policyLookup;
-
-    // 当前仅在识别到代理策略时探测 DNS 解析器，并将请求指定到该策略。
-    const isDirect = !policy || policy === "DIRECT" || policy === "Unknown";
-    let dnsLeakResult = null;
-    if (!isDirect) {
-      dnsLeakResult = await checkDNSLeak(policy);
-    } else {
-      IPLog.log("当前为直连，跳过 DNS 泄露检测");
-    }
-
-    // 入口 IP 地理信息：与出口不同时才查询
-    let entranceInfo = null;
-    if (entranceIP && entranceIP !== outIP) {
-      IPLog.log("入口 IP: " + entranceIP + " 与出口 IP 不同，查询入口地理信息");
-      const entrQueries = [httpJSON(geoUrl(entranceIP), null, geoHeaders)];
-      if (needExtraOrg) entrQueries.push(httpJSON(CONFIG.urls.ipInfo(entranceIP)));
-      const [entrGeoRaw, entrOrgRaw] = await Promise.all(entrQueries);
-      entranceInfo = normalizeGeo(entrGeoRaw);
-      if (needExtraOrg && entranceInfo && entrOrgRaw) {
-        const orgData = normalizeIpInfo(entrOrgRaw);
-        if (orgData?.org) entranceInfo.org = orgData.org;
-      }
-      entranceInfo = await withSurgeGeoFallback(entranceIP, entranceInfo);
-    }
 
     const riskResult = riskText(riskInfo.score);
     const { ipType, ipSrc } = ipTypeResult;
@@ -1951,11 +1935,18 @@ async function runStashTile() {
     if (toggled) $persistentStore.write(String(maskMode), CONFIG.storeKeys.maskToggle);
     const logReverseDNS = displayReverseDNS(reverseDNS, logMask);
     if (logReverseDNS) IPLog.log("反向 DNS: " + logReverseDNS);
-    const context = { localScope, localCountry, maskMode, policy, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, dnsLeak: dnsLeakResult, reverseDNS, traffic: trafficResult };
+    const context = { localScope, localCountry, maskMode, policy, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, resolver, reverseDNS, traffic: trafficResult };
 
     if (finished) return;
     if (args.isEvent) {
-      if (event.notify) sendNetworkChangeNotification(context);
+      if (event.notify) {
+        try { sendNetworkChangeNotification(context); }
+        catch (_) {
+          IPLog.log("通知发送失败，下次事件重试");
+          return done({});
+        }
+        $persistentStore.write(JSON.stringify({ localIP, outIP, outIPv6 }), CONFIG.storeKeys.lastNotified);
+      }
       // 类型 / 来源或评分未知时不能记为已完成，否则相同 IP 的下次事件无法重试。
       if (!_ippureCardFailed && typeof riskInfo.score === "number" && Number.isFinite(riskInfo.score) && riskInfo.score >= 0 && riskInfo.score <= 100 &&
           ["住宅 IP", "机房 IP"].includes(ipType) && ["广播 IP", "原生 IP"].includes(ipSrc)) {

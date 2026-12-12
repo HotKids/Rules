@@ -58,7 +58,9 @@ Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 
 
 Surge 可通过 `risk_api` 指定首选评分来源，失败后自动回退。Stash 的信息卡、IP 风险系数卡和通知仅使用 IPPure 评分，数值越低表示风险越低。缺少评分或分类时，可复用同一 IP 在 24 小时内的有效字段。旧覆写中的 `risk_api` 不再生效。
 
-检测请求遵循当前分流，探测域名可能使用不同出口；比较结果前须确认策略及 IP 一致。
+检测请求遵循当前分流，探测域名可能使用不同出口。比较结果前须确认策略及 IP 一致。DNS 检测显示本次查询使用的解析器，仅凭其所在地区无法判断是否存在 DNS 泄露。
+
+Surge 在网络变化时发送通知。若评分或分类不完整，下次事件会重新检测，相同网络不会重复通知。
 
 点击 Stash 本地 IP 卡时，IPPure 链接会携带完整的本地公网 IP。即使选择全部隐藏，浏览器历史记录中也可能保留该地址。
 
@@ -70,7 +72,9 @@ Stash IP 变化通知默认开启，每 10 分钟检查，首次成功检测仅�
 
 结果显示地区或状态：`NO` 为明确受限，`TO` 为超时，`ER` 为响应无法确认或请求错误。实际使用还受账号、订阅及浏览器验证影响。检测参考 [Stash 官方示例](https://github.com/StashNetworks/misc/tree/main/collapsed-tiles) 与 [UnlockTests](https://github.com/oneclickvirt/UnlockTests/tree/main/transnation)。
 
-参数支持 Netflix 价格与解锁变化通知。Stash 通知独立运行，默认关闭；启用后每 10 分钟检查，首次仅建立基线，超时及错误不触发变化通知。
+可按需开启 Netflix 价格显示和解锁变化通知。价格表通过校验后缓存 24 小时，更新失败时沿用上次有效数据。
+
+Stash 通知独立运行，默认关闭。启用后每 10 分钟检查，首次仅记录状态。超时及错误不触发通知。暂时无法获取地区代码时，保留上次确认的地区。
 
 Stash 流媒体卡片默认位于第三方服务页面。移至首页时，须在覆写副本中同时设置 `collapsed: false` 与 `mode=home`。日志分别保存至 `hotkids-ip-security.log`、`hotkids-media-check.log`，通常延迟不超过一分钟。
 
