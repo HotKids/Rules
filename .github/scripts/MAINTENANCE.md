@@ -219,15 +219,17 @@ Beta 使用固定提交及 SHA-256 校验的官方 [Script-Hub Beta](https://git
 
 在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；节点在内存中合并，通过运行器的临时 Git 仓库发布。日志仅记录发布状态，临时仓库在本轮操作结束后清理。遇到 HTTP 401，更新 GIST_TOKEN 后手动补跑；令牌须能读写目标 Gist。
 
-Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动维护，初始可为 `proxies: []`、`proxy-providers: {}`。每次同步原样保留这两个块，按现有筛选规则把节点加入对应分组；无须另建或引用 `snell.yaml`。主动清空或删除 `proxy-providers` 后不会重新填入基座默认订阅。编辑节点后手动运行此 Action 即可刷新分组候选。手动块无效或 `proxies` 缺失时停止发布，避免用默认值覆盖手写内容。其余配置随基座和 overlay 更新，其中 `disabled_by_default` 在静态 YAML 中会实际移除对应分组和规则。
+Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动维护，初始可为 `proxies: []`、`proxy-providers: {}`。每次同步原样保留这两个块，按现有筛选规则把节点加入对应分组。主动清空或删除 `proxy-providers` 后不会重新填入基座默认订阅。编辑节点后手动运行此 Action 即可刷新分组候选。手动块无效或 `proxies` 缺失时停止发布，避免用默认值覆盖手写内容。其余配置随基座和 overlay 更新，其中 `disabled_by_default` 在静态 YAML 中会实际移除对应分组和规则。
 
 `extra_pool_groups` 的 `insert_after` 控制分组位置，`tag` 控制该组前的分节注释。例如 Relay 首项使用 `"insert_after": "🇺🇳 Server", "tag": "Relay"`，派生 YAML/Stash 写入 `# Relay`，JS 写入 `// Relay`。修改或删除 `tag` 后注释跟随更新；它不作为代理组配置字段输出。
 
-同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成，节点只读取最终 `mihomo.yaml`：顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。
+同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。
 
-只需维护 Gist 的 `mihomo.yaml` 节点。`Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步两份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。两个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
+Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读取 `snell.yaml`，该文件缺失、被截断或解析失败时会停止本次发布。
 
-当前节点复用支持顶层节点、内联 Provider，以及具有 URL 的 HTTP Provider（`header` 转为 Stash `headers`，延迟测试由 MyStash 策略组管理）。无法跨设备读取本地 file Provider；尚未支持的 Provider 筛选或覆盖选项会停止发布，避免静默漏掉节点。Stash 的 `stash.yaml` 是派生产物，请在 `mihomo.yaml` 维护节点。
+`Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步两份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。两个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
+
+当前节点复用支持顶层节点、内联 Provider，以及具有 URL 的 HTTP Provider（`header` 转为 Stash `headers`，延迟测试由 MyStash 策略组管理）。无法跨设备读取本地 file Provider；尚未支持的 Provider 筛选或覆盖选项会停止发布，避免静默漏掉节点。Stash 的 `stash.yaml` 是派生产物，请在 `snell.yaml` 维护节点。
 
 原一次性迁移工作流已合并进 `Sync Mihomo Gist` 的手动选项，`migrate_inline` 和 `compact_inline` 默认均关闭。迁移会将顶层 `proxies` 追加到已有内联 Provider 的 `payload`，原参数、顺序和其他 Provider 保持不变，顶层变为 `proxies: []`。相同节点只保留一次，同名但参数冲突时停止发布。
 

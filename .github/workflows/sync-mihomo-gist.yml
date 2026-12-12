@@ -69,7 +69,7 @@ jobs:
           --base Clash/Mihomo.yaml
           --overlay .github/scripts/sync-config/Enhanced/myscript.overlay.json
           --output "$RUNNER_TEMP/mihomo.yaml"
-      - name: Update private Gist
+      - name: Update Mihomo and build Stash from snell.yaml in the same private Gist
         env:
           MIHOMO_GIST_ID: ${{ secrets.MIHOMO_GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}

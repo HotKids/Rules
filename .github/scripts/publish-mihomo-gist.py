@@ -34,18 +34,18 @@ def _apply_manual_proxies(rendered, existing, migrate_inline=False, compact_inli
         raise PublishError('Cannot preserve the manual proxies/proxy-providers blocks; no changes published.') from None
 
 
-def _render_stash(base_path, mihomo):
+def _render_stash(base_path, snell):
     try:
         path = Path(__file__).with_name('render-stash-gist.py')
         spec = importlib.util.spec_from_file_location('render_stash_gist', path)
         renderer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(renderer)
-        content = renderer.render(Path(base_path).read_text(encoding='utf-8'), mihomo)
+        content = renderer.render(Path(base_path).read_text(encoding='utf-8'), snell)
         if not isinstance(content, str) or not content.strip():
             raise ValueError('Empty Stash output')
         return content
     except Exception:
-        raise PublishError('Cannot generate stash.yaml; no changes published.') from None
+        raise PublishError('Cannot generate stash.yaml from MyStash and snell.yaml; no changes published.') from None
 
 
 def _read_gist(gist_id, token):
@@ -145,26 +145,27 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
     raise PublishError('The private Gist changed during all publication attempts; retry the workflow.')
 
 
+def _file_content(files, name):
+    entry = files.get(name) if isinstance(files, dict) else None
+    if not isinstance(entry, dict) or entry.get('truncated') or not isinstance(entry.get('content'), str):
+        raise PublishError(f'Cannot verify the existing {name}; no changes published.')
+    return entry['content']
+
+
 def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base):
     if gist.get('public') is not False:
         raise PublishError('Refusing to publish: the target must be a private Gist.')
     files = gist.get('files')
-    target = files.get('mihomo.yaml') if isinstance(files, dict) else None
-    if not isinstance(target, dict) or target.get('truncated') or not isinstance(target.get('content'), str):
-        raise PublishError('Cannot verify the existing mihomo.yaml; no changes published.')
-    content = _apply_manual_proxies(content, target['content'], migrate_inline=migrate_inline,
+    target = _file_content(files, 'mihomo.yaml')
+    content = _apply_manual_proxies(content, target, migrate_inline=migrate_inline,
                                    compact_inline=compact_inline, provider_name=provider_name)
     changes = {}
-    if target['content'] != content:
+    if target != content:
         changes['mihomo.yaml'] = content
     if stash_base is not None:
-        stash_target = files.get('stash.yaml')
-        if 'stash.yaml' in files and (
-                not isinstance(stash_target, dict) or stash_target.get('truncated')
-                or not isinstance(stash_target.get('content'), str)):
-            raise PublishError('Cannot verify the existing stash.yaml; no changes published.')
-        stash_content = _render_stash(stash_base, content)
-        if stash_target is None or stash_target['content'] != stash_content:
+        stash_target = _file_content(files, 'stash.yaml') if 'stash.yaml' in files else None
+        stash_content = _render_stash(stash_base, _file_content(files, 'snell.yaml'))
+        if stash_target != stash_content:
             changes['stash.yaml'] = stash_content
     return changes
 
@@ -178,7 +179,7 @@ def main(argv=None):
     parser.add_argument('--provider-name',
                         help='Optional target; migration auto-selects a unique existing inline provider')
     parser.add_argument('--stash-base', type=Path,
-                        help='Public MyStash override used to generate stash.yaml in memory')
+                        help='Combine this MyStash override with snell.yaml from the same private Gist')
     parser.add_argument('config', help='Path to the generated configuration')
     args = parser.parse_args(argv)
     try:

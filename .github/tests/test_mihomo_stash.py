@@ -36,10 +36,6 @@ class StashGistTests(unittest.TestCase):
         expected = yaml.safe_load(self.base)
         for key in ('name', 'desc', 'author', 'category', 'icon'):
             expected.pop(key, None)
-        for group in expected['proxy-groups']:
-            if group.get('include-all') and not group.get('filter'):
-                del group['include-all']
-                group['proxies'] = [*group.get('proxies', []), *(node['name'] for node in self.nodes)]
         self.assertEqual(actual, expected)
         tree = yaml.compose(text)
         sequence = next(value for key, value in tree.value if key.value == 'proxies')
@@ -58,17 +54,26 @@ class StashGistTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Conflicting duplicate'):
             renderer.render(self.base, yaml.safe_dump(source))
 
-    def test_speedtest_preserves_fixed_choices_node_and_provider_order(self):
-        nodes = self.nodes[::-1]
+    def test_dynamic_groups_keep_only_template_choices_when_nodes_change(self):
         providers = {name: {'type': 'http', 'url': 'https://example.invalid/' + name}
                      for name in ('Z', 'A')}
-        for included in (nodes, []):
+        expected = yaml.safe_load(self.base)['proxy-groups']
+        for included in (self.nodes, self.nodes[:1], []):
             source = {'proxies': included, 'proxy-providers': providers}
-            output = yaml.safe_load(renderer.render(self.base, yaml.safe_dump(source, sort_keys=False)))
-            speed = next(g for g in output['proxy-groups'] if g['name'] == '⏱️ Speedtest')
-            self.assertEqual(speed['proxies'], ['🔰 Proxy', '🔘 DIRECT', *(n['name'] for n in included)])
-            self.assertEqual(speed['use'], ['Z', 'A'])
-            self.assertNotIn('include-all', speed)
+            text = renderer.render(self.base, yaml.safe_dump(source, sort_keys=False))
+            output = yaml.safe_load(text)
+            self.assertIn('snell.yaml', text.splitlines()[0])
+            self.assertNotIn('mihomo.yaml', text)
+            self.assertEqual(output['proxies'], included)
+            self.assertEqual(list(output['proxy-providers']), ['Z', 'A'])
+            self.assertEqual(output['proxy-groups'], expected)
+            groups = {group['name']: group for group in output['proxy-groups']}
+            for name in ('🇺🇳 Server', '📧 Mail', '⏱️ Speedtest'):
+                self.assertIs(groups[name]['include-all'], True)
+                self.assertNotIn('use', groups[name])
+            self.assertNotIn('proxies', groups['🇺🇳 Server'])
+            for name in ('📧 Mail', '⏱️ Speedtest'):
+                self.assertEqual(groups[name]['proxies'], ['🔰 Proxy', '🔘 DIRECT'])
 
     def test_http_provider_uses_stash_headers_and_leaves_group_health_checks_to_template(self):
         source = {'proxies': self.nodes, 'proxy-providers': {'Remote': {

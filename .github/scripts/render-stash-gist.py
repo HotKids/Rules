@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build standalone Stash YAML from MyStash and the private Mihomo node sources."""
+"""Build standalone Stash YAML from MyStash and the private Gist's snell.yaml."""
 import re
 
 import yaml
@@ -22,10 +22,10 @@ def _flow(value):
                      default_flow_style=True, sort_keys=False, width=10**9).rstrip()
 
 
-def render(stash_base_text: str, mihomo_text: str) -> str:
+def render(stash_base_text: str, snell_text: str) -> str:
     try:
         base = yaml.safe_load(stash_base_text)
-        source = yaml.safe_load(mihomo_text)
+        source = yaml.safe_load(snell_text)
     except yaml.YAMLError:
         raise ValueError('Cannot parse the Stash base or private node sources') from None
     if not isinstance(base, dict) or not isinstance(source, dict):
@@ -48,8 +48,9 @@ def render(stash_base_text: str, mihomo_text: str) -> str:
             nodes.append(node)
             by_name[name] = node
 
-    top_nodes = source.get('proxies')
-    add_nodes(top_nodes if top_nodes is not None else [])
+    if 'proxies' not in source and not source.get('proxy-providers'):
+        raise ValueError('Missing node sources in snell.yaml')
+    add_nodes(source.get('proxies', []))
     providers = source.get('proxy-providers')
     providers = providers if providers is not None else {}
     if not isinstance(providers, dict):
@@ -87,16 +88,16 @@ def render(stash_base_text: str, mihomo_text: str) -> str:
     marker = re.search(r'(?m)^# 服务器订阅配置\s*$', prefix)
     if marker:
         prefix = prefix[:marker.start()]
-    out = ['# 来源：Clash/Script/MyStash.stoverride；节点复用同一 Gist 的 mihomo.yaml。',
-           '# 请在 mihomo.yaml 维护节点，再运行同步 Action 更新本文件。',
-           prefix.strip(), '', '# 节点（自动复用 mihomo.yaml）']
+    out = ['# 来源：Clash/Script/MyStash.stoverride，节点来自同一 Gist 的 snell.yaml。',
+           '# 请在 snell.yaml 维护节点，再运行同步 Action 更新本文件。',
+           prefix.strip(), '', '# 节点（自动同步自 snell.yaml）']
     if nodes:
         out.append('proxies:')
         out.extend('  - ' + _flow(node) for node in nodes)
     else:
         out.append('proxies: []')
     if remote:
-        out.extend(['', '# 远程代理集（复用 mihomo.yaml）', 'proxy-providers:'])
+        out.extend(['', '# 远程代理集（自动同步自 snell.yaml）', 'proxy-providers:'])
         out.extend('  ' + _flow(name).removesuffix('\n...') + ': ' + _flow(item)
                    for name, item in remote.items())
     out.extend(['', group_text])
