@@ -541,12 +541,12 @@ test('Stash home summary keeps full geography and organization in the approved d
   assert.equal(output.title,'IP 信息卡');assert.equal(output.backgroundColor,'#FFC107');
   assert.equal(output.content,[
     'IP 风险系数：42% 微风险','IP 类型：住宅 IP · 原生 IP','',
-    '本地 IP：203.0.113.2','地区：🇨🇳 广东省深圳市','运营商：中国电信','',
+    '本地 IP：203.0.113.2','地区：🇨🇳 中国 广东 深圳','运营商：中国电信','',
     '出口 IP⁴：198.51.100.10','出口 IP⁶：2001:db8:85a3::8a2e:370:7334',
     '地区：🇭🇰 Kai Tsui Court, 東區, 香港','运营商：HKT Limited','',
     'DNS 解析器：查询失败','指定策略：HK 节点'
   ].join('\n'));
-  assert.equal(output.url,'https://ippure.com');assert.equal(requests.length,8);
+  assert.equal(output.url,'https://ippure.com');assert.equal(requests.length,7);
   assert.equal(requests.filter(r=>r.url.includes('ippure')).length,1);
   assert.equal(output.icon,undefined); // Preserve the IPPure icon supplied by the override.
   assert.deepEqual(apiCalls,[]);assert.deepEqual(notifications,[]);
@@ -1040,12 +1040,12 @@ test('Stash purity preserves classifications without a score and never invents m
     }
   }
 });
-test('Stash local tile looks up Baidu via DIRECT without outbound probes',async()=>{
+test('Stash local tile reuses the direct bilibili probe without querying Baidu or the exit IP',async()=>{
   const {output,requests,notifications}=await ipPanel({argument:'tile=local'});
   assert.equal(output.title,'本地 IP');assert.equal(output.backgroundColor,'#00796B');assert.match(output.content,/203\.0\.113\.2/);
-  assert.match(output.content,/广东省深圳市/);assert.match(output.content,/中国电信/);
+  assert.match(output.content,/中国 广东 深圳/);assert.match(output.content,/中国电信/);
   assert.equal(output.url,'https://ippure.com/?ip=203.0.113.2');
-  assert.equal(requests.length,3);assert.ok(requests.some(r=>r.url.includes('opendata.baidu')));
+  assert.equal(requests.length,2);assert.equal(requests.filter(r=>r.url.includes('bilibili')).length,1);
   assert.ok(requests.every(r=>r.headers['X-Stash-Selected-Proxy']==='DIRECT'));
   assert.equal(notifications.length,0);
 });
@@ -1118,7 +1118,7 @@ test('Stash changed-IP notifications use the Surge layout and the current detect
   assert.equal(lines[0],'🅟 IP 风险系数：12% 极度纯净 | 类型：住宅 IP · 原生 IP');
   assert.match(lines[1],/^🅟 198\.51\.100\.11 .*Example$/);
   assert.equal(lines[2],'🅟 IPv6：2001:db8::11');
-  assert.equal(lines[3],'Ⓓ 203.0.113.3 🇨🇳 广东省深圳市 · 中国电信');
+  assert.equal(lines[3],'Ⓓ 203.0.113.3 🇨🇳 中国 广东 深圳 · 中国电信');
   assert.doesNotMatch(body,/203\.0\.113\.2|198\.51\.100\.10|Unknown|入口|策略/);
   assert.equal(r.requests.filter(o=>o.url.includes('bilibili')).length,1);
   assert.equal(r.requests.filter(o=>o.url.includes('ippure')).length,1);
@@ -1259,7 +1259,7 @@ test('Surge IP panel retains policy, entrance, traffic and request routing',asyn
   assert.equal(output.backgroundColor,undefined);assert.equal(output['icon-color'],'#0D6E3D');
   assert.match(output.content,/入口 IP：192\.0\.2\.1/);assert.match(output.content,/流量统计：↑ 1 KB  ↓ 2 KB/);
   assert.ok(apiCalls.includes('/v1/traffic'));assert.ok(apiCalls.includes('/v1/requests/recent'));
-  assert.ok(requests.some(r=>r.url.includes('opendata.baidu')));
+  assert.ok(!requests.some(r=>r.url.includes('opendata.baidu')));
   assert.ok(requests.some(r=>r.url.includes('lang=zh-CN')));
   assert.ok(requests.some(r=>r.url.includes('proxycheck'))); // Surge retains its risk fallback chain.
   assert.match(output.content,/🇨🇳/); // Only Stash defaults its Taiwan flag to tw.
@@ -1391,7 +1391,7 @@ test('Surge notifications summarize both IPs then order risk, outbound, entrance
     assert.ok(lines[1].startsWith(`🅟 ${ips[2]} `));
     assert.ok(lines[2].startsWith(`Ⓔ ${ips[1]} `));
     for(const line of lines.slice(1,3))assert.match(line,/台北.* · Example$/);
-    assert.equal(lines[3],`Ⓓ ${ips[0]} 🇨🇳 广东省深圳市 · 中国电信`);
+    assert.equal(lines[3],`Ⓓ ${ips[0]} 🇨🇳 深圳, 中国 · 中国电信`);
     if(mask)assert.doesNotMatch(body,/203\.0\.113\.2|192\.0\.2\.1|198\.51\.100\.10/);
   }
   const disabled=await ipPanel({client:'surge',argument:'TYPE=EVENT&event_delay=0.001&notify=false'});
@@ -2227,8 +2227,8 @@ test('Stash queries geography and organization every refresh and tolerates unava
     const store=new Map(),now=100000000,argument=`tile=${tile}&mode=collapsed`;
     for(const time of [now,now+600000,now+21600001]) {
       const r=await ipPanel({store,now:time,argument});
-      assert.equal(r.requests.length,3);
-      assert.ok(r.requests.some(o=>o.url.includes(tile==='local'?'opendata':'ipinfo')));
+      assert.equal(r.requests.length,tile==='local'?2:3);
+      assert.ok(r.requests.some(o=>o.url.includes(tile==='local'?'bilibili':'ipinfo')));
       assert.ok(r.requests.some(o=>o.url.includes(tile==='local'?'ip.sb':'ip-api.com')));
     }
     assert.equal(store.has('stash.ip-security.geo.v1'),false);
@@ -2237,11 +2237,11 @@ test('Stash queries geography and organization every refresh and tolerates unava
   }
 });
 
-test('Surge and Stash default mainland geography prefers Baidu, then bilibili, then ip.sb',async()=>{
+test('Surge and Stash default mainland geography prefers bilibili, then Baidu, then ip.sb',async()=>{
   for(const client of ['surge','stash']) for(const mode of ['home','collapsed']) {
-    for(const source of ['baidu','bilibili','ipsb']) {
+    for(const source of ['bilibili','baidu','ipsb']) {
       const r=await ipPanel({client,argument:`tile=local&mode=${mode}`,intercept(o,cb){
-        if(o.url.includes('bilibili') && source==='ipsb') {
+        if(o.url.includes('bilibili') && source!=='bilibili') {
           cb(null,{status:200},JSON.stringify({data:{addr:'203.0.113.2'}}));return true;
         }
         if(o.url.includes('opendata.baidu')) {
@@ -2259,8 +2259,12 @@ test('Surge and Stash default mainland geography prefers Baidu, then bilibili, t
       assert.match(r.output.content,expected[source]);
       for(const other of Object.keys(expected).filter(key=>key!==source))assert.doesNotMatch(r.output.content,expected[other]);
       assert.equal(r.requests.filter(o=>o.url.includes('bilibili')).length,1);
+      const order=['bilibili','baidu','ipsb'];
+      assert.deepEqual(r.logs.filter(line=>line.startsWith('本地地区：尝试 ')).map(line=>line.split(' ').at(-1)),
+        order.slice(0,order.indexOf(source)+1));
+      assert.equal(r.requests.filter(o=>o.url.includes('opendata.baidu')).length,source==='bilibili'?0:1);
       if(client==='stash') {
-        assert.equal(r.output.backgroundColor,'#00796B');assert.equal(r.requests.length,3);
+        assert.equal(r.output.backgroundColor,'#00796B');assert.equal(r.requests.length,source==='bilibili'?2:3);
         assert.ok(r.requests.every(o=>o.headers['X-Stash-Selected-Proxy']==='DIRECT'));
       }
     }
@@ -2621,7 +2625,7 @@ test('Non-mainland local geography follows the exit source order for the local I
 
 test('Automatic local geography requires mainland evidence before using mainland sources',async()=>{
   const localIP='203.0.113.2';
-  for(const client of ['surge','stash']) for(const [code,country,province,localSource,usesBaidu] of [
+  for(const client of ['surge','stash']) for(const [code,country,province,localSource,usesLocal] of [
     ['', '中国','广东省','auto',true],['XX','中国','广东省','auto',true],['XX','中国','香港特别行政区','auto',false],
     ['', '中国','澳门特别行政区','auto',false],['', '中国','台湾省','auto',false],
     ['ZZ','','','auto',false],['HK','中国','香港特别行政区','baidu',true]
@@ -2630,8 +2634,8 @@ test('Automatic local geography requires mainland evidence before using mainland
       if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:localIP,country,province}}));return true;}
       if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},JSON.stringify({country_code:code}));return true;}
     }});
-    assert.equal(r.requests.some(o=>o.url.includes('opendata.baidu')),usesBaidu);
-    assert.equal(r.requests.some(o=>o.url==='https://ipinfo.io/'+localIP+'/json'),!usesBaidu);
+    assert.equal(r.requests.some(o=>o.url.includes('opendata.baidu')),localSource==='baidu');
+    assert.equal(r.requests.some(o=>o.url==='https://ipinfo.io/'+localIP+'/json'),!usesLocal);
     if(province==='广东省')assert.match(r.output.content,/🇨🇳/);
   }
 });
@@ -2672,10 +2676,10 @@ test('Stash standalone local geography accepts only the matching direct IPPure p
   }
 });
 
-test('IP language simplified automatic defaults preserve existing panel results and request routing',async()=>{
+test('Simplified Chinese automatic mainland geography matches explicit bilibili on both clients',async()=>{
   for(const client of ['surge','stash']) for(const tile of client==='surge'?['summary']:['summary','local','outbound','risk']) {
     const argument=`tile=${tile}&mode=${tile==='summary'?'home':'collapsed'}&notify=false`;
-    const before=await ipPanel({client,now:100000000,argument:argument+'&local_geoapi=baidu&remote_geoapi=ipapi-zh'});
+    const before=await ipPanel({client,now:100000000,argument:argument+'&local_geoapi=bilibili&remote_geoapi=ipapi-zh'});
     const after=await ipPanel({client,now:100000000,argument:argument+'&lang=zh-Hans&local_geoapi=auto&remote_geoapi=auto'});
     assert.equal(JSON.stringify(after.output),JSON.stringify(before.output));
     const route=o=>JSON.stringify([o.url.replace(/\/\/[^/]+\.edns\.ip-api\.com(?=\/|$)/,'//[probe].edns.ip-api.com'),o.policy,o.headers]);
@@ -2685,7 +2689,8 @@ test('IP language simplified automatic defaults preserve existing panel results 
 test('IP language automatic geography preferences follow language on Surge and Stash',async()=>{
   for(const client of ['surge','stash']) for(const lang of ['zh-Hans','zh-Hant','en']) {
     const r=await ipPanel({client,argument:`tile=summary&mode=home&notify=false&lang=${lang}&local_geoapi=auto&remote_geoapi=auto`});
-    assert.equal(r.requests.some(o=>o.url.includes('opendata.baidu')),lang!=='en');
+    assert.ok(!r.requests.some(o=>o.url.includes('opendata.baidu')));
+    assert.ok(r.logs.includes('本地地区：采用 '+(lang==='en'?'ipsb':'bilibili')));
     const queries=ipApiGeoRequests(r.requests);
     assert.ok(queries.length>0);
     assert.ok(queries.every(o=>new URL(o.url).searchParams.get('lang')===(lang==='en'?'en':'zh-CN')));
@@ -2736,7 +2741,7 @@ test('IP language traditional automatic geography is rendered without altering e
       argument:'tile=summary&mode=home&notify=false&lang=zh-Hant&'+sources});
     const automatic=await run('local_geoapi=auto&remote_geoapi=auto');
     assert.match(automatic.output.content,/地區：/);
-    assert.match(automatic.output.content,/廣東省深圳市/);
+    assert.match(automatic.output.content,client==='surge'?/深圳, 廣東, 中國/:/中國 廣東 深圳/);
     assert.match(automatic.output.content,/(?:臺|台)灣/);
     const explicit=await run('local_geoapi=baidu&remote_geoapi=ipapi-zh');
     assert.match(explicit.output.content,/地區：/);
@@ -2844,7 +2849,7 @@ test('IP language unknown risk and type notification labels stay localized after
 });
 
 test('Both local selectors try the preferred source then every remaining source once',async()=>{
-  const orders={baidu:['baidu','bilibili','ipsb'],bilibili:['bilibili','baidu','ipsb'],ipsb:['ipsb','baidu','bilibili']};
+  const orders={baidu:['baidu','bilibili','ipsb'],bilibili:['bilibili','baidu','ipsb'],ipsb:['ipsb','bilibili','baidu']};
   for(const client of ['surge','stash']) for(const [preferred,order] of Object.entries(orders)) {
     for(let success=0;success<order.length;success++) {
       const working=new Set(order.slice(success));
@@ -3300,7 +3305,7 @@ const failedSurgeGeoSources = (o,cb) => {
 test('Surge local GeoIP remains unused when current country and organization sources succeed',async()=>{
   const r=await ipPanel({client:'surge'});
   assert.equal(r.apiCalls.some(p=>p.startsWith('/v1/geoip?')),false);
-  assert.match(r.output.content,/本地 IP：203\.0\.113\.2\n地区：🇨🇳 广东省深圳市\n运营商：中国电信/);
+  assert.match(r.output.content,/本地 IP：203\.0\.113\.2\n地区：🇨🇳 深圳, 广东, 中国\n运营商：中国电信/);
   assert.match(r.output.content,/地区：🇨🇳 台北市, 台湾\n运营商：Example/);
 });
 
@@ -3340,7 +3345,7 @@ test('Surge GeoIP only supplements absent fields and retains this run outbound p
     const ip=new URL('http://local'+p).searchParams.get('ip');
     cb({address:ip,country:'US',asn:64502,organization:'ASN fallback'});return true;
   }});
-  assert.match(r.output.content,/本地 IP：203\.0\.113\.2\n地区：🇨🇳 广东省深圳市\n运营商：中国电信/);
+  assert.match(r.output.content,/本地 IP：203\.0\.113\.2\n地区：🇨🇳 深圳, 广东, 中国\n运营商：中国电信/);
   assert.equal(r.apiCalls.some(p=>p.includes('203.0.113.2')),false);
   assert.match(r.output.content,/出口 IP：198\.51\.100\.10\n地区：🇸🇬 SG\n运营商：ASN fallback（ASN 组织）/);
 });

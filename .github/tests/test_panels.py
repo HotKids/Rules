@@ -120,11 +120,13 @@ class TileConfigurationTests(unittest.TestCase):
 
     def test_ip_language_sync_preserves_auto_and_explicit_geography_preferences(self):
         for lang in ('zh-Hans', 'zh-Hant', 'en'):
-            for local, remote in (('auto', 'auto'), ('baidu', 'ipapi-zh'), ('ipsb', 'ipinfo')):
+            for local, remote in (('auto', 'auto'), ('bilibili', 'ipapi-zh'), ('baidu', 'ipapi-zh'), ('ipsb', 'ipinfo')):
                 defaults = {'lang': lang, 'local_geoapi': local, 'remote_geoapi': remote, 'notify': 'true'}
                 schema = stash._stash_panel_schema(defaults, 'ip-security-panel')
                 self.assertEqual(schema['lang']['default'], lang)
                 self.assertEqual(schema['local_geoapi']['default'], local)
+                self.assertEqual([item['value'] for item in schema['local_geoapi']['options']],
+                                 ['auto', 'bilibili', 'baidu', 'ipsb'])
                 self.assertEqual(schema['remote_geoapi']['default'], remote)
                 for argument in ('tile=summary&mode=home', 'tile=local&mode=collapsed',
                                  'tile=outbound&mode=collapsed', 'tile=risk&mode=collapsed',

@@ -1,13 +1,13 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.14 (2026-12-12)
+ * @version 6.5.15 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.15 (2026-12-12)
+ *   Surge 与 Stash 在中国大陆默认优先使用哔哩哔哩查询本地地区，百度次之。英文仍优先使用 ip.sb。
  * - 6.5.14 (2026-12-12)
  *   Stash 首页、独立卡与通知统一显示「IP 风险系数」。
  * - 6.5.13 (2026-12-12)
  *   Stash 仅首页显示「IPPure 风控值」，独立卡与通知显示「IP 风控值」。
- * - 6.5.12 (2026-12-12)
- *   Stash 本地 IP 卡在三种打码模式下均使用完整直连公网 IP 打开 IPPure，卡面仍按设置打码。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -15,7 +15,7 @@
  *
  * 参数：
  * - lang：zh-Hans（默认）/ zh-Hant / en，控制显示文案及自动地区来源。
- * - local_geoapi：auto（默认）在中国大陆按语言选择，其他地区及无法确认时跟随 remote_geoapi。baidu / bilibili / ipsb 可固定本地首选来源。
+ * - local_geoapi：auto（默认）在中国大陆按语言选择，其他地区及无法确认时跟随 remote_geoapi。bilibili / baidu / ipsb 可固定本地首选来源。
  * - remote_geoapi：auto（默认）简体/繁体首选 ipapi-zh，英文首选 ipapi，入口使用相同首选；亦可指定 ipinfo / maxmind / maxmind-zh。
  *   出口依既有顺序回退，MaxMind 无凭据跳过；Stash 不使用 MaxMind，可额外选择 ippure。
  * - risk_api（仅 Surge）：ipqs / proxycheck / ippure / scamalytics 指定优先源；Surge 自动按上述顺序回退，缺 Key 跳过 IPQS。
@@ -32,7 +32,7 @@
  *
  * 数据与兼容：
  * - 本地 IP 使用 bilibili DIRECT；Surge 出口使用 Cloudflare trace → ip.sb，Stash 使用 IPPure，缺 IPv4 时回退 ipify。
- * - 大陆本地地区中文默认百度 → bilibili → ip.sb，英文优先 ip.sb。出口中文默认 ip-api 中文 → 英文 → ipinfo → MaxMind，Stash 不含 MaxMind。
+ * - 大陆本地地区中文默认 bilibili → 百度 → ip.sb，英文默认 ip.sb → bilibili → 百度。出口中文默认 ip-api 中文 → 英文 → ipinfo → MaxMind，Stash 不含 MaxMind。
  *   auto 仅按语言调整首选；指定来源始终优先。出口运营商优先 ipinfo，地区与运营商每轮查询，不复用历史字段。
  * - Surge 风险及完整类型按出口 IP 缓存 24 小时；未知或错误不缓存，事件未完成时下次重试。
  *   类型使用 IPPure info → card → ProxyCheck；Stash 保留同一 IP 的有效评分与类型字段，失败不延长旧字段时间。
@@ -59,8 +59,9 @@ const stashTiles = {
   outbound: { title: "出口 IP", marker: "🅟", color: "#1565C0" },
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
+const localGeoSources = ["bilibili", "baidu", "ipsb"];
 const CONFIG = {
-  VERSION: "6.5.14",
+  VERSION: "6.5.15",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -256,7 +257,7 @@ function parseArguments() {
     maxmindKey: isStash ? "" : clean(arg.maxmind_key),
     localGeoAuto: localGeoPreference === "auto",
     remoteGeoAuto: remoteGeoPreference === "auto",
-    localGeoApi: localGeoPreference === "auto" ? (lang === "en" ? "ipsb" : "baidu") : localGeoPreference,
+    localGeoApi: localGeoPreference === "auto" ? (lang === "en" ? "ipsb" : localGeoSources[0]) : localGeoPreference,
     remoteGeoApi: remoteGeoPreference === "auto" ? (lang === "en" ? "ipapi" : "ipapi-zh") : remoteGeoPreference,
     maskIP: arg.mask_ip === "2" ? 2 : (arg.mask_ip === "1" || arg.mask_ip === "true") ? 1 : 0,
     twFlag: clean(arg.tw_flag) || (isStash ? "tw" : "cn"),
@@ -917,9 +918,9 @@ function isMainlandLocalIP(sb, zone) {
 async function getLocalGeo(local, outboundLookup) {
   const ip = local?.data?.addr;
   if (!ip) return { info: null, source: "" };
-  const defaults = ["baidu", "bilibili", "ipsb"];
-  const preferred = defaults.includes(args.localGeoApi) ? args.localGeoApi : "baidu";
-  const order = [preferred, ...defaults.filter(source => source !== preferred)];
+  const preferred = args.localGeoApi;
+  const order = localGeoSources.includes(preferred)
+    ? [preferred, ...localGeoSources.filter(source => source !== preferred)] : localGeoSources;
   const policy = isStash ? "DIRECT" : undefined;
   // ip.sb 同时补充国家代码；bilibili 复用本轮获取本地 IP 的响应。
   const sbPromise = httpJSON(CONFIG.urls.ipSbGeo(ip), policy, null, Date.now() + (args.localGeoAuto ? 2500 : 5000))
