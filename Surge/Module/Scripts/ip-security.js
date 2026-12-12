@@ -1,13 +1,13 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.9 (2026-12-12)
+ * @version 6.5.10 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.10 (2026-12-12)
+ *   Stash 首页 IP 信息卡撤销空行，改在评分等级后留白，减少单行预览露出 IP 类型的情况。
  * - 6.5.9 (2026-12-12)
  *   Stash 首页 IP 信息卡在 IPPure 系数与 IP 类型之间增加一个空行。
  * - 6.5.8 (2026-12-12)
  *   Stash 卡片及通知统一显示「IPPure 系数」，省略重复的来源括号，分类恢复 IP 后缀。
- * - 6.5.7 (2026-12-12)
- *   Stash 首页 IP 信息卡恢复显示有效评分的来源 (IPPure)。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -60,7 +60,7 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.9",
+  VERSION: "6.5.10",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -1726,8 +1726,10 @@ async function runStashSummary() {
   const m = ip => maskIP(ip, args.maskIP);
   const region = info => info?.location ? displayStashGeo(info.countryCode, info.scope, info.location) : t("查询失败");
   const org = info => info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || "Unknown";
+  // Stash 单行预览会合并换行。用数字宽度的不换行空格留白，插入连接符防止连续空格被折叠。
+  const previewPadding = risk?.valid ? "\u2007\u2060".repeat(8) : "";
   const lines = [
-    field(stashTiles.risk.title, risk?.riskText || t("暂无有效评分")), "",
+    field(stashTiles.risk.title, risk?.riskText || t("暂无有效评分")) + previewPadding,
     field("IP 类型", renderIPType(risk?.typeText || "类型未知 · 来源未知")), "",
     field("本地 IP", local?.ip ? m(local.ip) : t("查询失败")),
     field("地区", region(local)), field("运营商", org(local)), ""

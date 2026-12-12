@@ -540,7 +540,7 @@ test('Stash home summary keeps full geography and organization in the approved d
   });
   assert.equal(output.title,'IP 信息卡');assert.equal(output.backgroundColor,'#FFC107');
   assert.equal(output.content,[
-    'IPPure 系数：42% 微风险','','IP 类型：住宅 IP · 原生 IP','',
+    'IPPure 系数：42% 微风险'+'\u2007\u2060'.repeat(8),'IP 类型：住宅 IP · 原生 IP','',
     '本地 IP：203.0.113.2','地区：🇨🇳 广东省深圳市','运营商：中国电信','',
     '出口 IP⁴：198.51.100.10','出口 IP⁶：2001:db8:85a3::8a2e:370:7334',
     '地区：🇭🇰 Kai Tsui Court, 東區, 香港','运营商：HKT Limited','',
@@ -564,7 +564,7 @@ test('Stash summary and Windows tile use localized IPPure labels without duplica
     const run=arg=>ipPanel({system:'Windows',argument:arg+'&lang='+lang,ippureData});
     const summary=await run('tile=summary&mode=home');
     const tile=await run('tile=risk&mode=collapsed');
-    assert.equal(summary.output.content.split('\n')[0],label+(lang==='en'?': ':'：')+'2% '+level);
+    assert.equal(summary.output.content.split('\n')[0],label+(lang==='en'?': ':'：')+'2% '+level+'\u2007\u2060'.repeat(8));
     assert.equal(tile.output.title,label+'\n2% '+level);
     assert.equal(tile.output.content,type);
   }
@@ -577,9 +577,10 @@ test('Stash summary and purity keep dynamic colors at all six Surge risk boundar
     const collapsed=await ipPanel({argument:'tile=risk&mode=collapsed',ippureData});
     assert.equal(summary.output.backgroundColor,collapsed.output.backgroundColor);
     assert.equal(summary.output.backgroundColor,color);assert.ok(collapsed.output.title.includes(label));
-    assert.equal(summary.output.content.split('\n')[0],
-      'IPPure 系数：'+collapsed.output.title.split('\n')[1]);
-    assert.deepEqual(summary.output.content.split('\n').slice(1,3),['','IP 类型：'+collapsed.output.content]);
+    const [scoreLine,typeLine]=summary.output.content.split('\n');
+    const padding=score===null||score>100?'':'\u2007\u2060'.repeat(8);
+    assert.equal(scoreLine,'IPPure 系数：'+collapsed.output.title.split('\n')[1]+padding);
+    assert.equal(typeLine,'IP 类型：'+collapsed.output.content);
     assert.match(summary.output.content,/IP 类型：机房 IP · 广播 IP/);
   }
 });
@@ -868,7 +869,7 @@ test('Stash native IPPure can succeed after six seconds and ignores duplicate ca
   }});
   assert.equal(delayedCalls,1);assert.equal(r.elapsed,6000);
   assert.match(r.output.content,/出口 IP：198\.51\.100\.99/);
-  assert.match(r.output.content,/IPPure 系数：42% 微风险\n\nIP 类型：机房 IP · 广播 IP/);
+  assert.match(r.output.content,/IPPure 系数：42% 微风险(?:\u2007\u2060){8}\nIP 类型：机房 IP · 广播 IP/);
   assert.doesNotMatch(JSON.stringify(r.output),/198\.51\.100\.88/);
   assert.equal(r.requests.filter(o=>o.url.includes('ippure')).length,1);
   assert.ok(!r.requests.some(o=>o.url.includes('api.ipify.org')));
@@ -938,7 +939,7 @@ test('Stash official IPPure response supplies the same exit, score, types and me
   const summary=await ipPanel({...options,argument:'tile=summary&mode=home&proxy=HK%20%E8%8A%82%E7%82%B9'});
   assert.match(summary.output.content,/本地 IP：203\.0\.113\.2/);
   assert.match(summary.output.content,/出口 IP：203\.0\.113\.2/);
-  assert.match(summary.output.content,/IPPure 系数：6% 极度纯净\n\nIP 类型：住宅 IP · 原生 IP/);
+  assert.match(summary.output.content,/IPPure 系数：6% 极度纯净(?:\u2007\u2060){8}\nIP 类型：住宅 IP · 原生 IP/);
   assert.match(summary.output.content,/香港[\s\S]*China Mobile/);
   assert.doesNotMatch(summary.output.content,/198\.51\.100\.10|暂无有效评分/);
   const direct=summary.requests.filter(o=>/bilibili|opendata|api\.ip\.sb\/geoip\//.test(o.url));
@@ -2319,7 +2320,7 @@ test('Stash summary keeps risk cache independent and never revives old geography
   for(const service of ['local','outbound','risk'])await ipPanel({store,now,argument:`tile=${service}&mode=collapsed`});
   const r=await ipPanel({store,now:now+600000,argument:'tile=summary&mode=home',
     intercept:failedGeography(),ippureData:{ip:'198.51.100.10'}});
-  assert.match(r.output.content,/IPPure 系数：12% 极度纯净\n\nIP 类型：住宅 IP · 原生 IP/);
+  assert.match(r.output.content,/IPPure 系数：12% 极度纯净(?:\u2007\u2060){8}\nIP 类型：住宅 IP · 原生 IP/);
   assert.doesNotMatch(r.output.content,/台北|深圳|Example|中国电信/);
   assert.match(r.output.content,/本地 IP：203\.0\.113\.2\n地区：查询失败/);
   assert.match(r.output.content,/出口 IP：198\.51\.100\.10\n地区：查询失败/);
