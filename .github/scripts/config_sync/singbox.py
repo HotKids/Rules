@@ -280,6 +280,11 @@ def _gen_singbox_rules(
             add_set(*ext)
             rules.append({"rule_set": ext[0], **target})
 
+    # Bogus 包含私网及链路本地地址，必须先于 ip_is_private 直连。
+    private = next((i for i, r in enumerate(rules) if r.get("ip_is_private")), None)
+    bogus = next((i for i, r in enumerate(rules) if r.get("rule_set") == "Bogus"), None)
+    if private is not None and bogus is not None and bogus > private:
+        rules.insert(private, rules.pop(bogus))
     return rules, sets
 
 
@@ -297,7 +302,15 @@ def _sync_singbox(config: dict, group_lines: list[str], rule_lines: list[str]) -
 
     base["outbounds"] = outbounds
     rules = base["route"]["rules"]
-    rules[rules.index("__RULES__"):rules.index("__RULES__") + 1] = gen_rules
+    # 保留 sniff 和 DNS 劫持的优先级，直连例外在静态 QUIC 拦截前生效。
+    split = next((i + 1 for i, r in enumerate(gen_rules) if r.get("ip_is_private")), 0)
+    if split:
+        lan = next((i for i, r in enumerate(gen_rules) if r.get("rule_set") == "LAN"), None)
+        if lan is not None and lan >= split:
+            gen_rules.insert(split, gen_rules.pop(lan))
+            split += 1
+    rules[rules.index("__EXCEPTIONS__"):rules.index("__EXCEPTIONS__") + 1] = gen_rules[:split]
+    rules[rules.index("__RULES__"):rules.index("__RULES__") + 1] = gen_rules[split:]
     rs = base["route"]["rule_set"]
     rs[rs.index("__RULE_SETS__"):rs.index("__RULE_SETS__") + 1] = gen_sets
 

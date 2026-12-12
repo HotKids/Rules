@@ -25,6 +25,35 @@ class MihomoOverlayTests(unittest.TestCase):
         cls.overlay = json.loads((ROOT / '.github/scripts/sync-config/Enhanced/myscript.overlay.json').read_text())
         cls.rendered = renderer.render(cls.base, cls.overlay, 'myscript.overlay.json')
 
+    def test_lan_sharing_is_opt_in_and_quic_follows_exceptions(self):
+        for file in ['Clash/Sample.yaml', 'Clash/Mihomo.yaml',
+                     'Clash/Script/Stash.stoverride', 'Clash/Script/MyStash.stoverride', 'Gist']:
+            with self.subTest(file=file):
+                text = self.rendered if file == 'Gist' else (ROOT / file).read_text()
+                cfg = yaml.safe_load(text)
+                groups = {g['name']: g for g in cfg['proxy-groups']}
+                self.assertEqual(groups['🚧 AdGuard']['proxies'], ['⛔️ REJECT', '📛 REJECT-DROP', '🔘 DIRECT'])
+                if file.endswith('.stoverride'):
+                    self.assertNotIn('empty-fallback', text)
+                    self.assertTrue(groups['🇺🇳 Server']['include-all'])
+                    marker = '(PROTOCOL,QUIC)'
+                else:
+                    self.assertIs(cfg['allow-lan'], file == 'Gist')
+                    self.assertEqual(cfg['bind-address'], '*' if file == 'Gist' else '127.0.0.1')
+                    self.assertEqual(cfg['dns']['listen'], '0.0.0.0:1053' if file == 'Gist' else '127.0.0.1:1053')
+                    self.assertEqual(groups['🇺🇳 Server']['empty-fallback'], 'REJECT')
+                    self.assertEqual(groups['🇺🇸 America']['empty-fallback'], 'REJECT')
+                    marker = '(DST-PORT,443)'
+                rules = cfg['rules']
+                quic = next(i for i, rule in enumerate(rules) if marker in rule)
+                for token in ('Bypass', 'Private', 'Bogus', 'LAN'):
+                    self.assertTrue(any(r.startswith(f'RULE-SET,{token},') for r in rules[:quic]))
+                self.assertLess(rules.index('RULE-SET,Phishing,📛 REJECT-DROP'), rules.index('RULE-SET,Reject,🚧 AdGuard'))
+                self.assertIn('# GEOSITE,geolocation-!cn,🔰 Proxy', text)
+                self.assertNotIn('GEOSITE,geolocation-!cn,🔰 Proxy', rules)
+                self.assertIn('RULE-SET,Global,🔰 Proxy', rules)
+                self.assertEqual(rules[-1], 'MATCH,🔰 Proxy')
+
     def test_native_yaml_matches_existing_personal_script_with_inline_nodes(self):
         names = ['US GoMaMi', 'HK HKT', 'HK Pro', 'TW Main', 'TW Neburst Pro',
                  'SG Main', 'SG Pro', 'JP Main', 'JP Pro', 'US Main', 'DE Main', 'DE Pro', 'UK Main']
@@ -191,7 +220,7 @@ process.stdout.write(JSON.stringify(context.result));'''
             if provider == inline:
                 self.assertNotIn('proxies', groups['🇩🇪 Germany'])
             else:
-                self.assertEqual(groups['🇩🇪 Germany']['proxies'], ['COMPATIBLE'])
+                self.assertEqual(groups['🇩🇪 Germany']['proxies'], ['REJECT'])
                 self.assertTrue(all(group.get('proxies') for group in groups.values()))
             self.assertEqual(renderer.apply_manual_proxies(self.rendered, result), result)
 

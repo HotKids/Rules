@@ -72,9 +72,9 @@ function main(config) {
   // 混合代理端口（HTTP 和 SOCKS5 共用）
   config['mixed-port'] = 7892;
   // 允许局域网设备通过本机代理
-  config['allow-lan'] = true;
+  config['allow-lan'] = false;
   // 监听地址，'*' 表示所有网卡
-  config['bind-address'] = '*';
+  config['bind-address'] = '127.0.0.1';
   // 代理模式：rule（规则）/ global（全局）/ direct（直连）
   config['mode'] = 'rule';
   // 日志等级：silent / error / warning / info / debug
@@ -128,7 +128,7 @@ function main(config) {
   // fake-ip（blacklist）：fake-ip-filter 内域名返回真实 IP，其余走 fake-ip；default-nameserver 仅解析上游域名（纯 IP）；
   // 主 DNS 经 #RULES 走代理拿干净结果，防境外域名泄露给国内 DNS；nameserver-policy 按声明顺序先窄后宽：
   // 内网域名交系统解析器、NTP 用裸 IP UDP（校时不依赖 TLS）、国内域名国内 DoH 就近解析；代理节点/DIRECT 域名同走国内 DoH
-  config['dns'] = { enable: true, listen: '0.0.0.0:1053', ipv6: false, 'use-system-hosts': true, 'cache-algorithm': 'arc', 'prefer-h3': false, 'respect-rules': false, 'default-nameserver': ['223.5.5.5', '119.29.29.29'], 'enhanced-mode': 'fake-ip', 'fake-ip-range': '198.18.0.1/16', 'fake-ip-range6': '', 'fake-ip-ttl': 1, 'fake-ip-filter-mode': 'blacklist', 'fake-ip-filter': ['*.lan', '+.lan', '*.local', '*.localdomain', '*.home.arpa', '*.localhost', 'WORKGROUP', 'time.*.com', 'time.*.gov', 'time.*.apple.com', 'ntp.*.com', '+.pool.ntp.org', '*.ntp.org.cn', '+.stun.*', '*.stun.*.*', '*.turn.twilio.com', '*.stun.twilio.com', 'stun.syncthing.net', '*.srv.nintendo.net', 'xbox.*.microsoft.com', 'xbox.*.*.microsoft.com', '*.xboxlive.com', '*.cm.steampowered.com', '*.steamcontent.com', '*.battlenet.com.cn', '*.battlenet.com', '*.blzstatic.cn', '*.battle.net', '*.msftncsi.com', '*.msftconnecttest.com', 'connectivitycheck.gstatic.com', 'connectivitycheck.android.com', 'connectivitycheck.platform.hicloud.com', 'connect.rom.miui.com', 'captive.apple.com', 'network-test.debian.org', 'detectportal.firefox.com', 'lens.l.google.com', '+.push.apple.com', '+.market.xiaomi.com', '*.tailscale.com', '*.zerotier.com', '*.spotify.com', '+.music.126.net', '*.mcdn.bilivideo.cn', 'localhost.*.qq.com'], nameserver: ['https://1.1.1.1/dns-query#RULES'], 'nameserver-policy': { 'geosite:private': ['system'], 'time.*.com,time.*.gov,time.*.apple.com,ntp.*.com,+.pool.ntp.org,*.ntp.org.cn': ['223.5.5.5', '119.29.29.29'], 'geosite:cn': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'] }, 'proxy-server-nameserver': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], 'direct-nameserver': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], 'direct-nameserver-follow-policy': false };
+  config['dns'] = { enable: true, listen: '127.0.0.1:1053', ipv6: false, 'use-system-hosts': true, 'cache-algorithm': 'arc', 'prefer-h3': false, 'respect-rules': false, 'default-nameserver': ['223.5.5.5', '119.29.29.29'], 'enhanced-mode': 'fake-ip', 'fake-ip-range': '198.18.0.1/16', 'fake-ip-range6': '', 'fake-ip-ttl': 1, 'fake-ip-filter-mode': 'blacklist', 'fake-ip-filter': ['*.lan', '+.lan', '*.local', '*.localdomain', '*.home.arpa', '*.localhost', 'WORKGROUP', 'time.*.com', 'time.*.gov', 'time.*.apple.com', 'ntp.*.com', '+.pool.ntp.org', '*.ntp.org.cn', '+.stun.*', '*.stun.*.*', '*.turn.twilio.com', '*.stun.twilio.com', 'stun.syncthing.net', '*.srv.nintendo.net', 'xbox.*.microsoft.com', 'xbox.*.*.microsoft.com', '*.xboxlive.com', '*.cm.steampowered.com', '*.steamcontent.com', '*.battlenet.com.cn', '*.battlenet.com', '*.blzstatic.cn', '*.battle.net', '*.msftncsi.com', '*.msftconnecttest.com', 'connectivitycheck.gstatic.com', 'connectivitycheck.android.com', 'connectivitycheck.platform.hicloud.com', 'connect.rom.miui.com', 'captive.apple.com', 'network-test.debian.org', 'detectportal.firefox.com', 'lens.l.google.com', '+.push.apple.com', '+.market.xiaomi.com', '*.tailscale.com', '*.zerotier.com', '*.spotify.com', '+.music.126.net', '*.mcdn.bilivideo.cn', 'localhost.*.qq.com'], nameserver: ['https://1.1.1.1/dns-query#RULES'], 'nameserver-policy': { 'geosite:private': ['system'], 'time.*.com,time.*.gov,time.*.apple.com,ntp.*.com,+.pool.ntp.org,*.ntp.org.cn': ['223.5.5.5', '119.29.29.29'], 'geosite:cn': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'] }, 'proxy-server-nameserver': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], 'direct-nameserver': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], 'direct-nameserver-follow-policy': false };
 
   // ── TUN ──
   // 接管系统全量流量；stack mips（Mihomo 自研用户态 IP 栈，需 1.19.31+）；TCP 拥塞控制默认 cubic；
@@ -188,23 +188,23 @@ function main(config) {
     // Mail
     { name: '📧 Mail', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Email.png' },
     // Speedtest
-    { name: '⏱️ Speedtest', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], 'include-all-providers': true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png' },
+    { name: '⏱️ Speedtest', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], 'empty-fallback': 'REJECT', 'include-all-providers': true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png' },
     // Adblock
-    { name: '🚧 AdGuard', type: 'select', proxies: ['🔘 DIRECT', '⛔️ REJECT', '📛 REJECT-DROP'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png' },
-    // DIRECT
-    { name: '🔘 DIRECT', type: 'select', proxies: ['DIRECT'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png' },
+    { name: '🚧 AdGuard', type: 'select', proxies: ['⛔️ REJECT', '📛 REJECT-DROP', '🔘 DIRECT'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png' },
     // REJECT
     { name: '⛔️ REJECT', type: 'select', proxies: ['REJECT'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Reject.png' },
     // REJECT-DROP
     { name: '📛 REJECT-DROP', type: 'select', proxies: ['REJECT-DROP'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Reject.png' },
+    // DIRECT
+    { name: '🔘 DIRECT', type: 'select', proxies: ['DIRECT'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png' },
     // Nodes
-    { name: '🇺🇳 Server', type: 'select', 'include-all-providers': true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Club.png' },
+    { name: '🇺🇳 Server', type: 'select', 'empty-fallback': 'REJECT', 'include-all-providers': true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Club.png' },
     // Area
-    { name: '🇭🇰 Hong Kong', type: 'select', 'include-all-providers': true, filter: '(?i)(?:🇭🇰|香港|Hong Kong|\\b(?:HK|HKG)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Hong_Kong.png' },
-    { name: '🇨🇳 Taiwan', type: 'select', 'include-all-providers': true, filter: '(?i)(?:🇨🇳|🇹🇼|台湾|Taiwan|\\b(?:TW|TWN)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Taiwan.png' },
-    { name: '🇸🇬 Singapore', type: 'select', 'include-all-providers': true, filter: '(?i)(?:🇸🇬|新加坡|Singapore|\\b(?:SG|SGP)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Singapore.png' },
-    { name: '🇯🇵 Japan', type: 'select', 'include-all-providers': true, filter: '(?i)(?:🇯🇵|日本|Japan|\\b(?:JP|JPN)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Japan.png' },
-    { name: '🇺🇸 America', type: 'select', 'include-all-providers': true, filter: '(?i)(?:🇺🇸|美国|United States|\\b(?:US|USA)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_States.png' },
+    { name: '🇭🇰 Hong Kong', type: 'select', 'empty-fallback': 'REJECT', 'include-all-providers': true, filter: '(?i)(?:🇭🇰|香港|Hong Kong|\\b(?:HK|HKG)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Hong_Kong.png' },
+    { name: '🇨🇳 Taiwan', type: 'select', 'empty-fallback': 'REJECT', 'include-all-providers': true, filter: '(?i)(?:🇨🇳|🇹🇼|台湾|Taiwan|\\b(?:TW|TWN)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Taiwan.png' },
+    { name: '🇸🇬 Singapore', type: 'select', 'empty-fallback': 'REJECT', 'include-all-providers': true, filter: '(?i)(?:🇸🇬|新加坡|Singapore|\\b(?:SG|SGP)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Singapore.png' },
+    { name: '🇯🇵 Japan', type: 'select', 'empty-fallback': 'REJECT', 'include-all-providers': true, filter: '(?i)(?:🇯🇵|日本|Japan|\\b(?:JP|JPN)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Japan.png' },
+    { name: '🇺🇸 America', type: 'select', 'empty-fallback': 'REJECT', 'include-all-providers': true, filter: '(?i)(?:🇺🇸|美国|United States|\\b(?:US|USA)\\d*\\b)', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_States.png' },
   ];
 
   // 节点池分组（对应 Mihomo.yaml 的 <<: *Region + filter）：按上方 poolGroupFilters
@@ -232,7 +232,7 @@ function main(config) {
     } else if (g['include-all-providers'] && hasProviders) {
       delete g.proxies; // 无内联匹配且订阅带 provider：交给 provider 路径在运行时填充
     } else {
-      g.proxies = ['COMPATIBLE'];
+      g.proxies = ['REJECT'];
     }
   }
 
@@ -244,10 +244,11 @@ function main(config) {
     'Bypass': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Bypass.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Bypass.yaml' },
     'Reroute': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Reroute.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Reroute.yaml' },
     'Private': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Private.mrs', url: 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs' },
+    'Phishing': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Phishing.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs' },
     'Reject': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Reject.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Reject.mrs' },
     'AdBlock': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/AdBlock.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Block.yaml' },
-    'Phishing': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Phishing.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs' },
     'Bogus': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Bogus.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Bogus.yaml' },
+    'LAN': { ...remoteRuleProvider, behavior: 'ipcidr', format: 'mrs', path: './Provider/RuleSet/LAN-e87c63f8926f.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs' },
     'Streaming_TW': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Streaming_TW.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_TW.yaml' },
     'Streaming_JP': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Streaming_JP.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_JP.yaml' },
     'Streaming_US': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Streaming_US.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_US.yaml' },
@@ -269,13 +270,10 @@ function main(config) {
     'China': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/China.mrs', url: 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs' },
     'China IP': { ...remoteRuleProvider, behavior: 'ipcidr', format: 'mrs', path: './Provider/RuleSet/China_IP.mrs', url: 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs' },
     'China ASN': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/China_ASN.yaml', url: 'https://fastly.jsdelivr.net/gh/VirgilClyne/GetSomeFries@main/ruleset/ASN.China.yaml' },
-    'LAN': { ...remoteRuleProvider, behavior: 'ipcidr', format: 'mrs', path: './Provider/RuleSet/LAN-e87c63f8926f.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs' },
   };
 
   // ── 规则 ──
   const rules = [
-    // 境外 QUIC（UDP 443）静态拦截、国内放行（Mihomo 无 Surge adaptive 原生支持，使用逻辑规则兼容降级）
-    'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT',
     // 标准 SSH 端口
     'AND,((DST-PORT,22),(NETWORK,TCP)),🔘 DIRECT',
     // Unbreak 后续规则修正，修复因规则拦截或分流不当导致的功能异常
@@ -283,13 +281,17 @@ function main(config) {
     'RULE-SET,Reroute,🔰 Proxy',
     // Private 私有网络
     'RULE-SET,Private,🔘 DIRECT',
+    // Phishing 钓鱼网站
+    'RULE-SET,Phishing,📛 REJECT-DROP',
     // Advertising 广告
     'RULE-SET,Reject,🚧 AdGuard',
     'RULE-SET,AdBlock,🚧 AdGuard',
-    // Phishing 钓鱼网站
-    'RULE-SET,Phishing,🚧 AdGuard',
     // Bogus IP NXDOMAIN 劫持/僵尸网络 C2
     'RULE-SET,Bogus,📛 REJECT-DROP,no-resolve',
+    // Local Area Network
+    'RULE-SET,LAN,🔘 DIRECT,no-resolve',
+    // 境外 QUIC（UDP 443）静态拦截、国内放行（Mihomo 无 Surge adaptive 原生支持，使用逻辑规则兼容降级）
+    'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT',
     // Global Area Network
     // > Streaming by Region
     // >> Streaming TW
@@ -331,12 +333,10 @@ function main(config) {
     'RULE-SET,China,🔘 DIRECT',
     'RULE-SET,China IP,🔘 DIRECT,no-resolve',
     'RULE-SET,China ASN,🔘 DIRECT,no-resolve',
-    // Local Area Network
-    'RULE-SET,LAN,🔘 DIRECT,no-resolve',
     // GeoIP
     'GEOSITE,cn,🔘 DIRECT',
     'GEOIP,CN,🔘 DIRECT,no-resolve',
-    'GEOSITE,geolocation-!cn,🔰 Proxy',
+    // GEOSITE,geolocation-!cn,🔰 Proxy
     // Final
     'MATCH,🔰 Proxy',
   ];

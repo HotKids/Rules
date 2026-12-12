@@ -1,4 +1,4 @@
-# Date: 2026-12-02 13:32:53
+# Date: 2026-12-12 18:32:31
 
 name: MyStash
 desc: 自动生成（sync-config.py 从 Clash/Sample.yaml 转译，叠加 myscript.overlay.json），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf，私人差异请修改 myscript.overlay.json。
@@ -302,17 +302,9 @@ proxy-groups: #!replace
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png
     proxies:
-      - 🔘 DIRECT
       - ⛔️ REJECT
       - 📛 REJECT-DROP
-
-  # DIRECT
-  - name: "🔘 DIRECT"
-    type: select
-    icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png
-    hidden: true
-    proxies:
-      - DIRECT
+      - 🔘 DIRECT
 
   # REJECT
   - name: "⛔️ REJECT"
@@ -329,6 +321,14 @@ proxy-groups: #!replace
     hidden: true
     proxies:
       - REJECT-DROP
+
+  # DIRECT
+  - name: "🔘 DIRECT"
+    type: select
+    icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png
+    hidden: true
+    proxies:
+      - DIRECT
 
   # Nodes
   - name: "🇺🇳 Server"
@@ -487,6 +487,13 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs
     interval: 86400
 
+  Phishing:
+    behavior: domain
+    format: mrs
+    path: ./Provider/RuleSet/Phishing.mrs
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs
+    interval: 86400
+
   Reject:
     behavior: domain
     format: mrs
@@ -501,18 +508,18 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Block.yaml
     interval: 86400
 
-  Phishing:
-    behavior: domain
-    format: mrs
-    path: ./Provider/RuleSet/Phishing.mrs
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs
-    interval: 86400
-
   Bogus:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Bogus.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Bogus.yaml
+    interval: 86400
+
+  LAN:
+    behavior: ipcidr
+    format: mrs
+    path: ./Provider/RuleSet/LAN-e87c63f8926f.mrs
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs
     interval: 86400
 
   Streaming_TW:
@@ -655,18 +662,8 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/VirgilClyne/GetSomeFries@main/ruleset/ASN.China.yaml
     interval: 86400
 
-  LAN:
-    behavior: ipcidr
-    format: mrs
-    path: ./Provider/RuleSet/LAN-e87c63f8926f.mrs
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs
-    interval: 86400
-
 # 规则
 rules: #!replace
-  # 拦截境外 QUIC，排除国内域名/IP；no-track 隐藏该规则的连接记录
-  - AND,((PROTOCOL,QUIC),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT,no-track
-
   # 标准 SSH 端口
   - AND,((DST-PORT,22),(NETWORK,TCP)),🔘 DIRECT
 
@@ -677,15 +674,21 @@ rules: #!replace
   # Private 私有网络
   - RULE-SET,Private,🔘 DIRECT
 
+  # Phishing 钓鱼网站
+  - RULE-SET,Phishing,📛 REJECT-DROP
+
   # Advertising 广告
   - RULE-SET,Reject,🚧 AdGuard
   - RULE-SET,AdBlock,🚧 AdGuard
 
-  # Phishing 钓鱼网站
-  - RULE-SET,Phishing,🚧 AdGuard
-
   # Bogus IP NXDOMAIN 劫持/僵尸网络 C2
   - RULE-SET,Bogus,📛 REJECT-DROP,no-resolve
+
+  # Local Area Network
+  - RULE-SET,LAN,🔘 DIRECT,no-resolve
+
+  # 拦截境外 QUIC，排除国内域名/IP；no-track 隐藏该规则的连接记录
+  - AND,((PROTOCOL,QUIC),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT,no-track
 
   # Global Area Network
   # > Streaming by Region
@@ -748,13 +751,10 @@ rules: #!replace
   - RULE-SET,China IP,🔘 DIRECT,no-resolve
   - RULE-SET,China ASN,🔘 DIRECT,no-resolve
 
-  # Local Area Network
-  - RULE-SET,LAN,🔘 DIRECT,no-resolve
-
   # GeoIP
   - GEOSITE,cn,🔘 DIRECT
   - GEOIP,CN,🔘 DIRECT,no-resolve
-  - GEOSITE,geolocation-!cn,🔰 Proxy
 
+  # GEOSITE,geolocation-!cn,🔰 Proxy
   # Final
   - MATCH,🔰 Proxy

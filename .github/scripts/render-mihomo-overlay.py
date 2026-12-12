@@ -8,6 +8,7 @@ import re
 import yaml
 
 from config_sync.clash import (
+    _apply_lan_overlay,
     _apply_overlay,
     _ordered_group,
     _rule_policy_index,
@@ -60,7 +61,7 @@ def _group_lines(source: str, groups: list[dict], references: dict[str, str],
             if has_region and group.get("include-all-providers") and key == "name":
                 parts += [f"name: {_yaml_flow(value)}", "<<: *Region"]
             elif has_region and group.get("include-all-providers") and (
-                    key == "include-all-providers" or key == "type" and value == "select"):
+                    key in {"include-all-providers", "empty-fallback"} or key == "type" and value == "select"):
                 continue
             elif key == "filter" and group["name"] in references:
                 parts.append(f"filter: *{references[group['name']]}")
@@ -75,7 +76,7 @@ def render(base: str, overlay: dict, label: str) -> str:
     if overlay.get("extends"):
         raise ValueError("Chained overlays are not supported by this YAML target")
     supported = {
-        "_comment", "output", "stash_output", "disabled_by_default", "rules_insert",
+        "_comment", "output", "stash_output", "share_lan", "disabled_by_default", "rules_insert",
         "group_overrides", "group_proxies_insert", "extra_pool_groups",
         "rule_policy_redirect", "remove_groups", "rename_map", "icon_overrides", "move_after",
     }
@@ -103,6 +104,7 @@ def render(base: str, overlay: dict, label: str) -> str:
             continue
         # Native provider selection keeps the subscription order and static candidates.
         group["include-all-providers"] = True
+        group["empty-fallback"] = "REJECT"
         value = pools[group["name"]]
         if value is None:
             group.pop("filter", None)
@@ -131,6 +133,10 @@ def render(base: str, overlay: dict, label: str) -> str:
     prefix = prefix.replace("# 本地节点（订阅覆盖此处）", "# 本地节点（手动维护，同步保留）", 1)
     prefix = prefix.replace("# 服务器订阅配置（每小时更新，健康检查用 Cloudflare 204）",
                             "# 服务器订阅配置（手动维护，同步保留）", 1)
+    if overlay.get("share_lan") is True:
+        _apply_lan_overlay(data, overlay)
+        prefix = re.sub(r"^(allow-lan|bind-address|dns): .*",
+                        lambda m: f"{m[1]}: {_yaml_flow(data[m[1]])}", prefix, flags=re.M)
     prefix, references = _filter_anchors(prefix, groups)
     data["anchors"] = yaml.safe_load(prefix)["anchors"]
     header = f"# Personal Mihomo configuration: Clash/Mihomo.yaml + {label}\n"
@@ -352,7 +358,7 @@ def apply_manual_proxies(rendered: str, existing: str) -> str:
                 group["proxies"] = candidates
             elif not provider_map:
                 # Match MyScript.js when no provider can populate an empty pool.
-                group["proxies"] = ["COMPATIBLE"]
+                group["proxies"] = ["REJECT"]
         references = {}
         for line in rendered.splitlines():
             if not (match := re.search(r"^  - \{name: (.*?), .*\bfilter: \*(Filter\w+)", line)):

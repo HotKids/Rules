@@ -1,7 +1,7 @@
-💢 REJECT-TINYGIF = reject-tinygif
-📛 REJECT-DROP = reject-drop
 ⛔️ REJECT = reject
+📛 REJECT-DROP = reject-drop
 🔘 DIRECT = direct
+💢 REJECT-TINYGIF = reject-tinygif
 
 # Clash 隐藏包装组图标（sync-config 读取并套用到对应 wrapper group，Surge 忽略以下注释）
 # icon: 🔘 DIRECT = https://raw.githubusercontent.com/HotKids/Rules/master/Quantumult/X/Images/Color/Direct.png

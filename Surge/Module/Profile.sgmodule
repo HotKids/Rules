@@ -37,14 +37,14 @@ block-quic = per-policy
 
 # > 允许 Wi-Fi 访问（iOS）
 # 若允许远程访问将 false 改为 true
-allow-wifi-access = true
+allow-wifi-access = false
 wifi-access-http-port = 6152
 wifi-access-socks5-port = 6153
 
 # > 允许 Wi-Fi 访问（macOS）
 # 若允许远程访问将 127.0.0.1 改为 0.0.0.0
-http-listen = 0.0.0.0:6152
-socks5-listen = 0.0.0.0:6153
+http-listen = 127.0.0.1:6152
+socks5-listen = 127.0.0.1:6153
 
 # > 远程控制器
 # 允许外部控制器访问 Surge，Surge Dashboard 或 Surge CLI 进行管理控制
@@ -137,10 +137,10 @@ RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/R
 DOMAIN-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/private.txt,{{{DIRECT}}}
 # HTTPDNS 请求/流量阻止
 # RULE-SET,https://raw.githubusercontent.com/VirgilClyne/GetSomeFries/main/ruleset/HTTPDNS.Block.list,{{{REJECT}}}
+# Phishing 钓鱼网站
+DOMAIN-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Phishing.list,REJECT-DROP,extended-matching
 # Advertising 广告
 DOMAIN-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/reject.txt,{{{REJECT}}},extended-matching
 RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Block.list,{{{REJECT}}},extended-matching
-# Phishing 钓鱼网站
-DOMAIN-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Phishing.list,{{{REJECT}}},extended-matching
 # Bogus IP NXDOMAIN 劫持/僵尸网络 C2
 RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Bogus.list,{{{REJECT}}},no-resolve,pre-matching

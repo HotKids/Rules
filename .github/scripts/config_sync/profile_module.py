@@ -102,7 +102,11 @@ def _rules(lines, aliases, policies, end_rule_set):
         if len(fields) <= policy_index:
             raise ValueError("Missing rule policy in the Profile module source prefix")
         policy = values[policy_index]
-        target = policies.get(policy, policies.get(aliases.get(policy, policy.upper())))
+        action = aliases.get(policy, policy.upper())
+        target = policies.get(policy, policies.get(action))
+        if values[0] in {"RULE-SET", "DOMAIN-SET"}:
+            stem = PurePosixPath(unquote(urlsplit(values[1]).path)).stem
+            target = policies.get(f"{action}/{stem}", target)
         if target is None:
             raise ValueError(f"Missing Profile module policy mapping: {policy}")
         start, end = fields[policy_index]

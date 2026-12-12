@@ -29,6 +29,7 @@ from .common import (
     _load_policy_path_proxy_lines,
     _lan_cache_filename,
     _merge_action_lines,
+    _prioritize_lan,
     _parse_provider_urls,
     _resolve_builtin_from_repo,
     _should_skip,
@@ -1020,16 +1021,16 @@ def _gen_mihomo_yaml(sample_yaml_text: str) -> str:
         "  # 远程规则集参数：http，每日更新一次（behavior/format 留各条自定）",
         "  - &Remote {type: http, interval: 86400}",
         "  # 地区分组基座：select + 全量 provider，节点保持订阅原序（🇺🇳 Server 直接用，地区组再叠 filter）",
-        "  - &Region {type: select, include-all-providers: true}",
+        "  - &Region {type: select, include-all-providers: true, empty-fallback: REJECT}",
         "  # 地区节点筛选正则（与 Profile.conf policy-regex-filter 一致）",
     ]
     for anchor, val in filters:
         L.append(f"  - &{anchor} {_yaml_sq(val)}")
     L += [
         "  # —— 以下自动策略锚点当前未被引用，供日后加自动/故障转移/负载均衡组时 <<: 合并 ——",
-        "  - &UrlTest {type: url-test, interval: 300, tolerance: 20, lazy: true, url: '@@PROXY_TEST_URL@@', timeout: 2000, max-failed-times: 3, include-all-providers: true, hidden: true}",
-        "  - &FallBack {type: fallback, interval: 300, lazy: true, url: '@@PROXY_TEST_URL@@', timeout: 2000, max-failed-times: 3, include-all-providers: true, hidden: true}",
-        "  - &LoadBalance {type: load-balance, interval: 300, lazy: true, strategy: consistent-hashing, url: '@@PROXY_TEST_URL@@', timeout: 2000, max-failed-times: 3, include-all-providers: true, hidden: true}",
+        "  - &UrlTest {type: url-test, interval: 300, tolerance: 20, lazy: true, url: '@@PROXY_TEST_URL@@', timeout: 2000, max-failed-times: 3, include-all-providers: true, empty-fallback: REJECT, hidden: true}",
+        "  - &FallBack {type: fallback, interval: 300, lazy: true, url: '@@PROXY_TEST_URL@@', timeout: 2000, max-failed-times: 3, include-all-providers: true, empty-fallback: REJECT, hidden: true}",
+        "  - &LoadBalance {type: load-balance, interval: 300, lazy: true, strategy: consistent-hashing, url: '@@PROXY_TEST_URL@@', timeout: 2000, max-failed-times: 3, include-all-providers: true, empty-fallback: REJECT, hidden: true}",
         "",
         "# 本地节点（订阅覆盖此处）",
         f"proxies: {_yaml_flow(cfg.get('proxies', []))}",
@@ -1081,6 +1082,15 @@ def _gen_mihomo_yaml(sample_yaml_text: str) -> str:
     out = "\n".join(L)
     out = re.sub(r"\n\n\n+", "\n\n", out).rstrip() + "\n"
     return out
+
+
+def _apply_lan_overlay(data: dict, overlay: dict) -> None:
+    """仅显式启用共享的个人配置恢复局域网代理和 DNS 监听。"""
+    if overlay.get("share_lan") is True:
+        data["allow-lan"] = True
+        data["bind-address"] = "*"
+        if "listen" in data.get("dns", {}):
+            data["dns"]["listen"] = "0.0.0.0:" + str(data["dns"]["listen"]).rsplit(":", 1)[-1]
 
 
 def _gen_clash_script_js(
@@ -1141,6 +1151,10 @@ def _gen_clash_script_js(
     # 个可开关的功能分组这件事，因此不计入本集合。
     if overlay:
         _apply_overlay(groups, pool_filters, rules, structural_pool_names, overlay, overlay_label)
+        _apply_lan_overlay(data, overlay)
+        for group in groups:
+            if group["name"] in pool_filters:
+                group["empty-fallback"] = "REJECT"
 
     # 基座 Script.js 面向任意机场订阅：内联 proxies 由运行时 JS 手动过滤（保序）；
     # provider 形态的订阅则给节点池分组补 include-all-providers + filter，由 mihomo
@@ -1325,7 +1339,7 @@ def _gen_clash_script_js(
         "    } else if (g['include-all-providers'] && hasProviders) {",
         "      delete g.proxies; // 无内联匹配且订阅带 provider：交给 provider 路径在运行时填充",
         "    } else {",
-        "      g.proxies = ['COMPATIBLE'];",
+        "      g.proxies = ['REJECT'];",
         "    }",
         "  }",
         "",
@@ -1439,7 +1453,7 @@ def _sync_clash(
         print(f"  rules_inject: {len(_segs)} 段 | 锚点={[s['anchor'] for s in _segs]}")
 
     groups_yaml = gen_proxy_groups(group_lines, skips, pg_inject, provider_urls, adblock_proxy_lines=proxy_lines)
-    rp_rules_yaml = gen_rules_and_providers(rule_lines, skips, url_maps, builtin_maps, rules_inject, rename_map)
+    rp_rules_yaml = gen_rules_and_providers(_prioritize_lan(rule_lines), skips, url_maps, builtin_maps, rules_inject, rename_map)
 
     parts = ["# Clash\n# Date: \n# Author: @HotKids"]
     if inc:

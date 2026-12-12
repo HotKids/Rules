@@ -618,6 +618,19 @@ class PlatformCompatibilityTests(unittest.TestCase):
         ])
         self.assertNotIn('block-quic = adaptive', text)
 
+    def test_singbox_bogus_blocks_before_private_and_lan_exempts_quic(self):
+        config = json.loads((SCRIPTS.parents[1] / 'sing-box/config.json').read_text())
+        rules = config['route']['rules']
+        positions = {r['rule_set']: i for i, r in enumerate(rules) if isinstance(r.get('rule_set'), str)}
+        private = rules.index({'ip_is_private': True, 'outbound': '🔘 Direct'})
+        quic = next(i for i, r in enumerate(rules) if {'protocol': 'quic'} in r.get('rules', []))
+        self.assertLess(positions['Bypass'], positions['Bogus'])
+        self.assertLess(positions['Bogus'], private)
+        self.assertLess(private, quic)
+        self.assertLess(positions['LAN'], quic)
+        for key in ('Bogus', 'Phishing'):
+            self.assertEqual(rules[positions[key]]['method'], 'drop')
+
     def test_singbox_quic_fallback_survives_removal_of_surge_static_rules(self):
         groups = ['🔰 Proxy = select, 🇭🇰 Hong Kong, 🔘 DIRECT',
                   '🇺🇳 Server = select, include-all-proxies=true',

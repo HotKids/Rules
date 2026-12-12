@@ -11,6 +11,7 @@ from .common import (
     _filter_proxy_lines_for_platform,
     _is_skipped,
     _parse_surge_alt_groups,
+    _prioritize_lan,
     _should_skip,
     _write_stamped_if_changed,
     parse_group_line,
@@ -265,11 +266,12 @@ def _sync_surfboard(
     # 规则类型 PROTOCOL/QUIC、GEOIP 与 AND 均为 Surfboard 官方支持；旧源已有规则时不重复。
     sb_rule_lines = rule_lines
     if not any(line.replace(" ", "").upper().startswith("PROTOCOL,QUIC,") for line in rule_lines):
-        sb_rule_lines = [
+        sb_rule_lines = _prioritize_lan(rule_lines)
+        pos = next((i + 1 for i, line in enumerate(sb_rule_lines) if line.startswith("RULE-SET,LAN,")), 0)
+        sb_rule_lines[pos:pos] = [
             "# Surfboard 不支持 Surge adaptive，保留境外 QUIC 静态拦截、国内放行",
             "AND,((PROTOCOL,QUIC),(GEOIP,CN)),🔘 DIRECT,no-resolve",
             "PROTOCOL,QUIC,REJECT",
-            *rule_lines,
         ]
     sb_content = gen_surfboard_profile(
         proxy_lines, group_lines, sb_rule_lines, sb_skips, general_lines, sb_pg_inject,

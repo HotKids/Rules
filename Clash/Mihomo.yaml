@@ -1,5 +1,5 @@
 # Clash · 锚点改写版（block + YAML 锚点，功能等价 Sample.yaml）
-# Date: 2026-12-02 16:43:51
+# Date: 2026-12-12 18:32:31
 # Author: @HotKids
 #
 # 自动生成（sync-config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则请修改 Surge/Profile.conf。
@@ -9,9 +9,9 @@
 # 混合代理端口（HTTP 和 SOCKS5 共用）
 mixed-port: 7892
 # 允许局域网设备通过本机代理
-allow-lan: true
+allow-lan: false
 # 监听地址，'*' 表示所有网卡
-bind-address: '*'
+bind-address: 127.0.0.1
 # 代理模式：rule（规则）/ global（全局）/ direct（直连）
 mode: rule
 # 日志等级：silent / error / warning / info / debug
@@ -72,7 +72,7 @@ sniffer: {enable: true, override-destination: false, force-dns-mapping: true, pa
 # fake-ip（blacklist）：fake-ip-filter 内域名返回真实 IP，其余走 fake-ip；default-nameserver 仅解析上游域名（纯 IP）；
 # 主 DNS 经 #RULES 走代理拿干净结果，防境外域名泄露给国内 DNS；nameserver-policy 按声明顺序先窄后宽：
 # 内网域名交系统解析器、NTP 用裸 IP UDP（校时不依赖 TLS）、国内域名国内 DoH 就近解析；代理节点/DIRECT 域名同走国内 DoH
-dns: {enable: true, listen: '0.0.0.0:1053', ipv6: false, use-system-hosts: true, cache-algorithm: arc, prefer-h3: false, respect-rules: false, default-nameserver: [223.5.5.5, 119.29.29.29], enhanced-mode: fake-ip, fake-ip-range: 198.18.0.1/16, fake-ip-range6: '', fake-ip-ttl: 1, fake-ip-filter-mode: blacklist, fake-ip-filter: ['*.lan', +.lan, '*.local', '*.localdomain', '*.home.arpa', '*.localhost', WORKGROUP, time.*.com, time.*.gov, time.*.apple.com, ntp.*.com, +.pool.ntp.org, '*.ntp.org.cn', +.stun.*, '*.stun.*.*', '*.turn.twilio.com', '*.stun.twilio.com', stun.syncthing.net, '*.srv.nintendo.net', xbox.*.microsoft.com, xbox.*.*.microsoft.com, '*.xboxlive.com', '*.cm.steampowered.com', '*.steamcontent.com', '*.battlenet.com.cn', '*.battlenet.com', '*.blzstatic.cn', '*.battle.net', '*.msftncsi.com', '*.msftconnecttest.com', connectivitycheck.gstatic.com, connectivitycheck.android.com, connectivitycheck.platform.hicloud.com, connect.rom.miui.com, captive.apple.com, network-test.debian.org, detectportal.firefox.com, lens.l.google.com, +.push.apple.com, +.market.xiaomi.com, '*.tailscale.com', '*.zerotier.com', '*.spotify.com', +.music.126.net, '*.mcdn.bilivideo.cn', localhost.*.qq.com], nameserver: ['https://1.1.1.1/dns-query#RULES'], nameserver-policy: {'geosite:private': [system], 'time.*.com,time.*.gov,time.*.apple.com,ntp.*.com,+.pool.ntp.org,*.ntp.org.cn': [223.5.5.5, 119.29.29.29], 'geosite:cn': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query']}, proxy-server-nameserver: ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], direct-nameserver: ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], direct-nameserver-follow-policy: false}
+dns: {enable: true, listen: '127.0.0.1:1053', ipv6: false, use-system-hosts: true, cache-algorithm: arc, prefer-h3: false, respect-rules: false, default-nameserver: [223.5.5.5, 119.29.29.29], enhanced-mode: fake-ip, fake-ip-range: 198.18.0.1/16, fake-ip-range6: '', fake-ip-ttl: 1, fake-ip-filter-mode: blacklist, fake-ip-filter: ['*.lan', +.lan, '*.local', '*.localdomain', '*.home.arpa', '*.localhost', WORKGROUP, time.*.com, time.*.gov, time.*.apple.com, ntp.*.com, +.pool.ntp.org, '*.ntp.org.cn', +.stun.*, '*.stun.*.*', '*.turn.twilio.com', '*.stun.twilio.com', stun.syncthing.net, '*.srv.nintendo.net', xbox.*.microsoft.com, xbox.*.*.microsoft.com, '*.xboxlive.com', '*.cm.steampowered.com', '*.steamcontent.com', '*.battlenet.com.cn', '*.battlenet.com', '*.blzstatic.cn', '*.battle.net', '*.msftncsi.com', '*.msftconnecttest.com', connectivitycheck.gstatic.com, connectivitycheck.android.com, connectivitycheck.platform.hicloud.com, connect.rom.miui.com, captive.apple.com, network-test.debian.org, detectportal.firefox.com, lens.l.google.com, +.push.apple.com, +.market.xiaomi.com, '*.tailscale.com', '*.zerotier.com', '*.spotify.com', +.music.126.net, '*.mcdn.bilivideo.cn', localhost.*.qq.com], nameserver: ['https://1.1.1.1/dns-query#RULES'], nameserver-policy: {'geosite:private': [system], 'time.*.com,time.*.gov,time.*.apple.com,ntp.*.com,+.pool.ntp.org,*.ntp.org.cn': [223.5.5.5, 119.29.29.29], 'geosite:cn': ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query']}, proxy-server-nameserver: ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], direct-nameserver: ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'], direct-nameserver-follow-policy: false}
 
 # ── TUN ──
 
@@ -89,7 +89,7 @@ anchors:
   # 远程规则集参数：http，每日更新一次（behavior/format 留各条自定）
   - &Remote {type: http, interval: 86400}
   # 地区分组基座：select + 全量 provider，节点保持订阅原序（🇺🇳 Server 直接用，地区组再叠 filter）
-  - &Region {type: select, include-all-providers: true}
+  - &Region {type: select, include-all-providers: true, empty-fallback: REJECT}
   # 地区节点筛选正则（与 Profile.conf policy-regex-filter 一致）
   - &FilterHK '(?i)(?:🇭🇰|香港|Hong Kong|\b(?:HK|HKG)\d*\b)'
   - &FilterTW '(?i)(?:🇨🇳|🇹🇼|台湾|Taiwan|\b(?:TW|TWN)\d*\b)'
@@ -97,9 +97,9 @@ anchors:
   - &FilterJP '(?i)(?:🇯🇵|日本|Japan|\b(?:JP|JPN)\d*\b)'
   - &FilterUS '(?i)(?:🇺🇸|美国|United States|\b(?:US|USA)\d*\b)'
   # —— 以下自动策略锚点当前未被引用，供日后加自动/故障转移/负载均衡组时 <<: 合并 ——
-  - &UrlTest {type: url-test, interval: 300, tolerance: 20, lazy: true, url: 'https://cp.cloudflare.com/generate_204', timeout: 2000, max-failed-times: 3, include-all-providers: true, hidden: true}
-  - &FallBack {type: fallback, interval: 300, lazy: true, url: 'https://cp.cloudflare.com/generate_204', timeout: 2000, max-failed-times: 3, include-all-providers: true, hidden: true}
-  - &LoadBalance {type: load-balance, interval: 300, lazy: true, strategy: consistent-hashing, url: 'https://cp.cloudflare.com/generate_204', timeout: 2000, max-failed-times: 3, include-all-providers: true, hidden: true}
+  - &UrlTest {type: url-test, interval: 300, tolerance: 20, lazy: true, url: 'https://cp.cloudflare.com/generate_204', timeout: 2000, max-failed-times: 3, include-all-providers: true, empty-fallback: REJECT, hidden: true}
+  - &FallBack {type: fallback, interval: 300, lazy: true, url: 'https://cp.cloudflare.com/generate_204', timeout: 2000, max-failed-times: 3, include-all-providers: true, empty-fallback: REJECT, hidden: true}
+  - &LoadBalance {type: load-balance, interval: 300, lazy: true, strategy: consistent-hashing, url: 'https://cp.cloudflare.com/generate_204', timeout: 2000, max-failed-times: 3, include-all-providers: true, empty-fallback: REJECT, hidden: true}
 
 # 本地节点（订阅覆盖此处）
 proxies: []
@@ -138,13 +138,13 @@ proxy-groups:
   # Speedtest
   - {name: ⏱️ Speedtest, <<: *Region, proxies: [🔰 Proxy, 🔘 DIRECT], icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png}
   # Adblock
-  - {name: 🚧 AdGuard, type: select, proxies: [🔘 DIRECT, ⛔️ REJECT, 📛 REJECT-DROP], icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png}
-  # DIRECT
-  - {name: 🔘 DIRECT, type: select, proxies: [DIRECT], hidden: true, icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png}
+  - {name: 🚧 AdGuard, type: select, proxies: [⛔️ REJECT, 📛 REJECT-DROP, 🔘 DIRECT], icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png}
   # REJECT
   - {name: ⛔️ REJECT, type: select, proxies: [REJECT], hidden: true, icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Reject.png}
   # REJECT-DROP
   - {name: 📛 REJECT-DROP, type: select, proxies: [REJECT-DROP], hidden: true, icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Reject.png}
+  # DIRECT
+  - {name: 🔘 DIRECT, type: select, proxies: [DIRECT], hidden: true, icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png}
   # Nodes
   - {name: 🇺🇳 Server, <<: *Region, icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Club.png}
   # Area
@@ -160,10 +160,11 @@ rule-providers:
   Bypass: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/Bypass.yaml, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Bypass.yaml}
   Reroute: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/Reroute.yaml, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Reroute.yaml}
   Private: {<<: *Remote, behavior: domain, format: mrs, path: ./Provider/RuleSet/Private.mrs, url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs}
+  Phishing: {<<: *Remote, behavior: domain, format: mrs, path: ./Provider/RuleSet/Phishing.mrs, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs}
   Reject: {<<: *Remote, behavior: domain, format: mrs, path: ./Provider/RuleSet/Reject.mrs, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Reject.mrs}
   AdBlock: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/AdBlock.yaml, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Block.yaml}
-  Phishing: {<<: *Remote, behavior: domain, format: mrs, path: ./Provider/RuleSet/Phishing.mrs, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs}
   Bogus: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/Bogus.yaml, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Bogus.yaml}
+  LAN: {<<: *Remote, behavior: ipcidr, format: mrs, path: ./Provider/RuleSet/LAN-e87c63f8926f.mrs, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs}
   Streaming_TW: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/Streaming_TW.yaml, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_TW.yaml}
   Streaming_JP: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/Streaming_JP.yaml, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_JP.yaml}
   Streaming_US: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/Streaming_US.yaml, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_US.yaml}
@@ -185,12 +186,9 @@ rule-providers:
   China: {<<: *Remote, behavior: domain, format: mrs, path: ./Provider/RuleSet/China.mrs, url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs}
   China IP: {<<: *Remote, behavior: ipcidr, format: mrs, path: ./Provider/RuleSet/China_IP.mrs, url: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs}
   China ASN: {<<: *Remote, behavior: classical, format: yaml, path: ./Provider/RuleSet/China_ASN.yaml, url: https://fastly.jsdelivr.net/gh/VirgilClyne/GetSomeFries@main/ruleset/ASN.China.yaml}
-  LAN: {<<: *Remote, behavior: ipcidr, format: mrs, path: ./Provider/RuleSet/LAN-e87c63f8926f.mrs, url: https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs}
 
 # ── 规则 ──
 rules:
-  # 境外 QUIC（UDP 443）静态拦截、国内放行（Mihomo 无 Surge adaptive 原生支持，使用逻辑规则兼容降级）
-  - 'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT'
   # 标准 SSH 端口
   - 'AND,((DST-PORT,22),(NETWORK,TCP)),🔘 DIRECT'
   # Unbreak 后续规则修正，修复因规则拦截或分流不当导致的功能异常
@@ -198,13 +196,17 @@ rules:
   - 'RULE-SET,Reroute,🔰 Proxy'
   # Private 私有网络
   - 'RULE-SET,Private,🔘 DIRECT'
+  # Phishing 钓鱼网站
+  - 'RULE-SET,Phishing,📛 REJECT-DROP'
   # Advertising 广告
   - 'RULE-SET,Reject,🚧 AdGuard'
   - 'RULE-SET,AdBlock,🚧 AdGuard'
-  # Phishing 钓鱼网站
-  - 'RULE-SET,Phishing,🚧 AdGuard'
   # Bogus IP NXDOMAIN 劫持/僵尸网络 C2
   - 'RULE-SET,Bogus,📛 REJECT-DROP,no-resolve'
+  # Local Area Network
+  - 'RULE-SET,LAN,🔘 DIRECT,no-resolve'
+  # 境外 QUIC（UDP 443）静态拦截、国内放行（Mihomo 无 Surge adaptive 原生支持，使用逻辑规则兼容降级）
+  - 'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT'
   # Global Area Network
   # > Streaming by Region
   # >> Streaming TW
@@ -246,11 +248,9 @@ rules:
   - 'RULE-SET,China,🔘 DIRECT'
   - 'RULE-SET,China IP,🔘 DIRECT,no-resolve'
   - 'RULE-SET,China ASN,🔘 DIRECT,no-resolve'
-  # Local Area Network
-  - 'RULE-SET,LAN,🔘 DIRECT,no-resolve'
   # GeoIP
   - 'GEOSITE,cn,🔘 DIRECT'
   - 'GEOIP,CN,🔘 DIRECT,no-resolve'
-  - 'GEOSITE,geolocation-!cn,🔰 Proxy'
+  # GEOSITE,geolocation-!cn,🔰 Proxy
   # Final
   - 'MATCH,🔰 Proxy'

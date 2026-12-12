@@ -285,6 +285,32 @@
         "action": "hijack-dns"
       },
       {
+        "network": "tcp",
+        "port": 22,
+        "outbound": "🔘 Direct"
+      },
+      {
+        "rule_set": "Bypass",
+        "outbound": "🔘 Direct"
+      },
+      {
+        "rule_set": "Reroute",
+        "outbound": "🔰 Proxy"
+      },
+      {
+        "rule_set": "Bogus",
+        "action": "reject",
+        "method": "drop"
+      },
+      {
+        "ip_is_private": true,
+        "outbound": "🔘 Direct"
+      },
+      {
+        "rule_set": "LAN",
+        "outbound": "🔘 Direct"
+      },
+      {
         "type": "logical",
         "mode": "and",
         "rules": [
@@ -302,21 +328,9 @@
         "action": "reject"
       },
       {
-        "network": "tcp",
-        "port": 22,
-        "outbound": "🔘 Direct"
-      },
-      {
-        "rule_set": "Bypass",
-        "outbound": "🔘 Direct"
-      },
-      {
-        "rule_set": "Reroute",
-        "outbound": "🔰 Proxy"
-      },
-      {
-        "ip_is_private": true,
-        "outbound": "🔘 Direct"
+        "rule_set": "Phishing",
+        "action": "reject",
+        "method": "drop"
       },
       {
         "rule_set": "Reject",
@@ -325,15 +339,6 @@
       {
         "rule_set": "Block",
         "action": "reject"
-      },
-      {
-        "rule_set": "Phishing",
-        "action": "reject"
-      },
-      {
-        "rule_set": "Bogus",
-        "action": "reject",
-        "method": "drop"
       },
       {
         "rule_set": "Streaming_TW",
@@ -406,10 +411,6 @@
       {
         "rule_set": "geoip-cn",
         "outbound": "🔘 Direct"
-      },
-      {
-        "rule_set": "LAN",
-        "outbound": "🔘 Direct"
       }
     ],
     "rule_set": [
@@ -431,6 +432,14 @@
       },
       {
         "type": "remote",
+        "tag": "Phishing",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Phishing.srs",
+        "download_detour": "🔘 Direct",
+        "update_interval": "1440m"
+      },
+      {
+        "type": "remote",
         "tag": "Reject",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Reject.srs",
@@ -442,14 +451,6 @@
         "tag": "Block",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Block.srs",
-        "download_detour": "🔘 Direct",
-        "update_interval": "1440m"
-      },
-      {
-        "type": "remote",
-        "tag": "Phishing",
-        "format": "binary",
-        "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Phishing.srs",
         "download_detour": "🔘 Direct",
         "update_interval": "1440m"
       },

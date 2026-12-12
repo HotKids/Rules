@@ -497,6 +497,8 @@ def _sync_stash(config: dict, general_lines=()) -> None:
             if indent >= 6 and not m_sub:
                 continue
             skip_use_items = False
+        if top == "proxy-groups" and indent == 4 and stripped.startswith("empty-fallback:"):
+            continue  # Mihomo 专用，Stash 仍由 include-all 动态选取节点
         if top == "proxy-groups" and indent == 4 and m_sub and m_sub.group(3).strip() == "use":
             flush()
             out.append("    include-all: true")
@@ -624,7 +626,7 @@ def _sync_stash(config: dict, general_lines=()) -> None:
 # 只有声明了 stash_output 的 overlay 才会产出 .stoverride；未实现的指令直接报错，
 # 避免私人差异被静默丢弃。
 _STASH_OVERLAY_OK = {
-    "_comment", "output", "stash_output", "extends",
+    "_comment", "output", "stash_output", "extends", "share_lan",  # Stash 不接管 LAN 监听
     "disabled_by_default", "rules_insert", "group_overrides",
     "group_proxies_insert", "extra_pool_groups",
 }

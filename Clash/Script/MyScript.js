@@ -198,34 +198,34 @@ function main(config) {
     // Finance
     { name: '💳 Finance', type: 'select', proxies: ['🇺🇸 America', '🇩🇪 Germany', '🔰 Proxy', '🔘 DIRECT'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Finance.png' },
     // Mail
-    { name: '📧 Mail', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Email.png' },
+    { name: '📧 Mail', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Email.png' },
     // Speedtest
-    { name: '⏱️ Speedtest', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png' },
+    { name: '⏱️ Speedtest', type: 'select', proxies: ['🔰 Proxy', '🔘 DIRECT'], 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png' },
     // Adblock
-    { name: '🚧 AdGuard', type: 'select', proxies: ['🔘 DIRECT', '⛔️ REJECT', '📛 REJECT-DROP'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png' },
-    // DIRECT
-    { name: '🔘 DIRECT', type: 'select', proxies: ['DIRECT'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png' },
+    { name: '🚧 AdGuard', type: 'select', proxies: ['⛔️ REJECT', '📛 REJECT-DROP', '🔘 DIRECT'], icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png' },
     // REJECT
     { name: '⛔️ REJECT', type: 'select', proxies: ['REJECT'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Reject.png' },
     // REJECT-DROP
     { name: '📛 REJECT-DROP', type: 'select', proxies: ['REJECT-DROP'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Reject.png' },
+    // DIRECT
+    { name: '🔘 DIRECT', type: 'select', proxies: ['DIRECT'], hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Direct.png' },
     // Nodes
-    { name: '🇺🇳 Server', type: 'select', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Club.png' },
+    { name: '🇺🇳 Server', type: 'select', 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Club.png' },
     // Relay
-    { name: '🇸🇱 Relay', type: 'url-test', hidden: true, tolerance: 50, icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
-    { name: '🇭🇰 HK Relay', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
-    { name: '🇨🇳 TW Relay', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
-    { name: '🇯🇵 JP Relay', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
-    { name: '🇺🇸 US Relay', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
-    { name: '🇪🇺 EU Relay', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
+    { name: '🇸🇱 Relay', type: 'url-test', hidden: true, tolerance: 50, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
+    { name: '🇭🇰 HK Relay', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
+    { name: '🇨🇳 TW Relay', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
+    { name: '🇯🇵 JP Relay', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
+    { name: '🇺🇸 US Relay', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
+    { name: '🇪🇺 EU Relay', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Loop.png' },
     // Area
-    { name: '🇭🇰 Hong Kong', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/HK.png' },
-    { name: '🇨🇳 Taiwan', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/TW.png' },
-    { name: '🇸🇬 Singapore', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/SG.png' },
-    { name: '🇯🇵 Japan', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/JP.png' },
-    { name: '🇺🇸 America', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/US.png' },
-    { name: '🇬🇧 England', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/UK.png' },
-    { name: '🇩🇪 Germany', type: 'fallback', hidden: true, icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/DE.png' },
+    { name: '🇭🇰 Hong Kong', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/HK.png' },
+    { name: '🇨🇳 Taiwan', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/TW.png' },
+    { name: '🇸🇬 Singapore', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/SG.png' },
+    { name: '🇯🇵 Japan', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/JP.png' },
+    { name: '🇺🇸 America', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/US.png' },
+    { name: '🇬🇧 England', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/UK.png' },
+    { name: '🇩🇪 Germany', type: 'fallback', hidden: true, 'empty-fallback': 'REJECT', icon: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Flags/DE.png' },
   ];
 
   // 节点池分组（对应 Mihomo.yaml 的 <<: *Region + filter）：按上方 poolGroupFilters
@@ -257,7 +257,7 @@ function main(config) {
     } else if (g['include-all-providers'] && hasProviders) {
       delete g.proxies; // 无内联匹配且订阅带 provider：交给 provider 路径在运行时填充
     } else {
-      g.proxies = ['COMPATIBLE'];
+      g.proxies = ['REJECT'];
     }
   }
 
@@ -269,10 +269,11 @@ function main(config) {
     'Bypass': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Bypass.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Bypass.yaml' },
     'Reroute': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Reroute.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Reroute.yaml' },
     'Private': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Private.mrs', url: 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs' },
+    'Phishing': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Phishing.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs' },
     'Reject': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Reject.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Reject.mrs' },
     'AdBlock': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/AdBlock.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Block.yaml' },
-    'Phishing': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/Phishing.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs' },
     'Bogus': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Bogus.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Bogus.yaml' },
+    'LAN': { ...remoteRuleProvider, behavior: 'ipcidr', format: 'mrs', path: './Provider/RuleSet/LAN-e87c63f8926f.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs' },
     'Streaming_TW': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Streaming_TW.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_TW.yaml' },
     'Streaming_JP': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Streaming_JP.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_JP.yaml' },
     'Streaming_US': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/Streaming_US.yaml', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_US.yaml' },
@@ -294,13 +295,10 @@ function main(config) {
     'China': { ...remoteRuleProvider, behavior: 'domain', format: 'mrs', path: './Provider/RuleSet/China.mrs', url: 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs' },
     'China IP': { ...remoteRuleProvider, behavior: 'ipcidr', format: 'mrs', path: './Provider/RuleSet/China_IP.mrs', url: 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs' },
     'China ASN': { ...remoteRuleProvider, behavior: 'classical', format: 'yaml', path: './Provider/RuleSet/China_ASN.yaml', url: 'https://fastly.jsdelivr.net/gh/VirgilClyne/GetSomeFries@main/ruleset/ASN.China.yaml' },
-    'LAN': { ...remoteRuleProvider, behavior: 'ipcidr', format: 'mrs', path: './Provider/RuleSet/LAN-e87c63f8926f.mrs', url: 'https://fastly.jsdelivr.net/gh/HotKids/Rules@9007948f595cf1f756cd3284930f9aacd0a20166/Clash/RuleSet/lancidr.mrs' },
   };
 
   // ── 规则 ──
   const rules = [
-    // 境外 QUIC（UDP 443）静态拦截、国内放行（Mihomo 无 Surge adaptive 原生支持，使用逻辑规则兼容降级）
-    'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT',
     // 标准 SSH 端口
     'AND,((DST-PORT,22),(NETWORK,TCP)),🔘 DIRECT',
     // Unbreak 后续规则修正，修复因规则拦截或分流不当导致的功能异常
@@ -308,13 +306,17 @@ function main(config) {
     'RULE-SET,Reroute,🔰 Proxy',
     // Private 私有网络
     'RULE-SET,Private,🔘 DIRECT',
+    // Phishing 钓鱼网站
+    'RULE-SET,Phishing,📛 REJECT-DROP',
     // Advertising 广告
     'RULE-SET,Reject,🚧 AdGuard',
     'RULE-SET,AdBlock,🚧 AdGuard',
-    // Phishing 钓鱼网站
-    'RULE-SET,Phishing,🚧 AdGuard',
     // Bogus IP NXDOMAIN 劫持/僵尸网络 C2
     'RULE-SET,Bogus,📛 REJECT-DROP,no-resolve',
+    // Local Area Network
+    'RULE-SET,LAN,🔘 DIRECT,no-resolve',
+    // 境外 QUIC（UDP 443）静态拦截、国内放行（Mihomo 无 Surge adaptive 原生支持，使用逻辑规则兼容降级）
+    'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((GEOSITE,cn),(GEOIP,CN)))))),⛔️ REJECT',
     // Global Area Network
     // > Streaming by Region
     // >> Streaming TW
@@ -363,12 +365,10 @@ function main(config) {
     'RULE-SET,China,🔘 DIRECT',
     'RULE-SET,China IP,🔘 DIRECT,no-resolve',
     'RULE-SET,China ASN,🔘 DIRECT,no-resolve',
-    // Local Area Network
-    'RULE-SET,LAN,🔘 DIRECT,no-resolve',
     // GeoIP
     'GEOSITE,cn,🔘 DIRECT',
     'GEOIP,CN,🔘 DIRECT,no-resolve',
-    'GEOSITE,geolocation-!cn,🔰 Proxy',
+    // GEOSITE,geolocation-!cn,🔰 Proxy
     // Final
     'MATCH,🔰 Proxy',
   ];

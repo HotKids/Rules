@@ -47,7 +47,7 @@ DOMAIN-SET,https://example.invalid/private.txt,Local
 DOMAIN-SET,https://example.invalid/reject.txt,🚧 AdGuard,extended-matching
 RULE-SET,https://example.invalid/Block.list,🚧 AdGuard,extended-matching
 # Phishing
-DOMAIN-SET,https://example.invalid/Phishing.list,🚧 AdGuard,extended-matching
+DOMAIN-SET,https://example.invalid/Phishing.list,Drop,extended-matching
 # Bogus
 RULE-SET,https://example.invalid/Bogus.list,Drop,no-resolve,pre-matching
 # These later rules must stay out
@@ -96,7 +96,7 @@ class ProfileModuleTests(unittest.TestCase):
             'DOMAIN-SET,https://example.invalid/private.txt,{{{DIRECT}}}',
             'DOMAIN-SET,https://example.invalid/reject.txt,{{{REJECT}}},extended-matching',
             'RULE-SET,https://example.invalid/Block.list,{{{REJECT}}},extended-matching',
-            'DOMAIN-SET,https://example.invalid/Phishing.list,{{{REJECT}}},extended-matching',
+            'DOMAIN-SET,https://example.invalid/Phishing.list,REJECT-DROP,extended-matching',
             'RULE-SET,https://example.invalid/Bogus.list,{{{REJECT}}},no-resolve,pre-matching',
         ])
         self.assertIn('# RULE-SET,https://example.invalid/HTTPDNS.list,{{{REJECT}}}', result)

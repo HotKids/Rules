@@ -14,6 +14,10 @@
 
 `Script.js` 支持 `proxies`、`proxy-providers` 及混合来源，保留内联节点顺序，并应用本仓库设置、策略组及规则。提示“未找到任何代理节点”时，须检查绑定订阅是否包含有效节点或 Provider。
 
+公开配置与 `Script.js` 默认仅允许本机使用代理和 DNS。需共享时，请同时检查 `allow-lan`、`bind-address`、`dns.listen` 与防火墙设置。个人版 `My*` 脚本保留局域网共享。
+
+节点池无可选节点时使用 `REJECT`。若分组默认选中的地区没有节点，请切换至有节点的地区或 Server。境外 QUIC 按 UDP 443 匹配，可能影响同端口的其他 UDP 流量。直连例外与 LAN 规则优先。
+
 通过脚本顶部 `ruleOptionsEnable` 调整分流类别。远程更新会覆盖文件，定制脚本应另存副本。
 
 完整配置默认使用 [MIPS TUN 网络栈](https://wiki.metacubex.one/config/inbound/tun/#stack)，需 mihomo 1.19.31 或更新版本，建议 1.19.33 及以上。TUN 还需系统支持及相应权限。

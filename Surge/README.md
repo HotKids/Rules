@@ -14,9 +14,11 @@
 
 表内均为 Raw 导入地址。完整配置更新会覆盖本地修改，定制内容应另存副本。
 
+Surge 主配置与 Profile 模块默认关闭局域网代理共享。iOS 可通过 `allow-wifi-access` 开启，macOS 可调整 `http-listen` 和 `socks5-listen` 的监听地址。
+
 Surge 示例通过 `#!include` 引用主配置，订阅可独立保存。启用 MITM 前，须生成、安装并信任证书，替换示例证书。
 
-`Profile.sgmodule` 包含通用设置、Host 及开头至 Bogus 的分流规则，不含节点、策略组、脚本和 MITM。`PROXY`、`DIRECT`、`REJECT` 默认值为 `🔰 Proxy`、`🔘 DIRECT`、`⛔️ REJECT`，须与当前配置的策略名一致。
+`Profile.sgmodule` 包含通用设置、Host 及开头至 Bogus 的分流规则，不含节点、策略组、脚本和 MITM。`PROXY`、`DIRECT`、`REJECT` 默认值为 `🔰 Proxy`、`🔘 DIRECT`、`⛔️ REJECT`，须与当前配置的策略名一致。Phishing 固定使用 `REJECT-DROP`，Bogus 仍使用模块的 `REJECT` 参数。
 
 Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 6.10 或更新版本。QUIC 遵循节点的 `block-quic` 设置；新内核的 `auto` 支持自适应回落 TCP，DIRECT 不拦截。Loon、Surfboard 须使用对应配置。
 

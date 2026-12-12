@@ -12,9 +12,9 @@ mixed-port: 7892
 # tproxy-port: 7894
 
 # 允许局域网设备通过本机代理
-allow-lan: true
+allow-lan: false
 # 监听地址，'*' 表示所有网卡
-bind-address: '*'
+bind-address: '127.0.0.1'
 
 # 代理模式：rule（规则）/ global（全局）/ direct（直连）
 mode: rule
@@ -126,7 +126,7 @@ sniffer:
 dns:
   enable: true
   # DNS 服务监听地址
-  listen: 0.0.0.0:1053
+  listen: 127.0.0.1:1053
   # 关闭 IPv6 解析，AAAA 查询返回空结果
   ipv6: false
   # 读取系统 /etc/hosts

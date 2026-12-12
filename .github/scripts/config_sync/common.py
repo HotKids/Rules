@@ -437,7 +437,7 @@ def _fmt_group(
         use_name = _match_provider(pp, provider_urls)
 
     if use_name:
-        lines += ["    use:", f"      - {use_name}"]
+        lines += ["    use:", f"      - {use_name}", "    empty-fallback: REJECT"]
 
     # 节点筛选（可与 use 共存，smart 类型的核心功能）
     if regex := params.get("policy-regex-filter", ""):
@@ -490,6 +490,20 @@ def _should_skip(candidates: list[str], skips: list[str]) -> str | None:
             if kw in cand:
                 return kw
     return None
+
+
+def _prioritize_lan(lines: list[str]) -> list[str]:
+    """静态拦截 QUIC 的平台先处理直连 LAN，仍由 Bogus 优先拦截重叠地址。"""
+    result = list(lines)
+    lan = next((i for i, line in enumerate(result) if line.startswith("RULE-SET,LAN,")), None)
+    bogus = next((i for i, line in enumerate(result) if line.startswith("RULE-SET,")
+                  and line.split(",")[1].endswith("/Bogus.list")), None)
+    if lan is not None and bogus is not None and lan > bogus:
+        start = lan - 1 if lan and result[lan - 1].strip() == "# Local Area Network" else lan
+        block = result[start:lan + 1]
+        del result[start:lan + 1]
+        result[bogus + 1:bogus + 1] = block
+    return result
 
 
 def _anchor_matches(anchor: str | None, target: str) -> bool:

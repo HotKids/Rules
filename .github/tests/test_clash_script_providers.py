@@ -24,6 +24,22 @@ try {
 
 
 class PrivateScriptProviderTests(unittest.TestCase):
+    def test_public_and_personal_defaults_with_one_inline_node(self):
+        for name in ('Script.js', *SCRIPTS):
+            with self.subTest(script=name):
+                result = run_script(name, {'proxies': [{'name': 'HK test', 'type': 'socks5',
+                                                       'server': 'example.invalid', 'port': 1080}]})['result']
+                personal = name != 'Script.js'
+                self.assertIs(result['allow-lan'], personal)
+                self.assertEqual(result['bind-address'], '*' if personal else '127.0.0.1')
+                self.assertEqual(result['dns']['listen'], '0.0.0.0:1053' if personal else '127.0.0.1:1053')
+                groups = {g['name']: g for g in result['proxy-groups']}
+                renamed = name == 'MyClashBox.js'
+                self.assertEqual(groups['America' if renamed else '🇺🇸 America']['proxies'], ['REJECT'])
+                if personal:
+                    self.assertEqual(groups['🇪🇺 EU Relay']['proxies'], ['REJECT'])
+                self.assertFalse(any(r.startswith('GEOSITE,geolocation-!cn,') for r in result['rules']))
+
     def test_provider_only_inputs_keep_sources_and_route_pools_through_providers(self):
         filters = json.loads((ROOT / '.github/scripts/sync-config/Enhanced/myscript.overlay.json').read_text())
         hk_filter = filters['group_overrides']['🇭🇰 Hong Kong']['filter']
@@ -47,6 +63,7 @@ class PrivateScriptProviderTests(unittest.TestCase):
                     relay = groups['🇭🇰 HK Relay']
                     for group in (hk, server, relay):
                         self.assertIs(group['include-all-providers'], True)
+                        self.assertEqual(group['empty-fallback'], 'REJECT')
                         self.assertNotIn('proxies', group)
                     self.assertEqual(hk['filter'], hk_filter)
                     mail = groups['Mail' if renamed else '📧 Mail']
