@@ -22,6 +22,13 @@
       "domain_keyword": [
         "play.google"
       ]
+    },
+    {
+      "domain_regex": [
+        "(?i)^.*play.*\\.google\\.com$",
+        "(?i)^.*play.*\\.googleapis\\.com$",
+        "(?i)^.*play.*\\.googleusercontent\\.com$"
+      ]
     }
   ]
 }

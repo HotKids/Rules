@@ -130,7 +130,7 @@ http:
     argument: '{"displayUpList":"auto","purifyComment":1,"bsb":"bilibili.airborne","optimizeCdn":"bilibili.cdn","cdnHost":"upos-sz-mirrorcos.bilivideo.com","logLevel":"4"}'
     engine: webkit
   - name: Bilibili-bilibili.cdn
-    match: ^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.(?:dynamic\.v2\.Dynamic\/Dyn(?:AllPersonal|Video(?:Personal))|interface\.v1\.History\/CursorV2)$
+    match: ^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.app\.(?:dynamic\.v2\.Dynamic\/Dyn(?:AllPersonal|Video(?:Personal)?)|interface\.v1\.History\/CursorV2)$
     type: response
     require-body: true
     binary-mode: true

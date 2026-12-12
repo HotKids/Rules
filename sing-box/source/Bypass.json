@@ -41,6 +41,11 @@
         "online-metrix.net",
         "samsungapps.com"
       ]
+    },
+    {
+      "domain_regex": [
+        "(?i)^.*mtalk.*\\.google\\.com$"
+      ]
     }
   ]
 }
