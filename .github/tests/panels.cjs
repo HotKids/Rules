@@ -544,7 +544,7 @@ test('Stash home summary keeps full geography and organization in the approved d
   });
   assert.equal(output.title,'IP 信息卡');assert.equal(output.backgroundColor,'#FFC107');
   assert.equal(output.content,[
-    'IP 风控值：42% 微风险 (IPPure)','IP 类型：住宅 · 原生','',
+    'IP 风控值：42% 微风险','IP 类型：住宅 · 原生','',
     '本地 IP：203.0.113.2','地区：🇨🇳 广东省深圳市','运营商：中国电信','',
     '出口 IP⁴：198.51.100.10','出口 IP⁶：2001:db8:85a3::8a2e:370:7334',
     '地区：🇭🇰 Kai Tsui Court, 東區, 香港','运营商：HKT Limited','',
@@ -559,6 +559,13 @@ test('Stash home summary keeps full geography and organization in the approved d
     /bilibili|opendata|api\.ip\.sb\/geoip\//.test(r.url)?'DIRECT':encodeURIComponent('HK 节点'));
 });
 
+test('Stash IP summary shows only the score and localized level on the first line',async()=>{
+  for(const [lang,expected] of [['zh-Hans','IP 风控值：2% 极度纯净'],['zh-Hant','IP 風險值：2% 極度純淨'],['en','IP risk score: 2% Very clean']]) {
+    const r=await ipPanel({argument:`tile=summary&mode=home&lang=${lang}`,ippureData:{ip:'198.51.100.10',fraudScore:2}});
+    assert.equal(r.output.content.split('\n')[0],expected);
+  }
+});
+
 test('Stash summary and purity keep dynamic colors at all six Surge risk boundaries',async()=>{
   for(const [score,label,color] of [[0,'极度纯净','#0D6E3D'],[15,'极度纯净','#0D6E3D'],[16,'纯净','#2E9F5E'],[25,'纯净','#2E9F5E'],[26,'一般','#8BC34A'],[40,'一般','#8BC34A'],[41,'微风险','#FFC107'],[50,'微风险','#FFC107'],[51,'一般风险','#FF9800'],[70,'一般风险','#FF9800'],[71,'极度风险','#F44336'],[100,'极度风险','#F44336'],[null,'暂无有效评分','#9E9E9E'],[101,'暂无有效评分','#9E9E9E']]) {
     const ippureData={ip:'198.51.100.10',fraudScore:score,isResidential:false,isBroadcast:true};
@@ -567,7 +574,7 @@ test('Stash summary and purity keep dynamic colors at all six Surge risk boundar
     assert.equal(summary.output.backgroundColor,collapsed.output.backgroundColor);
     assert.equal(summary.output.backgroundColor,color);assert.ok(collapsed.output.title.includes(label));
     assert.equal(summary.output.content.split('\n')[0],
-      'IP 风控值：'+collapsed.output.title.split('\n')[1]+(Number.isFinite(score)&&score>=0&&score<=100?' (IPPure)':''));
+      'IP 风控值：'+collapsed.output.title.split('\n')[1]);
     assert.equal(summary.output.content.split('\n')[1],'IP 类型：'+collapsed.output.content);
     assert.match(summary.output.content,/IP 类型：机房 · 广播/);
   }
@@ -857,7 +864,7 @@ test('Stash native IPPure can succeed after six seconds and ignores duplicate ca
   }});
   assert.equal(delayedCalls,1);assert.equal(r.elapsed,6000);
   assert.match(r.output.content,/出口 IP：198\.51\.100\.99/);
-  assert.match(r.output.content,/IP 风控值：42% 微风险 \(IPPure\)\nIP 类型：机房 · 广播/);
+  assert.match(r.output.content,/IP 风控值：42% 微风险\nIP 类型：机房 · 广播/);
   assert.doesNotMatch(JSON.stringify(r.output),/198\.51\.100\.88/);
   assert.equal(r.requests.filter(o=>o.url.includes('ippure')).length,1);
   assert.ok(!r.requests.some(o=>o.url.includes('api.ipify.org')));
@@ -928,7 +935,7 @@ test('Stash official IPPure response supplies the same exit, score, types and me
   const summary=await ipPanel({...options,argument:'tile=summary&mode=home&proxy=HK%20%E8%8A%82%E7%82%B9'});
   assert.match(summary.output.content,/本地 IP：203\.0\.113\.2/);
   assert.match(summary.output.content,/出口 IP：203\.0\.113\.2/);
-  assert.match(summary.output.content,/IP 风控值：6% 极度纯净 \(IPPure\)\nIP 类型：住宅 · 原生/);
+  assert.match(summary.output.content,/IP 风控值：6% 极度纯净\nIP 类型：住宅 · 原生/);
   assert.match(summary.output.content,/香港[\s\S]*China Mobile/);
   assert.doesNotMatch(summary.output.content,/198\.51\.100\.10|暂无有效评分/);
   const direct=summary.requests.filter(o=>/bilibili|opendata|api\.ip\.sb\/geoip\//.test(o.url));
@@ -2306,7 +2313,7 @@ test('Stash summary keeps risk cache independent and never revives old geography
   for(const service of ['local','outbound','risk'])await ipPanel({store,now,argument:`tile=${service}&mode=collapsed`});
   const r=await ipPanel({store,now:now+600000,argument:'tile=summary&mode=home',
     intercept:failedGeography(),ippureData:{ip:'198.51.100.10'}});
-  assert.match(r.output.content,/IP 风控值：12% 极度纯净 \(IPPure\)\nIP 类型：住宅 · 原生/);
+  assert.match(r.output.content,/IP 风控值：12% 极度纯净\nIP 类型：住宅 · 原生/);
   assert.doesNotMatch(r.output.content,/台北|深圳|Example|中国电信/);
   assert.match(r.output.content,/本地 IP：203\.0\.113\.2\n地区：查询失败/);
   assert.match(r.output.content,/出口 IP：198\.51\.100\.10\n地区：查询失败/);
@@ -2969,7 +2976,7 @@ test('Stash never calls credential-only providers even when legacy arguments inc
         assert.ok(!/ipqualityscore|geolite.info/.test(o.url));
         if(o.url.includes('ip-api.com/json/')){cb('timeout',null,null);return true;}
       }});
-    assert.match(r.output.content,/12% 极度纯净 \(ProxyCheck\)/);
+    assert.equal(r.output.content.split('\n')[0],'IP 风控值：12% 极度纯净');
     assert.match(r.output.content,/地区：🇸🇬 Singapore, SG/);
     assert.doesNotMatch(r.logs.join('\n'),/secret-one|secret-two/);
   }

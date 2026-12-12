@@ -1,14 +1,13 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.4 (2026-12-12)
+ * @version 6.5.5 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 6.5.5 (2026-12-12)
+ *   Stash 首页 IP 信息卡的风控值仅显示百分比和风险等级，省略评分来源。
  * - 6.5.4 (2026-12-12)
  *   日志跟随 IP 打码。Surge 校验出口地址族，事件缓存到期或切换数据源时重新检测，同一网络静默刷新。
  * - 6.5.3 (2026-12-09)
  *   Surge 代理策略只取出口探测请求的策略，不再被走直连的本地 IP 地区查询误报为 DIRECT；拿到出口 IP 后立即读取。
- * - 6.5.2 (2026-12-03)
- *   rDNS 部分打码时只显示域名后缀，完全隐藏时省略整行，适用于 Surge 和 Stash。
- *   本地地区自动模式仅在中国大陆使用国内来源，港澳台及海外跟随出口地区和运营商来源。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -61,7 +60,7 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const CONFIG = {
-  VERSION: "6.5.4",
+  VERSION: "6.5.5",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
@@ -1743,7 +1742,7 @@ async function runStashSummary() {
   const region = info => info?.location ? displayStashGeo(info.countryCode, info.scope, info.location) : t("查询失败");
   const org = info => info?.organization === "运营商未知" ? t("运营商未知") : info?.organization || "Unknown";
   const lines = [
-    field("IP 风控值", risk?.valid ? formatRisk(risk) : t("暂无有效评分")),
+    field("IP 风控值", risk?.valid ? risk.score + "% " + t(risk.level) : t("暂无有效评分")),
     field("IP 类型", renderIPType(risk?.typeText || "类型未知 · 来源未知")), "",
     field("本地 IP", local?.ip ? m(local.ip) : t("查询失败")),
     field("地区", region(local)), field("运营商", org(local)), ""
