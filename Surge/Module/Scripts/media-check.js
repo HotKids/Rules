@@ -1,7 +1,9 @@
 /**
  * 流媒体与 AI 服务检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 2.3.1 (2026-12-02)
+ * @version 2.3.2 (2026-12-12)
  * @changelog (latest 3 versions)
+ * - 2.3.2 (2026-12-12)
+ *   Stash 的 ChatGPT 和 Claude 地区探针改用 5 秒整数超时，修复 Windows 拒绝小数参数导致的 ER。
  * - 2.3.1 (2026-12-02)
  *   修复 Surge 的 Viu 失效与恢复通知，面板仍仅在可用时显示 Viu。
  * - 2.3 (2026-11-09)
@@ -44,9 +46,11 @@ function finishPanel({ backgroundColor, ...panel }) {
 
 // 全局配置常量
 const CONFIG = {
-  VERSION: "2.3.1",
+  VERSION: "2.3.2",
   UA: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   TIMEOUT: 8000,
+  // Windows 版 Stash 要求 HTTP 超时为整数秒，Surge 保持原有时限。
+  TRACE_TIMEOUT: IS_STASH ? 5000 : 1500,
   CHROME_VERSION: "131.0.6778"
 };
 
@@ -740,7 +744,7 @@ class ServiceChecker {
         "Origin": "https://platform.openai.com", "Referer": "https://platform.openai.com/"
       }),
       probe("https://ios.chat.openai.com/", {}, true),
-      Utils.request({ url: "https://chatgpt.com/cdn-cgi/trace", timeout: 1500 }).catch(() => null)
+      Utils.request({ url: "https://chatgpt.com/cdn-cgi/trace", timeout: CONFIG.TRACE_TIMEOUT }).catch(() => null)
     ]);
     const region = Utils.traceRegion(trace);
     // 保留原地区检测口径；不把这个无需登录的探测地址当作真实 App 会话。
@@ -765,7 +769,7 @@ class ServiceChecker {
     try {
       const [login, trace] = await Promise.all([
         Utils.request({ url: "https://claude.ai/login" }),
-        Utils.request({ url: "https://claude.ai/cdn-cgi/trace", timeout: 1500 }).catch(() => null)
+        Utils.request({ url: "https://claude.ai/cdn-cgi/trace", timeout: CONFIG.TRACE_TIMEOUT }).catch(() => null)
       ]);
       if (login.status === 451 || /app-unavailable-in-region/i.test(login.body)) return Utils.createResult(STATUS.FAIL, "NO");
       const region = Utils.traceRegion(trace);

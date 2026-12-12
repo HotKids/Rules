@@ -2467,6 +2467,19 @@ test('Surge Viu recognizes final region and no-service before body country links
 
 // Redacted responses captured through Pixel Stash on 2026-09-30.
 const pixelResponses=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/media-pixel-20260930.json'),'utf8'));
+for(const service of ['chatgpt','claude']) {
+  test('Stash Windows accepts integer trace timeout for '+service+' regional fallback',async()=>{
+    const r=await tile(service,o=>{
+      // Stash 5.1.0 on Windows rejects fractional seconds before opening a connection.
+      if(!Number.isInteger(o.timeout)) return {error:'invalid type: floating point, expected u64'};
+      if(o.url.endsWith('/cdn-cgi/trace')) return {body:'loc=US\n'};
+      if(service==='claude') return pixelResponses['claude-login'];
+      return pixelResponses[o.url.includes('ios.chat')?'gpt-app':'gpt-web'];
+    },{environment:{'stash-version':'5.1.0',system:'Windows'},argument:'log=shared'});
+    assert.equal(r.output.content,'US');
+    assert.deepEqual(r.requests.filter(o=>o.url.endsWith('/cdn-cgi/trace')).map(o=>o.timeout),[5]);
+  });
+}
 test('Pixel generic App probe denial must not become a false Web Only result',async()=>{
   for(const client of ['stash','surge']) {
     const r=await tile('chatgpt',o=>o.url.includes('/trace')?{body:'loc=US\n'}:
