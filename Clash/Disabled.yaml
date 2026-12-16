@@ -1,0 +1,3 @@
+payload:
+  # 占位规则集：Stash 覆写参数关闭某个可隐藏分流时，其规则改为引用本文件，不会命中任何请求。
+  - DOMAIN,disabled.invalid

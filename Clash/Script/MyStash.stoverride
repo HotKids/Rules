@@ -1,4 +1,4 @@
-# Date: 2026-12-16 16:18:20
+# Date: 2026-12-16 16:33:38
 
 name: MyStash
 desc: 自动生成（sync-config.py 从 Clash/Sample.yaml 转译，叠加 myscript.overlay.json），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf，私人差异请修改 myscript.overlay.json。
@@ -70,12 +70,12 @@ arguments:
   telegram:
     type: select
     title: 📬 Telegram（telegram）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: DOMAIN-KEYWORD,/disabled/
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏（试验性）。
+    default: 'true'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   aigc:
     type: select
@@ -383,6 +383,7 @@ proxy-groups: #!replace
 
   # Telegram
   - name: "📬 Telegram"
+    hidden: '${args.telegram}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png
     proxies:
@@ -747,11 +748,18 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Microsoft.yaml
     interval: 86400
 
-  Telegram:
+  Telegram-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Telegram.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Telegram.yaml
+    interval: 86400
+
+  Telegram-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
     interval: 86400
 
   Crypto:
@@ -871,7 +879,7 @@ rules: #!replace
   - '${args.microsoft}Microsoft,Ⓜ️ Microsoft'
 
   # > Telegram
-  - '${args.telegram}Telegram,📬 Telegram'
+  - 'RULE-SET,Telegram-${args.telegram},📬 Telegram'
   - IP-ASN,44907,🇸🇬 Singapore,no-resolve
   - IP-ASN,62014,🇸🇬 Singapore,no-resolve
   - IP-ASN,59930,🇺🇸 America,no-resolve
