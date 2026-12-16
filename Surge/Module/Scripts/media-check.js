@@ -1,14 +1,15 @@
 /**
  * 流媒体与 AI 服务检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 2.3.3 (2026-12-12)
+ * @version 2.3.4 (2026-12-16)
  * @changelog (latest 3 versions)
+ * - 2.3.4 (2026-12-16)
+ *   Disney+ 的 API 明确时不再等待主页；YouTube、TikTok、Gemini 超时后不再追加请求。
+ *   Stash 共享日志改为每次运行写入一次，Netflix 价格缓存只保存地区价格表。
  * - 2.3.3 (2026-12-12)
  *   隔离单项异常，限流时停止重试，收紧重定向和 Meta AI 判据。
  *   地区暂缺时保留通知基线，校验 Netflix 价格表后再更新缓存。
  * - 2.3.2 (2026-12-12)
  *   Stash 的 ChatGPT 和 Claude 地区探针改用 5 秒整数超时，修复 Windows 拒绝小数参数导致的 ER。
- * - 2.3.1 (2026-12-02)
- *   修复 Surge 的 Viu 失效与恢复通知，面板仍仅在可用时显示 Viu。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/media-check.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://github.com/oneclickvirt/UnlockTests/tree/main/transnation
@@ -28,7 +29,7 @@
  * Gemini：Stash iOS 首页及可选 API 最多 2 秒，未知结果使用匿名文本回复兜底，
  * 总预算 6 秒；其他客户端保持网页及可选 API 检测。明确地区限制不触发兜底；
  * 匿名对话不验证登录账号或全部模型。
- * 成功检测结果不缓存；Netflix 价格表的 24 小时缓存与通知基线分别保留。
+ * 成功检测结果不缓存；Netflix 价格表的 24 小时缓存（仅地区价格）与通知基线分别保留。
  * 品牌色用于独立卡片；汇总面板绿色表示全部可用，黄色表示部分受限或未知。
  */
 
@@ -37,14 +38,20 @@ const ENV = typeof $environment === "object" && $environment ? $environment : {}
 const IS_STASH = !!(ENV["stash-version"] || ENV["stash-build"] ||
   (!(ENV["surge-version"] || ENV["surge-build"]) && typeof $script === "object" && $script?.type === "tile"));
 
+// 所有出口先写入本次运行暂存的共享日志，再结束脚本。
+function finish(value) {
+  try { MediaLog.flush(); } catch (_) {}
+  $done(value);
+}
+
 function finishPanel({ backgroundColor, ...panel }) {
   panel[IS_STASH ? "backgroundColor" : "icon-color"] = backgroundColor;
-  $done(panel);
+  finish(panel);
 }
 
 // 全局配置常量
 const CONFIG = {
-  VERSION: "2.3.3",
+  VERSION: "2.3.4",
   UA: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   TIMEOUT: 8000,
   // Windows 版 Stash 要求 HTTP 超时为整数秒，Surge 保持原有时限。
@@ -55,9 +62,9 @@ const CONFIG = {
 // 检测状态码定义
 const STATUS = { OK: 1, COMING: 2, FAIL: 0, TIMEOUT: -1, ERROR: -2 };
 
-// ISO 3166 地区映射；避免把 KOR / AUT 等三位码直接截断。
+// ISO 3166 地区映射；避免把 KOR / AUT 等三位码直接截断。XK / XKX 为科索沃的通行用户代码。
 const COUNTRY_CODES = Object.fromEntries(
-  "AD:AND AE:ARE AF:AFG AG:ATG AI:AIA AL:ALB AM:ARM AO:AGO AQ:ATA AR:ARG AS:ASM AT:AUT AU:AUS AW:ABW AX:ALA AZ:AZE BA:BIH BB:BRB BD:BGD BE:BEL BF:BFA BG:BGR BH:BHR BI:BDI BJ:BEN BL:BLM BM:BMU BN:BRN BO:BOL BQ:BES BR:BRA BS:BHS BT:BTN BV:BVT BW:BWA BY:BLR BZ:BLZ CA:CAN CC:CCK CD:COD CF:CAF CG:COG CH:CHE CI:CIV CK:COK CL:CHL CM:CMR CN:CHN CO:COL CR:CRI CU:CUB CV:CPV CW:CUW CX:CXR CY:CYP CZ:CZE DE:DEU DJ:DJI DK:DNK DM:DMA DO:DOM DZ:DZA EC:ECU EE:EST EG:EGY EH:ESH ER:ERI ES:ESP ET:ETH FI:FIN FJ:FJI FK:FLK FM:FSM FO:FRO FR:FRA GA:GAB GB:GBR GD:GRD GE:GEO GF:GUF GG:GGY GH:GHA GI:GIB GL:GRL GM:GMB GN:GIN GP:GLP GQ:GNQ GR:GRC GS:SGS GT:GTM GU:GUM GW:GNB GY:GUY HK:HKG HM:HMD HN:HND HR:HRV HT:HTI HU:HUN ID:IDN IE:IRL IL:ISR IM:IMN IN:IND IO:IOT IQ:IRQ IR:IRN IS:ISL IT:ITA JE:JEY JM:JAM JO:JOR JP:JPN KE:KEN KG:KGZ KH:KHM KI:KIR KM:COM KN:KNA KP:PRK KR:KOR KW:KWT KY:CYM KZ:KAZ LA:LAO LB:LBN LC:LCA LI:LIE LK:LKA LR:LBR LS:LSO LT:LTU LU:LUX LV:LVA LY:LBY MA:MAR MC:MCO MD:MDA ME:MNE MF:MAF MG:MDG MH:MHL MK:MKD ML:MLI MM:MMR MN:MNG MO:MAC MP:MNP MQ:MTQ MR:MRT MS:MSR MT:MLT MU:MUS MV:MDV MW:MWI MX:MEX MY:MYS MZ:MOZ NA:NAM NC:NCL NE:NER NF:NFK NG:NGA NI:NIC NL:NLD NO:NOR NP:NPL NR:NRU NU:NIU NZ:NZL OM:OMN PA:PAN PE:PER PF:PYF PG:PNG PH:PHL PK:PAK PL:POL PM:SPM PN:PCN PR:PRI PS:PSE PT:PRT PW:PLW PY:PRY QA:QAT RE:REU RO:ROU RS:SRB RU:RUS RW:RWA SA:SAU SB:SLB SC:SYC SD:SDN SE:SWE SG:SGP SH:SHN SI:SVN SJ:SJM SK:SVK SL:SLE SM:SMR SN:SEN SO:SOM SR:SUR SS:SSD ST:STP SV:SLV SX:SXM SY:SYR SZ:SWZ TC:TCA TD:TCD TF:ATF TG:TGO TH:THA TJ:TJK TK:TKL TL:TLS TM:TKM TN:TUN TO:TON TR:TUR TT:TTO TV:TUV TW:TWN TZ:TZA UA:UKR UG:UGA UM:UMI US:USA UY:URY UZ:UZB VA:VAT VC:VCT VE:VEN VG:VGB VI:VIR VN:VNM VU:VUT WF:WLF WS:WSM YE:YEM YT:MYT ZA:ZAF ZM:ZMB ZW:ZWE".split(" ").map(pair => pair.split(":"))
+  "AD:AND AE:ARE AF:AFG AG:ATG AI:AIA AL:ALB AM:ARM AO:AGO AQ:ATA AR:ARG AS:ASM AT:AUT AU:AUS AW:ABW AX:ALA AZ:AZE BA:BIH BB:BRB BD:BGD BE:BEL BF:BFA BG:BGR BH:BHR BI:BDI BJ:BEN BL:BLM BM:BMU BN:BRN BO:BOL BQ:BES BR:BRA BS:BHS BT:BTN BV:BVT BW:BWA BY:BLR BZ:BLZ CA:CAN CC:CCK CD:COD CF:CAF CG:COG CH:CHE CI:CIV CK:COK CL:CHL CM:CMR CN:CHN CO:COL CR:CRI CU:CUB CV:CPV CW:CUW CX:CXR CY:CYP CZ:CZE DE:DEU DJ:DJI DK:DNK DM:DMA DO:DOM DZ:DZA EC:ECU EE:EST EG:EGY EH:ESH ER:ERI ES:ESP ET:ETH FI:FIN FJ:FJI FK:FLK FM:FSM FO:FRO FR:FRA GA:GAB GB:GBR GD:GRD GE:GEO GF:GUF GG:GGY GH:GHA GI:GIB GL:GRL GM:GMB GN:GIN GP:GLP GQ:GNQ GR:GRC GS:SGS GT:GTM GU:GUM GW:GNB GY:GUY HK:HKG HM:HMD HN:HND HR:HRV HT:HTI HU:HUN ID:IDN IE:IRL IL:ISR IM:IMN IN:IND IO:IOT IQ:IRQ IR:IRN IS:ISL IT:ITA JE:JEY JM:JAM JO:JOR JP:JPN KE:KEN KG:KGZ KH:KHM KI:KIR KM:COM KN:KNA KP:PRK KR:KOR KW:KWT KY:CYM KZ:KAZ LA:LAO LB:LBN LC:LCA LI:LIE LK:LKA LR:LBR LS:LSO LT:LTU LU:LUX LV:LVA LY:LBY MA:MAR MC:MCO MD:MDA ME:MNE MF:MAF MG:MDG MH:MHL MK:MKD ML:MLI MM:MMR MN:MNG MO:MAC MP:MNP MQ:MTQ MR:MRT MS:MSR MT:MLT MU:MUS MV:MDV MW:MWI MX:MEX MY:MYS MZ:MOZ NA:NAM NC:NCL NE:NER NF:NFK NG:NGA NI:NIC NL:NLD NO:NOR NP:NPL NR:NRU NU:NIU NZ:NZL OM:OMN PA:PAN PE:PER PF:PYF PG:PNG PH:PHL PK:PAK PL:POL PM:SPM PN:PCN PR:PRI PS:PSE PT:PRT PW:PLW PY:PRY QA:QAT RE:REU RO:ROU RS:SRB RU:RUS RW:RWA SA:SAU SB:SLB SC:SYC SD:SDN SE:SWE SG:SGP SH:SHN SI:SVN SJ:SJM SK:SVK SL:SLE SM:SMR SN:SEN SO:SOM SR:SUR SS:SSD ST:STP SV:SLV SX:SXM SY:SYR SZ:SWZ TC:TCA TD:TCD TF:ATF TG:TGO TH:THA TJ:TJK TK:TKL TL:TLS TM:TKM TN:TUN TO:TON TR:TUR TT:TTO TV:TUV TW:TWN TZ:TZA UA:UKR UG:UGA UM:UMI US:USA UY:URY UZ:UZB VA:VAT VC:VCT VE:VEN VG:VGB VI:VIR VN:VNM VU:VUT WF:WLF WS:WSM XK:XKX YE:YEM YT:MYT ZA:ZAF ZM:ZMB ZW:ZWE".split(" ").map(pair => pair.split(":"))
 );
 
 // Claude 地区回落白名单，参考 UnlockTests/model/model.go（2026-09-30）。
@@ -72,10 +79,18 @@ let ARGS = {};
 
 // Stash 保留独立服务卡片；通过一个定时脚本统一输出日志。
 // 每个服务使用独立队列，收集器只记录已输出 ID，不清空正在写入的队列。
+// 日志先暂存在内存，结束前由 finish 一次写入，避免每行读写整个队列。
 class MediaLog {
   static PREFIX = "stash_media_check_log_v1:";
   static RUN_ID = Date.now().toString(36) + ":" + Math.random().toString(36).slice(2);
   static sequence = 0;
+  static buffer = [];
+  static flushed = false;
+
+  // 汇总 / 定时检查的全部服务共用 summary 队列，一次运行就超过 60 行，按数次运行留量。
+  static limit(service) {
+    return service === "summary" ? 240 : 60;
+  }
 
   static native(value) {
     try { console.log(value); } catch {}
@@ -87,40 +102,54 @@ class MediaLog {
     try { return JSON.stringify(value) ?? String(value); } catch { return String(value); }
   }
 
+  // 损坏的队列按空队列处理，下次写入时自动替换；存储本身不可用仍向上抛出。
   static readQueue(service) {
     const raw = $persistentStore.read(MediaLog.PREFIX + service);
     if (!raw) return [];
-    const entries = JSON.parse(raw);
+    let entries;
+    try { entries = JSON.parse(raw); } catch { return []; }
     if (!Array.isArray(entries)) return [];
     return entries.filter(entry => entry && typeof entry.id === "string"
       && Number.isFinite(entry.time) && Math.abs(entry.time) <= 8640000000000000
-      && typeof entry.text === "string").slice(-60);
+      && typeof entry.text === "string").slice(-MediaLog.limit(service));
   }
 
   static log(...values) {
     let text;
     try { text = values.map(value => MediaLog.text(value)).join(" "); }
     catch { text = "[media-check] 日志内容无法格式化"; }
-    if (!IS_STASH || ARGS.log !== "shared" || ARGS.service === "logs") {
+    // $done 之后才返回的回调已无法写入队列，直接输出。
+    if (!IS_STASH || ARGS.log !== "shared" || ARGS.service === "logs" || MediaLog.flushed) {
       MediaLog.native(text);
       return;
     }
     try {
-      const service = Object.prototype.hasOwnProperty.call(SERVICES, ARGS.service)
-        ? ARGS.service : "summary";
       const time = Date.now();
-      const entry = {
+      MediaLog.buffer.push({
         id: `${time}:${MediaLog.RUN_ID}:${String(MediaLog.sequence++).padStart(6, "0")}`,
         time,
         text: text.slice(0, 2000)
-      };
-      const entries = MediaLog.readQueue(service);
-      entries.push(entry);
-      if ($persistentStore.write(JSON.stringify(entries.slice(-60)), MediaLog.PREFIX + service) === false) {
+      });
+    } catch {
+      MediaLog.native(text);
+    }
+  }
+
+  // 每次运行只读写一次队列；写入失败时改为原生日志，不丢弃本次记录。
+  static flush() {
+    const pending = MediaLog.buffer;
+    MediaLog.buffer = [];
+    MediaLog.flushed = true;
+    if (!pending.length) return;
+    try {
+      const service = Object.prototype.hasOwnProperty.call(SERVICES, ARGS.service)
+        ? ARGS.service : "summary";
+      const entries = MediaLog.readQueue(service).concat(pending).slice(-MediaLog.limit(service));
+      if ($persistentStore.write(JSON.stringify(entries), MediaLog.PREFIX + service) === false) {
         throw new Error("日志存储写入失败");
       }
     } catch {
-      MediaLog.native(text);
+      for (const entry of pending) MediaLog.native(entry.text);
     }
   }
 
@@ -131,13 +160,16 @@ class MediaLog {
       try {
         const entries = MediaLog.readQueue(service);
         const ackKey = MediaLog.PREFIX + "ack:" + service;
-        const previous = JSON.parse($persistentStore.read(ackKey) || "[]");
+        const ack = $persistentStore.read(ackKey);
+        // 损坏的确认记录视为未输出：重新输出一次并在本轮覆盖。
+        let previous = null;
+        try { previous = JSON.parse(ack || "[]"); } catch {}
         const seen = new Set(Array.isArray(previous) ? previous : []);
         for (const entry of entries) {
           if (!seen.has(entry.id)) pending.push({ ...entry, service });
         }
         const ids = entries.map(entry => entry.id);
-        if (ids.some(id => !seen.has(id)) || seen.size !== ids.length) queues.push({ ackKey, ids });
+        if (!Array.isArray(previous) || ids.some(id => !seen.has(id)) || seen.size !== ids.length) queues.push({ ackKey, ids });
       } catch {
         MediaLog.native(`[media-check][${service}] 无法读取日志队列`);
       }
@@ -170,8 +202,9 @@ function notifyUnlockChanges(services) {
   const key = IS_STASH ? "stash_media_check_notify_v1:" + group + scope
     : (!ARGS.notifykey && !ARGS.proxy ? "mediaCheckNotifyState"
       : "mediaCheckNotifyState:" + encodeURIComponent(group));
+  const stored = $persistentStore.read(key);
   let prev = {};
-  try { prev = JSON.parse($persistentStore.read(key)) || {}; } catch (e) {}
+  try { prev = JSON.parse(stored) || {}; } catch (e) {}
   if (!prev || typeof prev !== "object" || Array.isArray(prev)) prev = {};
   const next = { ...prev };
   // 仅地区代码参与地区比较。OK、Premium、Web Only 等仍用于面板展示。
@@ -193,7 +226,9 @@ function notifyUnlockChanges(services) {
       changes.push(`🔀 ${s.name} 区域变化 ${oldRegion} → ${region}`);
     }
   });
-  $persistentStore.write(JSON.stringify(next), key);
+  // 基线未变时不重复写入；未检测或出错的服务保留原记录，不做清理。
+  const serialized = JSON.stringify(next);
+  if (serialized !== stored) $persistentStore.write(serialized, key);
   if (changes.length) $notification.post("🎬 解锁状态变化", "", changes.join("\n"));
 }
 
@@ -221,16 +256,21 @@ class Utils {
         if (settled) return;
         settled = true;
         if (timer !== undefined && typeof clearTimeout === "function") clearTimeout(timer);
+        // 先结束 Promise 再记录日志：settled 已置位，日志异常不能让请求永远挂起。
         if (error) {
-          const failure = new Error(Utils.errorMessage(error));
+          let failure;
+          try {
+            failure = new Error(Utils.errorMessage(error));
+            if (error.status === 429) failure.status = 429;
+          } catch (_) {}
+          failure = failure || new Error("Unknown error");
           failure.phase = phase;
-          if (error.status === 429) failure.status = 429;
-          MediaLog.log(`[HTTP] ${method} ${target}; 阶段=${phase}; 耗时=${Date.now() - started}ms; 错误类型=${typeof error}; ${Utils.errorDetails(error)}${phase === "callback" && typeof error === "string" ? "; 客户端未暴露底层错误链" : ""}`);
           reject(failure);
-        } else {
-          MediaLog.log(`[HTTP] ${method} ${target}; HTTP ${value.status}; 长度=${value.body.length}; 耗时=${Date.now() - started}ms`);
-          resolve(value);
-        }
+        } else resolve(value);
+        try {
+          if (error) MediaLog.log(`[HTTP] ${method} ${target}; 阶段=${phase}; 耗时=${Date.now() - started}ms; 错误类型=${typeof error}; ${Utils.errorDetails(error)}${phase === "callback" && typeof error === "string" ? "; 客户端未暴露底层错误链" : ""}`);
+          else MediaLog.log(`[HTTP] ${method} ${target}; HTTP ${value.status}; 长度=${value.body.length}; 耗时=${Date.now() - started}ms`);
+        } catch (_) {}
       };
       MediaLog.log(`[HTTP] ${method} ${target}; 开始请求; timeout=${timeout / 1000}s; auto-redirect=${autoRedirect}; auto-cookie=false; 请求头名称=${Object.keys(finalHeaders).join(",") || "无"}`);
       // Android Stash 可能没有 JS 计时器，此时依靠 HTTP 客户端自身的超时。
@@ -402,11 +442,10 @@ class Utils {
   }
 
   /**
-   * 构建显示行
-   * @param {string} name - 服务名称
+   * 构建显示内容（不含服务名称）
    * @param {Object} result - 检测结果 {status, region}
    * @param {string} suffix - 额外信息（如价格）
-   * @returns {string} 格式化的显示行
+   * @returns {string} 格式化的显示内容
    */
   static buildContent(result, suffix = "") {
     const statusMap = {
@@ -481,7 +520,7 @@ class ServiceChecker {
       : Utils.createResult(STATUS.FAIL, "NO");
   }
 
-  // 仅接受有效的 Premium 价格。空表、错误页和无效缓存均不可作为新数据。
+  // 仅接受有效的 Premium 价格。空表和错误页均不可作为新数据；只在下载后校验一次。
   static netflixPrices(body) {
     try {
       const rows = JSON.parse(body);
@@ -499,19 +538,33 @@ class ServiceChecker {
     } catch { return null; }
   }
 
-  // 与服务检测并行，沿用原有缓存格式。上游异常时不延长过期缓存的寿命。
+  // 读取缓存中的 { 地区: "价格 货币" }；不再保存或重新解析上游的完整 JSON。
+  static cachedNetflixPrices(prices) {
+    if (!prices || typeof prices !== "object" || Array.isArray(prices)) return null;
+    const entries = Object.entries(prices);
+    if (!entries.length || entries.some(([region, price]) =>
+      !/^[A-Z]{2}$/.test(region) || typeof price !== "string" || !price)) return null;
+    return new Map(entries);
+  }
+
+  // 与服务检测并行。缓存为 { ts, prices }；上游异常时不延长过期缓存的寿命。
+  // 旧版键保存完整上游正文（约 167 KB），不再读取，成功更新后清空一次。
   static async fetchNetflixPrices() {
-    const key = IS_STASH ? "stash_media_check_nf_prices_v1" : "media_check_nf_prices";
+    const key = IS_STASH ? "stash_media_check_nf_prices_v2" : "media_check_nf_prices_v2";
     let cached;
     try { cached = JSON.parse($persistentStore.read(key)); } catch {}
-    const previous = this.netflixPrices(cached?.body);
+    const previous = this.cachedNetflixPrices(cached?.prices);
     const age = Date.now() - cached?.ts;
     if (previous && Number.isFinite(cached.ts) && age >= 0 && age < 86400000) return previous;
     try {
       const res = await Utils.request({ url: "https://raw.githubusercontent.com/tompec/netflix-prices/main/data/latest.json", timeout: 2000 });
       const fresh = res.status === 200 && this.netflixPrices(res.body);
       if (!fresh) return previous;
-      try { $persistentStore.write(JSON.stringify({ ts: Date.now(), body: res.body }), key); } catch {}
+      try {
+        $persistentStore.write(JSON.stringify({ ts: Date.now(), prices: Object.fromEntries(fresh) }), key);
+        const legacy = IS_STASH ? "stash_media_check_nf_prices_v1" : "media_check_nf_prices";
+        if ($persistentStore.read(legacy)) $persistentStore.write("", legacy);
+      } catch {}
       return fresh;
     } catch { return previous; }
   }
@@ -536,7 +589,8 @@ class ServiceChecker {
         variables: { input: { applicationRuntime: 'chrome', attributes: { browserName: 'chrome', browserVersion: CONFIG.CHROME_VERSION, operatingSystem: 'macintosh', operatingSystemVersion: '10.15.7' }, deviceFamily: 'browser', deviceLanguage: 'en', deviceProfile: 'macosx' } }
       })
     }).catch(error => ({ error }));
-    const [homeRes, apiRes] = await Promise.all([home, api]);
+    // 两项并行发出；API 结果明确时直接返回，主页只作兜底，不拖慢结果。
+    const apiRes = await api;
     let apiProblem = apiRes.error ? Utils.errorResult(apiRes.error) : Utils.responseProblem(apiRes);
     if (!apiRes.error && /forbidden-location|unsupported_country/i.test(apiRes.body)) return Utils.createResult(STATUS.FAIL, "NO");
     if (!apiProblem) {
@@ -552,6 +606,7 @@ class ServiceChecker {
       } catch (_) {}
       apiProblem = Utils.createResult(STATUS.ERROR, "Error");
     }
+    const homeRes = await home;
     if (!homeRes.error) {
       if (/Sorry, Disney\+ is not available/i.test(homeRes.body)) return Utils.createResult(STATUS.FAIL, "NO");
       if (!Utils.responseProblem(homeRes)) {
@@ -665,6 +720,7 @@ class ServiceChecker {
   static async checkYoutube() {
     let unknown = Utils.createResult(STATUS.ERROR, "Error");
     // 通常一次请求即可；仅未知/异常时用最小同意 Cookie 重试，失败不覆盖有效结果。
+    // 限流或超时不再重试：线路不通时避免再等一个完整超时。
     for (const headers of [{}, { Cookie: "SOCS=CAI" }]) {
       try {
         const res = await Utils.request({ url: "https://www.youtube.com/premium", headers });
@@ -678,7 +734,7 @@ class ServiceChecker {
         }
       } catch (error) {
         unknown = Utils.errorResult(error);
-        if (unknown.reason === "rate-limit") return unknown;
+        if (unknown.reason === "rate-limit" || unknown.status === STATUS.TIMEOUT) return unknown;
       }
     }
     return unknown;
@@ -827,7 +883,7 @@ class ServiceChecker {
       return Utils.errorResult(error);
     };
     try {
-      const timeout = deadline === undefined ? 10000 : deadline - Date.now();
+      const timeout = deadline === undefined ? CONFIG.TIMEOUT : deadline - Date.now();
       if (timeout <= 0) return Utils.createResult(STATUS.TIMEOUT, "Timeout");
       const res = await Utils.request({ url: "https://gemini.google.com", timeout });
       MediaLog.log(`[Gemini v${CONFIG.VERSION}] 首页: HTTP ${res.status}; 长度=${res.body.length}`);
@@ -845,7 +901,8 @@ class ServiceChecker {
         if (res.status === 200) unknown = { ...Utils.createResult(STATUS.FAIL, "NO"), reason: "unrecognized-homepage" };
       }
     } catch (error) { unknown = logError("首页", error); }
-    if (unknown.reason === "rate-limit") return unknown;
+    // 首页限流或超时后不再追加 API 探测；API 仅用于首页已返回但未能确认的情况。
+    if (unknown.reason === "rate-limit" || unknown.status === STATUS.TIMEOUT) return unknown;
     const apiKey = (ARGS.geminiapikey || "").trim();
     if (apiKey && !["0", "null", "undefined"].includes(apiKey.toLowerCase()) && !/[{}]/.test(apiKey)) {
       const timeout = deadline === undefined ? CONFIG.TIMEOUT : deadline - Date.now();
@@ -997,7 +1054,7 @@ class ServiceChecker {
           const legal = await Utils.request({ url: "https://www.meta.com/legal/", timeout: 1000 });
           if (!Utils.responseProblem(legal)) {
             const canonical = Utils.pageUrl(legal.body);
-            region = [legal.url, canonical, legal.headers.location].map(url =>
+            region = [legal.url, canonical].map(url =>
               Utils.country(String(url || "").match(/meta\.com\/([a-z]{2})\/legal(?:\/|$)/i)?.[1])).find(Boolean) || "";
           }
         } catch (_) {}
@@ -1021,7 +1078,7 @@ class ServiceChecker {
         if (res.status === 200 && region) return Utils.createResult(STATUS.OK, region);
       } catch (error) {
         unknown = Utils.errorResult(error);
-        if (unknown.reason === "rate-limit") return unknown;
+        if (unknown.reason === "rate-limit" || unknown.status === STATUS.TIMEOUT) return unknown;
       }
     }
     return unknown;
@@ -1060,12 +1117,12 @@ class ServiceChecker {
   }
 }
 
-// Stash Tile 只运行 argument.service 对应的检测。
+// Stash Tile 只运行 argument.service 对应的检测；label 为汇总面板使用的短名称。
 const SERVICES = {
   netflix: { title: "Netflix", check: "checkNetflix", url: "https://www.netflix.com", color: "#E50914" },
   disney: { title: "Disney+", check: "checkDisney", url: "https://www.disneyplus.com", color: "#113CCF" },
   hbomax: { title: "HBO Max", check: "checkHBOMax", url: "https://www.hbomax.com", color: "#191919" },
-  youtube: { title: "YouTube Premium", check: "checkYoutube", url: "https://www.youtube.com/premium", color: "#E62117" },
+  youtube: { title: "YouTube Premium", label: "YouTube", check: "checkYoutube", url: "https://www.youtube.com/premium", color: "#E62117" },
   spotify: { title: "Spotify", check: "checkSpotify", url: "https://www.spotify.com", color: "#117C39" },
   tiktok: { title: "TikTok", check: "checkTikTok", url: "https://www.tiktok.com/", color: "#191919" },
   chatgpt: { title: "ChatGPT", check: "checkChatGPT", url: "https://chatgpt.com", color: "#0D8A70" },
@@ -1075,8 +1132,12 @@ const SERVICES = {
   reddit: { title: "Reddit", check: "checkReddit", url: "https://www.reddit.com", color: "#D93900" }
 };
 
+// 运行环境在一次运行内不变，汇总时各服务共用同一段描述。
+let runtimeDetails;
+
 async function checkService(definition) {
-  MediaLog.log(`[media-check v${CONFIG.VERSION}][${definition.title}] 检测开始; ${Utils.runtimeDetails()}`);
+  if (runtimeDetails === undefined) runtimeDetails = Utils.runtimeDetails();
+  MediaLog.log(`[media-check v${CONFIG.VERSION}][${definition.title}] 检测开始; ${runtimeDetails}`);
   try {
     const result = await ServiceChecker[definition.check]();
     MediaLog.log(`[media-check v${CONFIG.VERSION}][${definition.title}] 检测完成：${Utils.buildContent(result)}${result.reason ? "; 原因=" + result.reason : ""}`);
@@ -1124,14 +1185,14 @@ async function runServiceTile(service) {
     args.mode = IS_STASH ? String(args.mode || "home").trim().toLowerCase() : "home";
     if (IS_STASH && args.service === "logs") {
       MediaLog.collect();
-      $done({});
+      finish({});
       return;
     }
     const monitor = IS_STASH && args.service === "monitor";
     if (monitor) {
       // 通知只由定时任务检查；关闭时不请求网络，也不写入基线。
       if (typeof $script !== "object" || $script?.type !== "cron" || args.notify !== "true") {
-        $done({});
+        finish({});
         return;
       }
       args.mode = "home";
@@ -1153,24 +1214,27 @@ async function runServiceTile(service) {
     const settled = await Promise.allSettled(checks);
     const results = settled.map(item => item.status === "fulfilled" ? item.value : Utils.errorResult(item.reason));
     const viu = results[definitions.length];
+    // 按服务 ID 查找，SERVICES 调整顺序时价格和 Viu 位置不会错位。
     const services = definitions.map(([id, definition], index) => ({
-      name: id === "youtube" ? "YouTube" : definition.title, result: results[index]
+      id, name: definition.label || definition.title, result: results[index]
     }));
-    if (results[0].status === STATUS.OK && pricesPromise) {
-      services[0].suffix = await ServiceChecker.getNetflixPrice(pricesPromise, results[0].region);
+    const netflix = services.find(s => s.id === "netflix");
+    if (netflix && netflix.result.status === STATUS.OK && pricesPromise) {
+      netflix.suffix = await ServiceChecker.getNetflixPrice(pricesPromise, netflix.result.region);
     }
 
     if (args.notify === "true" && args.mode !== "collapsed") {
       try { notifyUnlockChanges(viu ? services.concat({ name: "Viu", result: viu }) : services); }
       catch { MediaLog.log("[media-check] 通知或状态存储失败，继续显示面板。"); }
     }
-    // Surge 的 Viu 保持原顺序及仅可用时显示的规则。
+    // Surge 的 Viu 紧随 YouTube，保持仅可用时显示的规则。
     if (viu && viu.status === STATUS.OK) {
-      services.splice(4, 0, { name: "Viu", result: viu });
+      const youtube = services.findIndex(s => s.id === "youtube");
+      services.splice(youtube < 0 ? services.length : youtube + 1, 0, { id: "viu", name: "Viu", result: viu });
     }
 
     if (monitor) {
-      $done({});
+      finish({});
       return;
     }
 
@@ -1189,12 +1253,12 @@ async function runServiceTile(service) {
   } catch (error) {
     MediaLog.log(`[media-check v${CONFIG.VERSION}] 脚本异常：${Utils.errorDetails(error)}`);
     if (IS_STASH && ARGS.service === "monitor") {
-      $done({});
+      finish({});
       return;
     }
     finishPanel({
       title: "❌ 检测失败",
-      content: `错误: ${error.message || error}`,
+      content: `错误: ${error?.message || error}`,
       icon: "exclamationmark.triangle.fill",
       backgroundColor: "#FF6B6B"
     });

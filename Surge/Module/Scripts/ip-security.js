@@ -1,14 +1,15 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.16 (2026-12-12)
+ * @version 6.5.17 (2026-12-16)
  * @changelog (latest 3 versions)
+ * - 6.5.17 (2026-12-16)
+ *   Surge 事件延迟不再占用检测时限，IPv6 与可选的运营商查询不再拖慢面板；评分和类型按出口 IP 缓存多条。
+ *   点击切换打码改用 $trigger 判定，mask_ip 变更后重置；Stash 共享日志每轮合并写入；入口地址支持 IPv6。
  * - 6.5.16 (2026-12-12)
  *   Stash 使用整数秒 HTTP 超时。Surge 限制单项等待，并行查询 DNS 和入口地区。
  *   按网卡活动选择流量统计，校验 DNS 解析器，分开记录通知和检测完成状态。
  * - 6.5.15 (2026-12-12)
  *   Surge 与 Stash 在中国大陆默认优先使用哔哩哔哩查询本地地区，百度次之。英文仍优先使用 ip.sb。
- * - 6.5.14 (2026-12-12)
- *   Stash 首页、独立卡与通知统一显示「IP 风险系数」。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -25,7 +26,8 @@
  * - mask_ip：0 关闭（默认）/ 1 部分打码 / 2 全部隐藏。Stash 固定按参数显示，Surge 保留点击切换。
  * - tw_flag：cn / tw；未传参时 Surge 默认 cn、Stash 默认 tw，配套覆写显式传入 cn；不随显示语言改变。
  * - notify：网络变化通知，默认 true。Stash 卡片固定关闭，仅独立 monitor 定时任务开启。
- * - event_delay：Surge 网络变化后延迟秒数，默认 2；panel_interval：Surge 刷新间隔，默认 600，须与 Panel 保持一致。
+ * - event_delay：Surge 网络变化后延迟秒数，默认 2，可填 0–15；延迟不占用检测时限。
+ * - panel_interval：Surge 面板刷新间隔，默认 600，模块内直接用作 update-interval；$trigger 不可用时兼作点击判定依据。
  * - proxy：Stash 首页和通知可显式指定 URL 编码的策略；留空按当前分流，collapsed 不覆盖长按节点上下文。
  * - mode：home / collapsed；tile：summary / local / outbound / risk，Stash 选择首页或独立卡片。
  * - task：monitor 独立检查 IP 变化，logs 收集共享日志；log=shared 按任务暂存日志。
@@ -35,7 +37,7 @@
  * - 本地 IP 使用 bilibili DIRECT；Surge 出口使用 Cloudflare trace → ip.sb，Stash 使用 IPPure，缺 IPv4 时回退 ipify。
  * - 大陆本地地区中文默认 bilibili → 百度 → ip.sb，英文默认 ip.sb → bilibili → 百度。出口中文默认 ip-api 中文 → 英文 → ipinfo → MaxMind，Stash 不含 MaxMind。
  *   auto 仅按语言调整首选；指定来源始终优先。出口运营商优先 ipinfo，地区与运营商每轮查询，不复用历史字段。
- * - Surge 风险及完整类型按出口 IP 缓存 24 小时；未知或错误不缓存，事件未完成时下次重试。
+ * - Surge 风险及完整类型按出口 IP 缓存 24 小时，保留最近若干个出口；未知或错误不缓存，事件未完成时下次重试。
  *   类型使用 IPPure info → card → ProxyCheck；Stash 保留同一 IP 的有效评分与类型字段，失败不延长旧字段时间。
  * - Surge 从近期请求中的出口探测读取策略与入口，/v1/geoip 只补缺失的国家/ASN；Stash 不调用 Surge API。
  * - DNS 使用 edns.ip-api.com，显示本次观测到的解析器，不依据国家判断泄露。
@@ -61,10 +63,16 @@ const stashTiles = {
   local: { title: "本地 IP", marker: "Ⓓ", color: "#00796B" }
 };
 const localGeoSources = ["bilibili", "baidu", "ipsb"];
+// 出口地区回退顺序及可指定来源；MaxMind 仅 Surge，IPPure 仅 Stash。
+const remoteGeoDefaults = isStash ? ["ipapi-zh", "ipapi", "ipinfo"] : ["ipapi-zh", "ipapi", "ipinfo", "maxmind"];
+const remoteGeoSources = [...remoteGeoDefaults, isStash ? "ippure" : "maxmind-zh"];
 const CONFIG = {
-  VERSION: "6.5.16",
+  VERSION: "6.5.17",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
-  timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 的 timeout=15；Stash 兼容无 JS 定时器的运行时
+  timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 面板的 timeout=15；Stash 兼容无 JS 定时器的运行时
+  maxEventDelay: 15, // 事件延迟上限（秒）：延迟 + timeout 须小于 sgmodule 事件脚本的 timeout=30
+  optionalTimeout: 2500, // Surge 可选补充查询（ipinfo 运营商/rDNS、ip.sb 国家代码）的等待上限
+  surgeCacheEntries: 12, // Surge 评分/类型缓存保留的出口 IP 数量
   riskCacheTTL: 86400, // 风险评分缓存有效期（秒）：出口 IP 未变化时，此时长内复用缓存，
                        // 避免面板自动刷新（update-interval，默认 600s）反复消耗 IPQS 等按次计费额度
   storeKeys: {
@@ -116,6 +124,7 @@ class IPLog {
   static SCOPES = ["summary", "outbound", "local", "risk", "notify"];
   static RUN_ID = Date.now().toString(36) + ":" + Math.random().toString(36).slice(2);
   static sequence = 0;
+  static buffer = [];
 
   static native(value) {
     try { console.log(value); } catch {}
@@ -130,7 +139,9 @@ class IPLog {
   static readQueue(scope) {
     const raw = $persistentStore.read(IPLog.PREFIX + scope);
     if (!raw) return [];
-    const entries = JSON.parse(raw);
+    let entries;
+    // 队列内容损坏时按空队列处理，下一次写入会覆盖它。
+    try { entries = JSON.parse(raw); } catch (_) { return []; }
     if (!Array.isArray(entries)) return [];
     return entries.filter(entry => entry && typeof entry.id === "string"
       && Number.isFinite(entry.time) && Math.abs(entry.time) <= 8640000000000000
@@ -146,22 +157,32 @@ class IPLog {
       IPLog.native(text);
       return;
     }
+    const time = Date.now();
+    IPLog.buffer.push({
+      id: `${time}:${IPLog.RUN_ID}:${String(IPLog.sequence++).padStart(6, "0")}`,
+      time,
+      text: text.slice(0, 2000)
+    });
+    if (IPLog.buffer.length > 60) IPLog.buffer.shift();
+    // 本轮日志先留在内存，done() 时一次写入。无 JS 定时器的运行时没有看门狗兜底，
+    // 请求不回调就到不了 done()，仍逐条写入；结束后迟到的日志也立即补写。
+    if (!hasTimers || finished) IPLog.flush();
+  }
+
+  // 把暂存的日志并入本任务的队列；写入失败时改用原生日志输出。
+  static flush() {
+    if (!IPLog.buffer.length) return;
+    const pending = IPLog.buffer;
+    IPLog.buffer = [];
     try {
       const scope = args.task === "monitor" ? "notify"
         : IPLog.SCOPES.includes(args.tile) ? args.tile : "summary";
-      const time = Date.now();
-      const entry = {
-        id: `${time}:${IPLog.RUN_ID}:${String(IPLog.sequence++).padStart(6, "0")}`,
-        time,
-        text: text.slice(0, 2000)
-      };
-      const entries = IPLog.readQueue(scope);
-      entries.push(entry);
+      const entries = IPLog.readQueue(scope).concat(pending);
       if ($persistentStore.write(JSON.stringify(entries.slice(-60)), IPLog.PREFIX + scope) === false) {
         throw new Error("日志存储写入失败");
       }
     } catch {
-      IPLog.native(text);
+      for (const entry of pending) IPLog.native(entry.text);
     }
   }
 
@@ -200,6 +221,12 @@ class IPLog {
 }
 
 // ==================== 参数解析 ====================
+// 0 表示不延迟；空值、非数字或负数取默认 2 秒，超过上限按上限处理。
+function parseEventDelay(value) {
+  const seconds = parseFloat(value);
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds, CONFIG.maxEventDelay) : 2;
+}
+
 function parseArguments() {
   let arg = {};
   const decode = value => { try { return decodeURIComponent(value); } catch (_) { return value; } };
@@ -263,7 +290,7 @@ function parseArguments() {
     remoteGeoApi: remoteGeoPreference === "auto" ? (lang === "en" ? "ipapi" : "ipapi-zh") : remoteGeoPreference,
     maskIP: arg.mask_ip === "2" ? 2 : (arg.mask_ip === "1" || arg.mask_ip === "true") ? 1 : 0,
     twFlag: clean(arg.tw_flag) || (isStash ? "tw" : "cn"),
-    eventDelay: parseFloat(arg.event_delay) || 2,
+    eventDelay: parseEventDelay(arg.event_delay),
     notify: notify,
     panelInterval: parseInt(clean(arg.panel_interval), 10) || 600
   };
@@ -271,6 +298,8 @@ function parseArguments() {
 
 const args = parseArguments();
 let logMask = args.maskIP;
+// 结束标记须先于首条日志声明：日志在结束后改为立即写入。
+let finished = false;
 
 // 固定文案仅在显示阶段本地化；原始数据、内部枚举和缓存不翻译。
 // Traditional geographic display data, derived from opencc-data@1.4.2.
@@ -355,11 +384,7 @@ const IP_DISPLAY_TEXT = {
   "住宅 IP": ["住宅 IP", "Residential IP"],
   "机房 IP": ["機房 IP", "Datacenter IP"],
   "原生 IP": ["原生 IP", "Native IP"],
-  "广播 IP": ["廣播 IP", "Broadcast IP"],
-  "住宅": ["住宅", "Residential"],
-  "机房": ["機房", "Datacenter"],
-  "原生": ["原生", "Native"],
-  "广播": ["廣播", "Broadcast"]
+  "广播 IP": ["廣播 IP", "Broadcast IP"]
 };
 
 function t(key, values = {}, language = args.lang) {
@@ -417,9 +442,11 @@ if (!isStash) IPLog.log("参数解析: risk_api=" + JSON.stringify(args.riskApi)
 if (!(isStash && args.task === "logs")) IPLog.log("触发类型: " + (args.isEvent ? "EVENT" : "MANUAL") + ", risk_api: " + (args.riskApi || "fallback") + ", 本地: " + args.localGeoApi + ", 通知: " + args.notify);
 
 // ==================== 全局状态控制 ====================
-let finished = false;
 let watchdog = null;
-const requestDeadline = Date.now() + CONFIG.timeout - 250;
+// 事件延迟用于等待网络稳定，不占用检测时限：截止时间与看门狗都从延迟结束后起算。
+// 无 JS 定时器时 wait() 不会等待，也就没有延迟。
+const startupDelay = args.isEvent && hasTimers ? args.eventDelay * 1000 : 0;
+const requestDeadline = Date.now() + startupDelay + CONFIG.timeout - 250;
 
 function done(o) {
   if (finished) return;
@@ -430,6 +457,7 @@ function done(o) {
     if (o.title) o.title = redactAddresses(o.title, 2);
     if (o.content) o.content = redactAddresses(o.content, 2);
   }
+  IPLog.flush();
   if (isStash && (args.task === "monitor" || args.task === "logs")) {
     $done({});
   } else if (isStash) {
@@ -447,7 +475,7 @@ function done(o) {
 if (hasTimers && !(isStash && args.task === "logs")) {
   watchdog = setTimeout(() => {
     done({ title: t("检测超时"), content: t("API 请求超时"), icon: "leaf", "icon-color": "#9E9E9E" });
-  }, CONFIG.timeout);
+  }, startupDelay + CONFIG.timeout);
 }
 
 // ==================== HTTP 工具 ====================
@@ -845,6 +873,12 @@ function normalizeBilibili(data) {
 
 // 仅限本轮、同一明确 IP；失败不保留，Stash 不访问 Surge API。
 const surgeGeoLookups = new Map();
+// 两位国家代码，XX / ZZ 等占位值视为缺失；返回大写代码或空串。
+function validCountryCode(value) {
+  const code = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return /^[A-Z]{2}$/.test(code) && !["XX", "ZZ"].includes(code) ? code : "";
+}
+
 function validGeoText(value) {
   return typeof value === "string" && value.trim() &&
     !/^(?:unknown|undefined|null|n\/a|error|timeout|未知|错误|查询失败|检测失败|请求失败|运营商未知)$/i.test(value.trim());
@@ -868,11 +902,10 @@ function getSurgeLocalGeo(ip) {
         try { data = JSON.parse(data); } catch (_) { data = null; }
       }
       if (finished || !data || data.error || stashCacheIP(data.address) !== address) return resolve(null);
-      const country = typeof data.country === "string" ? data.country.trim().toUpperCase() : "";
       const asn = Number.isInteger(data.asn) && data.asn > 0 && data.asn <= 4294967295 ? data.asn : null;
       const organization = validGeoText(data.organization) ? data.organization.trim() : "";
       const result = {
-        country_code: /^[A-Z]{2}$/.test(country) && !["XX", "ZZ"].includes(country) ? country : "",
+        country_code: validCountryCode(data.country),
         asn, asn_organization: organization
       };
       resolve(result.country_code || result.asn || result.asn_organization ? result : null);
@@ -889,8 +922,7 @@ function getSurgeLocalGeo(ip) {
 }
 
 async function withSurgeGeoFallback(ip, info) {
-  const country = typeof info?.country_code === "string" ? info.country_code.trim().toUpperCase() : "";
-  const hasCountry = /^[A-Z]{2}$/.test(country) && !["XX", "ZZ"].includes(country);
+  const hasCountry = !!validCountryCode(info?.country_code);
   const hasOrg = validGeoText(info?.org);
   if (isStash || (hasCountry && hasOrg)) return info;
   const local = await getSurgeLocalGeo(ip);
@@ -928,16 +960,19 @@ async function getLocalGeo(local, outboundLookup) {
     ? [preferred, ...localGeoSources.filter(source => source !== preferred)] : localGeoSources;
   const policy = isStash ? "DIRECT" : undefined;
   // ip.sb 同时补充国家代码；bilibili 复用本轮获取本地 IP 的响应。
-  const sbPromise = httpJSON(CONFIG.urls.ipSbGeo(ip), policy, null, Date.now() + (args.localGeoAuto ? 2500 : 5000))
+  // Surge 面板不为它久等；Stash 指定来源时保留 5 秒。
+  const sbPromise = httpJSON(CONFIG.urls.ipSbGeo(ip), policy, null,
+    Date.now() + (args.localGeoAuto || !isStash ? CONFIG.optionalTimeout : 5000))
     .then(data => {
       if (data?.ip && stashCacheIP(data.ip) !== ip) return null;
       const sb = normalizeIpSb(data);
       if (!sb) return null;
-      const code = String(sb.country_code).trim().toUpperCase();
-      sb.country_code = /^[A-Z]{2}$/.test(code) && !["XX", "ZZ"].includes(code) ? code : "";
+      sb.country_code = validCountryCode(String(sb.country_code));
       return sb;
     });
-  if (args.localGeoAuto) {
+  // 直连探针已明确给出中国大陆时不等 ip.sb；它只在探针无法判定时参与判断。
+  const mainlandZone = isMainlandLocalIP(null, local.data);
+  if (args.localGeoAuto && !mainlandZone) {
     const sb = await sbPromise;
     if (!isMainlandLocalIP(sb, local.data)) {
       const outbound = await outboundLookup;
@@ -956,10 +991,10 @@ async function getLocalGeo(local, outboundLookup) {
     info = null;
     IPLog.log("本地地区：" + source + " 无有效地区，继续回退");
   }
-  const sb = await sbPromise;
   if (info) {
     if (source !== "ipsb" && /^(移动|联通|电信|广电)$/.test(info.org)) info.org = "中国" + info.org;
-    if (!info.country_code) info.country_code = sb?.country_code || (isMainlandLocalIP(sb, local.data) ? "CN" : "");
+    // 所选来源没有国家代码时才需要 ip.sb；探针已判定中国大陆则直接补 CN。
+    if (!info.country_code) info.country_code = mainlandZone ? "CN" : (await sbPromise)?.country_code || "";
   }
   if (info) IPLog.log("本地地区：采用 " + source);
   const remoteInfo = info;
@@ -971,14 +1006,14 @@ async function getLocalGeo(local, outboundLookup) {
 async function getOutboundGeo(ip, probeInfo, pureInfo, forLocalIP = false) {
   const label = forLocalIP ? "本地地区：" : "出口地区：";
   const policy = forLocalIP && isStash ? "DIRECT" : undefined;
-  const defaults = isStash ? ["ipapi-zh", "ipapi", "ipinfo"] : ["ipapi-zh", "ipapi", "ipinfo", "maxmind"];
-  const allowed = [...defaults, ...(isStash ? ["ippure"] : ["maxmind-zh"])];
-  const preferred = allowed.includes(args.remoteGeoApi) ? args.remoteGeoApi : "ipapi-zh";
+  const preferred = remoteGeoSources.includes(args.remoteGeoApi) ? args.remoteGeoApi : "ipapi-zh";
   // MaxMind 中英文使用同一个接口，指定中文时替换默认英文级，不重复查询。
-  const order = [preferred, ...defaults.filter(source => source !== preferred &&
+  const order = [preferred, ...remoteGeoDefaults.filter(source => source !== preferred &&
     !(source === "maxmind" && preferred === "maxmind-zh"))];
   // ipinfo 还用于运营商/rDNS，预先发起并在地区回退时复用，不改变地区选用顺序。
-  const orgPromise = httpJSON(CONFIG.urls.ipInfo(ip), policy, null, Date.now() + 5000);
+  // 地区确定后它只补充运营商与 rDNS，Surge 面板不为此等满 5 秒。
+  const orgPromise = httpJSON(CONFIG.urls.ipInfo(ip), policy, null,
+    Date.now() + (isStash ? 5000 : CONFIG.optionalTimeout));
   let info = null;
   for (const source of order) {
     if (source.startsWith("maxmind") && !args.maxmindKey) {
@@ -1025,6 +1060,16 @@ function requestHost(url) {
   return m ? m[1].toLowerCase() : "";
 }
 
+// remoteAddress 形如 "192.0.2.1:443 (Proxy)"、"[2001:db8::1]:443 (Proxy)" 或不带端口的地址。
+// 无法确认为 IP 时返回 null，不拿无效文本去查地区。
+function parseEntranceAddress(remoteAddress) {
+  const value = String(remoteAddress || "").replace(/\s*\(Proxy\)\s*/i, "").trim();
+  const bracketed = value.match(/^\[([^\]]+)\](?::\d+)?$/);
+  if (bracketed) return stashCacheIP(bracketed[1]) || null;
+  // 裸 IPv6 本身以冒号分段，先按完整地址校验，不成立再去掉末尾端口。
+  return stashCacheIP(value) || stashCacheIP(value.replace(/:\d+$/, "")) || null;
+}
+
 /**
  * 从 Surge 最近请求中同时获取代理策略和入口 IP
  * 入口 IP 通过 remoteAddress 的 (Proxy) 后缀识别
@@ -1068,27 +1113,47 @@ async function getPolicyAndEntrance() {
 
   let entranceIP = null;
   if (/\(Proxy\)/.test(hit.remoteAddress)) {
-    entranceIP = hit.remoteAddress.replace(/\s*\(Proxy\)\s*/, "").replace(/:\d+$/, "");
-    IPLog.log("找到入口 IP: " + entranceIP);
+    entranceIP = parseEntranceAddress(hit.remoteAddress);
+    IPLog.log(entranceIP ? "找到入口 IP: " + entranceIP : "入口地址无法识别为 IP，省略入口信息");
   }
 
   return { policy, entranceIP };
 }
 
+// ==================== Surge 评分 / 类型缓存 ====================
+// 每个存储键按出口 IP 保存多条记录，在 A → B → A 之间往返切换时复用各自的结果，不重复消耗接口额度。
+// 旧版只保存单个 IP（{ ip, ... }），读取时按一条记录处理；各条目的版本、时效与内容仍由调用方校验。
+function readSurgeCache(key) {
+  let stored;
+  try { stored = JSON.parse($persistentStore.read(key) || "null"); } catch (_) {}
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
+  return typeof stored.ip === "string" ? { [stored.ip]: stored } : stored;
+}
+
+function writeSurgeCache(key, ip, entry) {
+  const now = Math.floor(Date.now() / 1000);
+  const fresh = value => value && typeof value === "object" && Number.isFinite(value.ts) &&
+    now - value.ts >= 0 && now - value.ts < CONFIG.riskCacheTTL;
+  // 清掉过期条目，超出数量时保留最近写入的。
+  const entries = Object.entries(readSurgeCache(key)).filter(([address, value]) => address !== ip && fresh(value));
+  entries.push([ip, entry]);
+  entries.sort((a, b) => a[1].ts - b[1].ts);
+  $persistentStore.write(JSON.stringify(Object.fromEntries(entries.slice(-CONFIG.surgeCacheEntries))), key);
+}
+
 // ==================== 风险评分获取 ====================
 // 仅 Surge：指定源优先，默认顺序为 IPQS → ProxyCheck → IPPure → Scamalytics。
-// Surge 缓存策略：出口 IP、risk_api、是否带 Key 均未变化，且缓存未超过 riskCacheTTL
+// Surge 缓存策略：该出口 IP 的记录 risk_api、是否带 Key 均未变化，且缓存未超过 riskCacheTTL
 // （默认 24 小时）且评分有效时直接复用；未知、错误或过期缓存重新查询
 async function getSurgeRiskScore(ip) {
   const api = args.riskApi;
   const hasKey = !!args.ipqsKey;
 
-  const cached = $persistentStore.read(CONFIG.storeKeys.riskCache);
-  if (cached) {
+  const c = readSurgeCache(CONFIG.storeKeys.riskCache)[ip];
+  if (c && typeof c === "object") {
     try {
-      const c = JSON.parse(cached);
       const age = Math.floor(Date.now() / 1000) - (c.ts || 0);
-      if (c.ip === ip && (c.source !== "IPPure" || c.version === CONFIG.surgeCacheVersion) && (c.api || "") === api && !!c.hasKey === hasKey &&
+      if ((c.source !== "IPPure" || c.version === CONFIG.surgeCacheVersion) && (c.api || "") === api && !!c.hasKey === hasKey &&
           Number.isFinite(c.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
           typeof c.score === "number" && Number.isFinite(c.score) && c.score >= 0 && c.score <= 100 &&
           ["IPQS", "ProxyCheck", "IPPure", "Scamalytics"].includes(c.source)) {
@@ -1103,7 +1168,8 @@ async function getSurgeRiskScore(ip) {
     score = Number(score);
     if (!Number.isFinite(score) || score < 0 || score > 100) return null;
     IPLog.log("风险评分：采用 " + source);
-    $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, ip, score, source, api, hasKey, ts: Math.floor(Date.now() / 1000) }), CONFIG.storeKeys.riskCache);
+    writeSurgeCache(CONFIG.storeKeys.riskCache, ip,
+      { version: CONFIG.surgeCacheVersion, score, source, api, hasKey, ts: Math.floor(Date.now() / 1000) });
     IPLog.log("风险评分已缓存: " + score + "% (" + source + ")");
     return { score, source };
   }
@@ -1172,12 +1238,11 @@ async function getSurgeRiskScore(ip) {
 async function getIPType(ip) {
   const complete = (ipType, ipSrc) => ["住宅 IP", "机房 IP"].includes(ipType) &&
     ["广播 IP", "原生 IP"].includes(ipSrc);
-  const cached = $persistentStore.read(CONFIG.storeKeys.ipTypeCache);
-  if (cached) {
+  const c = readSurgeCache(CONFIG.storeKeys.ipTypeCache)[ip];
+  if (c && typeof c === "object") {
     try {
-      const c = JSON.parse(cached);
       const age = Math.floor(Date.now() / 1000) - (c.ts || 0);
-      if (c.version === CONFIG.surgeCacheVersion && c.ip === ip && Number.isFinite(c.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
+      if (c.version === CONFIG.surgeCacheVersion && Number.isFinite(c.ts) && age >= 0 && age < CONFIG.riskCacheTTL &&
           complete(c.ipType, c.ipSrc)) {
         IPLog.log("IP 类型命中缓存: " + c.ipType + " | " + c.ipSrc + "，已缓存 " + age + "s");
         IPLog.log("IPPure 地址族: 本次命中已核对目标 IP 的类型缓存");
@@ -1188,7 +1253,8 @@ async function getIPType(ip) {
 
   function saveAndReturn(ipType, ipSrc) {
     if (complete(ipType, ipSrc) && !_ippureCardFailed) {
-      $persistentStore.write(JSON.stringify({ version: CONFIG.surgeCacheVersion, ip, ipType, ipSrc, ts: Math.floor(Date.now() / 1000) }), CONFIG.storeKeys.ipTypeCache);
+      writeSurgeCache(CONFIG.storeKeys.ipTypeCache, ip,
+        { version: CONFIG.surgeCacheVersion, ipType, ipSrc, ts: Math.floor(Date.now() / 1000) });
     } else {
       IPLog.log("IP 类型、来源或请求未确认，仅展示本次结果（不缓存）");
     }
@@ -1350,8 +1416,8 @@ async function fetchOutbound4() {
   if (isStash) {
     return _stashOutbound4P || (_stashOutbound4P = probeStashOutbound4());
   }
-  const t = parseTrace(await httpRaw(CONFIG.urls.outboundTrace), false);
-  if (t) return { ip: t.ip, raw: { country_code: t.loc, country: t.loc } };
+  const trace = parseTrace(await httpRaw(CONFIG.urls.outboundTrace), false);
+  if (trace) return { ip: trace.ip, raw: { country_code: trace.loc, country: trace.loc } };
   IPLog.log("CF trace(v4) 失败，回落 ip.sb");
   const sb = await httpJSON(CONFIG.urls.outboundIP);
   const ip = probeAddress(sb?.ip, false);
@@ -1363,29 +1429,31 @@ async function fetchOutbound6() {
     return probeStashOutbound6();
   }
   const deadline = Date.now() + CONFIG.ipv6Timeout;
-  const t = parseTrace(await httpRaw(CONFIG.urls.outboundTrace6, null, null, deadline), true);
-  if (t) return t.ip;
+  const trace = parseTrace(await httpRaw(CONFIG.urls.outboundTrace6, null, null, deadline), true);
+  if (trace) return trace.ip;
   IPLog.log("CF trace(v6) 失败，回落 ip.sb");
   const sb = await httpJSON(CONFIG.urls.outboundIPv6, null, null, deadline);
   return probeAddress(sb?.ip, true);
 }
 
-async function fetchIPs() {
-  const [local, exit, exit6ip] = await Promise.all([
+// deferIPv6=true 时不等 IPv6 探测：返回的 outIPv6 为 null，由调用方在汇总结果时等待 outIPv6Lookup。
+// 后续的评分、类型、地区、策略与 DNS 都只用 IPv4，无需被最长 3 秒的 IPv6 探测挡住。
+async function fetchIPs(deferIPv6 = false) {
+  const outIPv6Lookup = (!isStash && hasTimers ? Promise.race([
+    fetchOutbound6(),
+    wait(CONFIG.ipv6Timeout).then(() => null)
+  ]) : fetchOutbound6()).then(ip => ip && ip.includes(":") ? ip : null, () => null);
+  const [local, exit, outIPv6] = await Promise.all([
     httpJSON(CONFIG.urls.localIP, "DIRECT"),
     fetchOutbound4(),
-    !isStash && hasTimers ? Promise.race([
-      fetchOutbound6(),
-      wait(CONFIG.ipv6Timeout).then(() => null)
-    ]) : fetchOutbound6()
+    deferIPv6 ? null : outIPv6Lookup
   ]);
-
-  const hasIPv6 = exit6ip && exit6ip.includes(":");
 
   return {
     localIP: local?.data?.addr || null,
     outIP: exit?.ip || null,
-    outIPv6: hasIPv6 ? exit6ip : null,
+    outIPv6,
+    outIPv6Lookup,
     localRaw: local,
     outRaw: exit?.raw || null
   };
@@ -1425,13 +1493,13 @@ async function runStashMonitor() {
   if (!previous || typeof previous !== "object" || Array.isArray(previous)) previous = {};
   const next = { ...previous };
   let changed = false;
-  for (const field of ["outIP", "localIP", "outIPv6"]) {
-    const value = current[field];
+  for (const name of ["outIP", "localIP", "outIPv6"]) {
+    const value = current[name];
     if (!value) continue;
-    if (previous[field] && previous[field] !== value) {
+    if (previous[name] && previous[name] !== value) {
       changed = true;
     }
-    next[field] = value;
+    next[name] = value;
   }
   if (changed) {
     if (typeof $notification === "undefined" || typeof $notification.post !== "function") {
@@ -1500,8 +1568,8 @@ function stashLastGood(kind, ip, fresh) {
     ["isResidential", "isBroadcast"].includes(name) ? typeof value === "boolean" :
     name === "countryCode" ? typeof value === "string" && /^[A-Z]{2}$/.test(value) :
     typeof value === "string" && !!value.trim();
-  const usable = (name, field) => field && Number.isFinite(field.ts) &&
-    now - field.ts >= 0 && now - field.ts < ttl && valid(name, field.value);
+  const usable = (name, item) => item && Number.isFinite(item.ts) &&
+    now - item.ts >= 0 && now - item.ts < ttl && valid(name, item.value);
   let entries = {};
   try {
     const stored = JSON.parse($persistentStore.read(key) || "{}");
@@ -1511,16 +1579,16 @@ function stashLastGood(kind, ip, fresh) {
   const fields = {}, data = {};
   let cached = false;
   for (const name of Object.keys(fresh)) {
-    let field = fresh[name];
-    if (!usable(name, field)) {
-      if (usable(name, previous[name])) { field = previous[name]; cached = true; }
-      else field = undefined;
+    let item = fresh[name];
+    if (!usable(name, item)) {
+      if (usable(name, previous[name])) { item = previous[name]; cached = true; }
+      else item = undefined;
     }
-    if (usable(name, field)) { fields[name] = field; data[name] = field.value; }
+    if (usable(name, item)) { fields[name] = item; data[name] = item.value; }
   }
   if (address && Object.keys(fields).length) {
     // 沿用每个字段原始时间；失败刷新不延长旧数据寿命，也不覆盖其他 IP。
-    const ts = Math.max(...Object.values(fields).map(field => field.ts));
+    const ts = Math.max(...Object.values(fields).map(item => item.ts));
     const retained = Object.entries(entries).filter(([entry, value]) => entry !== id &&
       Number.isFinite(value?.ts) && now - value.ts >= 0 && now - value.ts < ttl);
     retained.push([id, { ts, fields }]);
@@ -1817,45 +1885,64 @@ async function runStashTile() {
     if (isStash) return args.task === "monitor" ? await runStashMonitor() : await runStashTile();
 
     // 探测前确定日志与面板打码级别，成功后才保存切换状态。
-    let lastRunTime, toggled = false;
-    const maskStored = parseInt($persistentStore.read(CONFIG.storeKeys.maskToggle), 10);
-    let maskMode = args.maskIP === 2 ? 2 : (Number.isInteger(maskStored) ? maskStored : args.maskIP);
-    if (args.maskIP !== 2 && !args.isEvent) {
-      const now = Math.floor(Date.now() / 1000);
-      const lastRun = parseInt($persistentStore.read(CONFIG.storeKeys.lastRun), 10) || 0;
-      lastRunTime = now;
-      const elapsed = now - lastRun;
-      const interval = args.panelInterval; // 需与 [Panel] update-interval 一致，经 panel_interval 参数传入（默认 600）
-      const tolerance = 15;
-      const remainder = elapsed % interval;
-      const isAutoRefresh = lastRun > 0 && elapsed > tolerance
-        && (remainder <= tolerance || remainder >= interval - tolerance);
-      if (lastRun > 0 && !isAutoRefresh) {
-        maskMode = maskMode === 1 ? 0 : 1;
-        toggled = true;
+    // 切换状态随当时的 mask_ip 一并保存（{ base, mode }）；mask_ip 改动后旧的切换不再生效。
+    // 旧版只保存 0 / 1，沿用一次并在本轮成功后改写为新格式。
+    let lastRunTime, saveMask = false, storedMode = null;
+    try {
+      const stored = JSON.parse($persistentStore.read(CONFIG.storeKeys.maskToggle) || "null");
+      const valid = value => value === 0 || value === 1;
+      if (valid(stored)) { storedMode = stored; saveMask = true; }
+      else if (stored && typeof stored === "object") {
+        if (stored.base === args.maskIP && valid(stored.mode)) storedMode = stored.mode;
+        else saveMask = true;
       }
-    }
-    logMask = Math.max(args.maskIP, maskMode, maskStored === 1 ? 1 : 0);
+    } catch (_) {}
+    let maskMode = args.maskIP === 2 ? 2 : (storedMode ?? args.maskIP);
+    if (args.maskIP !== 2 && !args.isEvent) {
+      let tapped;
+      if (typeof $trigger === "string") {
+        // Surge 面板脚本：点击面板为 "button"，按 update-interval 自动刷新为 "auto-interval"。
+        tapped = $trigger === "button";
+      } else {
+        // $trigger 不可用时的后备：距上次运行的间隔接近 panel_interval 的整数倍视为自动刷新。
+        const now = Math.floor(Date.now() / 1000);
+        const lastRun = parseInt($persistentStore.read(CONFIG.storeKeys.lastRun), 10) || 0;
+        lastRunTime = now;
+        const elapsed = now - lastRun;
+        const interval = args.panelInterval; // 模块的 update-interval 取自同一个 panel_interval 参数（默认 600）
+        const tolerance = 15;
+        const remainder = elapsed % interval;
+        const isAutoRefresh = lastRun > 0 && elapsed > tolerance
+          && (remainder <= tolerance || remainder >= interval - tolerance);
+        tapped = lastRun > 0 && !isAutoRefresh;
+      }
+      if (tapped) {
+        maskMode = maskMode === 1 ? 0 : 1;
+        saveMask = true;
+      }
+    } else saveMask = false;
+    logMask = Math.max(args.maskIP, maskMode, storedMode === 1 ? 1 : 0);
 
-    // 1. EVENT 触发时延迟等待网络稳定
+    // 1. EVENT 触发时延迟等待网络稳定；检测时限与看门狗已把这段延迟计算在外。
     if (args.isEvent && args.eventDelay > 0) {
       IPLog.log("等待网络稳定 " + args.eventDelay + " 秒");
       await wait(args.eventDelay * 1000);
     }
 
-    // 2. 获取本地/出口 IP
-    const { localIP, outIP, outIPv6, localRaw, outRaw } = await fetchIPs();
+    // 2. 获取本地/出口 IP。事件需要 IPv6 参与变化比较；面板稍后再汇合 IPv6，不让它挡住后续查询。
+    const { localIP, outIP, outIPv6: eventIPv6, outIPv6Lookup, localRaw, outRaw } = await fetchIPs(!args.isEvent);
 
     if (!localIP || !outIP) {
       IPLog.log("IP 获取失败");
       return done({ title: t("IP 获取失败"), content: t("无法获取本地或出口 IPv4"), icon: "leaf", "icon-color": "#9E9E9E" });
     }
     IPLog.log("本地 IP: " + localIP + ", 出口 IP: " + outIP);
-    IPLog.log("出口探针地址族: IPv4=" + maskIP(outIP, args.maskIP) + "; IPv6=" +
-      (outIPv6 ? maskIP(outIPv6, args.maskIP) : "未探测到"));
+    const logFamilies = ipv6 => IPLog.log("出口探针地址族: IPv4=" + maskIP(outIP, args.maskIP) + "; IPv6=" +
+      (ipv6 ? maskIP(ipv6, args.maskIP) : "未探测到"));
+    if (args.isEvent) logFamilies(eventIPv6);
 
     // 3. EVENT 模式下检查 IP 是否变化
-    const event = checkIPChange(localIP, outIP, outIPv6);
+    const event = checkIPChange(localIP, outIP, eventIPv6);
     if (event.skip) {
       return done({});
     }
@@ -1867,7 +1954,7 @@ async function runStashTile() {
     // 入口维持指定数据源查询；出口使用独立四级回退。remote_geoapi=ipinfo → ipinfo.io, ipapi/ipapi-zh → ip-api.com(en/zh, http 明文),
     // maxmind/maxmind-zh → GeoLite2(en/zh, 需 key)
     let remoteGeoApi = args.remoteGeoApi;
-    if (!["ipinfo", "ipapi", "ipapi-zh", "maxmind", "maxmind-zh"].includes(remoteGeoApi)) {
+    if (!remoteGeoSources.includes(remoteGeoApi)) {
       IPLog.log("未知 remote_geoapi: " + remoteGeoApi + "，使用 ipapi-zh");
       remoteGeoApi = "ipapi-zh";
     }
@@ -1914,14 +2001,16 @@ async function runStashTile() {
       return { policy, entranceIP, resolver, entranceInfo };
     });
     const outboundLookup = { ip: outIP, geography: getOutboundGeo(outIP, normalizeIpSb(outRaw)) };
-    const [riskInfo, ipTypeResult, localGeo, outGeo, trafficResult, { policy, entranceIP, resolver, entranceInfo }] = await Promise.all([
+    const [riskInfo, ipTypeResult, localGeo, outGeo, trafficResult, { policy, entranceIP, resolver, entranceInfo }, outIPv6] = await Promise.all([
       getSurgeRiskScore(outIP),
       getIPType(outIP),
       getLocalGeo(localRaw, outboundLookup),
       outboundLookup.geography,
       getTrafficStats().catch(() => null),
-      routeDetails
+      routeDetails,
+      outIPv6Lookup
     ]);
+    if (!args.isEvent) logFamilies(outIPv6);
     const localInfo = localGeo.info;
     const localScope = localGeo.source === "remote" ? "remote" : "local";
     const localCountry = localScope === "remote" ? geoLabel(localInfo) :
@@ -1931,13 +2020,14 @@ async function runStashTile() {
     const riskResult = riskText(riskInfo.score);
     const { ipType, ipSrc } = ipTypeResult;
 
+    // 看门狗已代为结束时本轮结果不会显示，不保存运行时间和打码切换。
+    if (finished) return;
     if (lastRunTime !== undefined) $persistentStore.write(String(lastRunTime), CONFIG.storeKeys.lastRun);
-    if (toggled) $persistentStore.write(String(maskMode), CONFIG.storeKeys.maskToggle);
+    if (saveMask) $persistentStore.write(JSON.stringify({ base: args.maskIP, mode: maskMode }), CONFIG.storeKeys.maskToggle);
     const logReverseDNS = displayReverseDNS(reverseDNS, logMask);
     if (logReverseDNS) IPLog.log("反向 DNS: " + logReverseDNS);
     const context = { localScope, localCountry, maskMode, policy, riskInfo, ipType, ipSrc, localIP, localInfo, entranceIP, entranceInfo, outIP, outIPv6, outInfo, resolver, reverseDNS, traffic: trafficResult };
 
-    if (finished) return;
     if (args.isEvent) {
       if (event.notify) {
         try { sendNetworkChangeNotification(context); }

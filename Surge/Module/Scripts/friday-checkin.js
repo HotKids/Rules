@@ -13,7 +13,8 @@
 const $ = new Env('friDay_DAILY_BONUS');
 const API = 'https://vbmspxy.video.friday.tw/apiv2';
 const UA = 'friDay ying yin/2.3.119 (iPhone; iOS 27.0; Scale/3.00)';
-const TIMEOUT = 20;
+// 捕获模式下脚本挂在 App 自己的请求上，单次请求超时收紧，避免签到接口慢时拖住 App
+const TIMEOUT = typeof $request !== 'undefined' ? 5 : 20;
 const CODE = { OK: '0000', SIGNED: '2302' };
 const DEV = { clientid: 'IPhone', platform: 'IPhone', version: '5', logintype: '1', 'user-agent': 'iPhone' };
 
@@ -60,8 +61,13 @@ async function Capture(store) {
     // member/get 等带 Bearer 的请求
     const token = (get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
     if (!token) return;
+    const changed = store.accessToken !== token;
     store.accessToken = token;
-    if (store.signedDate === today()) { $.setjson(store, $.name); return $.debug('今日已签，仅刷新 token'); }
+    if (store.signedDate === today()) {
+        // member/get 每次开 App 都会触发多次，token 未变时不重复写入
+        if (changed) $.setjson(store, $.name);
+        return $.debug(changed ? '今日已签，仅刷新 token' : '今日已签，token 未变化');
+    }
     notify(await doSign(token, store));
 }
 

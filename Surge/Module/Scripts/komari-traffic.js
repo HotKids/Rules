@@ -20,29 +20,30 @@
 //   · usage 用量对比配额，三态（默认 true）：true=累计口径 / false=隐藏 /
 //     cycle=本计费周期精确用量（跨重启；周期起点取 expired_at 的每月对应日，
 //     无到期日按每月 1 号，从 /api/records/load 历史正增量累加，
-//     每节点多一次请求，失败自动回退累计口径）
+//     历史结果本地存档，之后的刷新用实时累计值算增量，约每 6 小时或中断超 30 分钟后重新校准，
+//     失败自动回退累计口径）
 //   · sys CPU·内存·磁盘 / uptime 在线时长 / ping 延迟 / price 价格 / region 名称行加地区前缀 /
 //     ip 节点 IP（默认 false；完整 IP 需 token，无 token 时视后台「向访客发送 IP」开关显示打码或隐藏；
-//       显示时默认打码，点击面板刷新在明文/打码间切换，自动刷新不切换——判定依赖 panel_interval）
+//       显示时默认打码，点击面板刷新在明文/打码间切换，自动刷新不切换——以 $trigger 判定，无该变量时回退按 panel_interval 推算）
 // - notify: 推送开关（默认 false），一个开关管五类事件，多条变化合并一条通知：
 //   · 离线/恢复（对比上次在线状态） · 重启（uptime 回落） · 用量超 80%/95% 阈值（跨档各一次）
 //   · IP 变化（仅 token 明文形态可检测，通知内容打码） · 到期 ≤7 天（含已过期，每天一次）
 //   统计全部节点（与顶部概览一致，不受 nodes 筛选影响）；依赖面板刷新时机，非实时保证
-// - panel_interval: 面板 update-interval（秒），默认 300；改了 [Panel] 的刷新间隔需同步，
-//   否则 IP 打码点击切换的判定会失准
+// - panel_interval: 面板刷新间隔（秒），默认 300；模块中直接作为 [Panel] update-interval，
+//   仅在无 $trigger 时用于 IP 打码点击切换的回退判定
 //   行序固定：名称·在线（同一行） → IP → 流量 → 用量 → 价格 → 到期 → 系统 → 延迟
 // - title: 面板标题（默认:📊 Komari 流量统计）
 
 const args = (() => {
   const obj = {};
-  try {
-    ($argument || "").split("&").forEach(kv => {
-      const at = kv.indexOf("=");
-      const k = (at < 0 ? kv : kv.slice(0, at)).trim();
-      const v = at < 0 ? "" : kv.slice(at + 1);
-      if (k) obj[k] = decodeURIComponent(v);
-    });
-  } catch (e) {}
+  (typeof $argument === "string" ? $argument : "").split("&").forEach(kv => {
+    const at = kv.indexOf("=");
+    const k = (at < 0 ? kv : kv.slice(0, at)).trim();
+    const v = at < 0 ? "" : kv.slice(at + 1);
+    if (!k) return;
+    // 逐项解码：单个参数含非法 % 序列（如标题「100%」）时保留原文，不丢弃其后的参数
+    try { obj[k] = decodeURIComponent(v); } catch (e) { obj[k] = v; }
+  });
   return obj;
 })();
 
@@ -76,8 +77,9 @@ const infoItems = ["ip", "traffic", "usage", "price", "expire", "sys", "ping"].f
 const showRegion = showFlag(args.region, false);
 const wantNotify = showFlag(args.notify, false);
 
-// IP 打码：默认打码；点击面板刷新切换明文/打码，自动刷新（update-interval 整数倍间隔）不切换
-// 与 ip-security 同款时间判定，misfire 容忍 15s
+// IP 打码：默认打码；点击面板刷新切换明文/打码，自动刷新不切换
+// 优先用 Surge 的 $trigger（button=点击 / auto-interval=自动）；该变量不存在时回退时间判定
+// （距上次运行为 update-interval 整数倍视作自动刷新，misfire 容忍 15s，与 ip-security 同款）
 const store = typeof $persistentStore !== "undefined"
   ? $persistentStore
   : { read: () => null, write: () => {} };
@@ -85,16 +87,22 @@ let ipMask = 1;
 if (show.ip) {
   const stored = parseInt(store.read("komariIpMask"), 10);
   ipMask = Number.isInteger(stored) ? stored : 1;
-  const now = Math.floor(Date.now() / 1000);
-  const lastRun = parseInt(store.read("komariIpLastRun"), 10) || 0;
-  store.write(String(now), "komariIpLastRun");
-  const interval = parseInt(clean(args.panel_interval), 10) || 300;
-  const tolerance = 15;
-  const elapsed = now - lastRun;
-  const remainder = elapsed % interval;
-  const isAutoRefresh = lastRun > 0 && elapsed > tolerance
-    && (remainder <= tolerance || remainder >= interval - tolerance);
-  if (lastRun > 0 && !isAutoRefresh) {
+  let tapped;
+  if (typeof $trigger === "string") {
+    tapped = $trigger === "button";
+  } else {
+    const now = Math.floor(Date.now() / 1000);
+    const lastRun = parseInt(store.read("komariIpLastRun"), 10) || 0;
+    store.write(String(now), "komariIpLastRun");
+    const interval = parseInt(clean(args.panel_interval), 10) || 300;
+    const tolerance = 15;
+    const elapsed = now - lastRun;
+    const remainder = elapsed % interval;
+    const isAutoRefresh = lastRun > 0 && elapsed > tolerance
+      && (remainder <= tolerance || remainder >= interval - tolerance);
+    tapped = lastRun > 0 && !isAutoRefresh;
+  }
+  if (tapped) {
     ipMask = ipMask === 1 ? 0 : 1;
     store.write(String(ipMask), "komariIpMask");
   }
@@ -264,6 +272,41 @@ const fetchCycleUsage = (node, rec) => {
   }).catch(() => null);
 };
 
+// 周期用量缓存：历史查询结果按节点存档，之后的刷新只用实时累计值算增量，不再逐节点请求历史。
+// 以下情况重新查询历史校准：无存档 / 周期切换 / 距上次刷新超过 30 分钟（期间重启会漏计）/ 距上次校准超过 6 小时
+const CYCLE_KEY = "komariCycleState";
+const CYCLE_MAX_GAP = 30 * 60000;
+const CYCLE_RESEED = 6 * 3600000;
+const readCycleState = () => {
+  try {
+    const v = JSON.parse(store.read(CYCLE_KEY));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch (e) { return {}; }
+};
+const num = v => Number.isFinite(v) && v >= 0;
+// 返回 [用量或 null, 存档或 null]
+const cycleUsage = (node, rec, state) => {
+  const start = getCycleStart(node).getTime();
+  const now = Date.now();
+  const live = rec && num(rec.net_total_up) && num(rec.net_total_down)
+    ? { up: rec.net_total_up, down: rec.net_total_down } : null;
+  const s = state[node.uuid];
+  if (live && s && s.start === start && [s.up, s.down, s.lastUp, s.lastDown, s.t, s.seeded].every(num)
+      && now >= s.t && now - s.t <= CYCLE_MAX_GAP && now - s.seeded <= CYCLE_RESEED) {
+    // 与历史累加同口径：计数器回落（重启清零）时增量取新值
+    const du = live.up - s.lastUp, dd = live.down - s.lastDown;
+    const next = {
+      start, seeded: s.seeded, t: now, lastUp: live.up, lastDown: live.down,
+      up: s.up + (du >= 0 ? du : live.up), down: s.down + (dd >= 0 ? dd : live.down)
+    };
+    return Promise.resolve([{ up: next.up, down: next.down }, next]);
+  }
+  return fetchCycleUsage(node, rec).then(v => [
+    v,
+    v && live ? { start, seeded: now, t: now, lastUp: live.up, lastDown: live.down, up: v.up, down: v.down } : null
+  ]);
+};
+
 // expired_at 零值（0001-01-01）或无效日期视为未设置；返回剩余天数（可为负）或 null
 const expireDays = raw => {
   if (!raw) return null;
@@ -343,9 +386,11 @@ if (!base) {
     if (wantNotify && statusMap) {
       let prev = {};
       try { prev = JSON.parse(store.read("komariNotifyState")) || {}; } catch (e) {}
-      const next = { online: {}, uptime: {}, usageTier: {}, ip: {}, expire: prev.expire || {} };
+      const next = { online: {}, uptime: {}, usageTier: {}, ip: {}, expire: {} };
       const changes = [];
-      const today = new Date().toISOString().slice(0, 10);
+      // 本地日期：按设备时区换日（toISOString 为 UTC，北京时间 08:00 才换日）
+      const d0 = new Date();
+      const today = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
       nodes.forEach(n => {
         const rec = statusMap[n.uuid];
         const online = !!(rec && rec.online);
@@ -372,6 +417,9 @@ if (!base) {
           next.usageTier[n.uuid] = tier;
           const prevTier = prev.usageTier ? (prev.usageTier[n.uuid] || 0) : 0;
           if (tier > prevTier) changes.push(`📈 ${n.name} 用量 ${Math.round(pctUsed)}%（超 ${tier}% 阈值）`);
+        } else if (!rec && prev.usageTier && prev.usageTier[n.uuid]) {
+          // 本次无状态上报：保留已记录档位，恢复后不重复推送
+          next.usageTier[n.uuid] = prev.usageTier[n.uuid];
         }
 
         // IP 变化：仅比较双方均为完整明文的值（跳过打码/空，避免访客形态误报），通知内容打码
@@ -388,7 +436,9 @@ if (!base) {
         }
 
         // 到期提醒：剩余 ≤7 天（含已过期）每天提醒一次
+        // 仅保留当前节点的记录，已删除节点不再留存
         const days = expireDays(n.expired_at);
+        if (prev.expire && prev.expire[n.uuid]) next.expire[n.uuid] = prev.expire[n.uuid];
         if (days !== null && days <= 7 && next.expire[n.uuid] !== today) {
           next.expire[n.uuid] = today;
           changes.push(days < 0 ? `⏳ ${n.name} 已过期 ${-days} 天`
@@ -437,13 +487,22 @@ if (!base) {
       return;
     }
 
-    // 周期用量预取：仅对显示中的节点发起，单节点失败回退累计口径
+    // 周期用量：仅对显示中的节点计算，优先用存档 + 实时增量，单节点失败回退累计口径
     const cycleTargets = wantCycle && show.usage ? nodes.filter(n => !n.missing) : [];
+    const cycleState = cycleTargets.length ? readCycleState() : {};
     return Promise.all(cycleTargets.map(n =>
-      fetchCycleUsage(n, statusMap ? statusMap[n.uuid] : null).then(v => [n.uuid, v])
+      cycleUsage(n, statusMap ? statusMap[n.uuid] : null, cycleState).then(([v, saved]) => [n.uuid, v, saved])
     )).then(cycleEntries => {
     const cycleMap = {};
-    cycleEntries.forEach(([uuid, v]) => { if (v) cycleMap[uuid] = v; });
+    const nextCycleState = {};
+    cycleEntries.forEach(([uuid, v, saved]) => {
+      if (v) cycleMap[uuid] = v;
+      if (saved) nextCycleState[uuid] = saved;
+    });
+    // 只保留本次显示的节点；看门狗已输出超时面板后不再写入
+    if (cycleTargets.length && !finished) {
+      try { store.write(JSON.stringify(nextCycleState), CYCLE_KEY); } catch (e) {}
+    }
 
     const pct = (used, total) => total > 0 ? Math.round(used / total * 100) + "%" : "-";
 
