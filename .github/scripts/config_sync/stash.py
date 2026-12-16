@@ -615,13 +615,11 @@ def _sync_stash(config: dict, general_lines=()) -> None:
 
 # ── 可选分流：覆写参数 ────────────────────────────────────────────────────
 #
-# 与 Script.js 的 ruleOptionsEnable 同一组可选分流，在 Stash 中做成覆写参数。
-# Stash 覆写参数只支持在带引号的字符串值中引用 ${args.name}，没有条件块，
-# 因此把规则的类型前缀做成参数：开启时为 `RULE-SET,`，规则照常生效；关闭时换成
-# 含 "/" 的关键词条件，主机名不可能包含 "/"，该规则不再命中，流量按后续规则处理。
-# 策略组本身保留在列表中。
-_STASH_ROUTE_ON = "RULE-SET,"
-_STASH_ROUTE_OFF = "DOMAIN-KEYWORD,/disabled/"
+# 与 Script.js 的 ruleOptionsEnable 同一组可选分流，在 Stash 中做成覆写参数，
+# 关闭时规则不再命中并隐藏策略组。Stash 覆写参数只支持在带引号的字符串值中引用
+# ${args.name}，没有条件块，一个参数也只能替换成一种内容，因此参数值取 hidden 的
+# "true" / "false"，同一个值再拼进规则集名称：`<规则集>-false` 是原规则集，
+# `<规则集>-true` 指向不会命中的占位规则集 Clash/Disabled.yaml。
 # Stash 两份覆写默认关闭的可选分流；overlay 的 disabled_by_default 在此基础上追加。
 _STASH_DEFAULT_OFF = {"⏱️ Speedtest"}
 
@@ -648,10 +646,6 @@ def _stash_optional_groups(lines: list[str]) -> dict[str, str]:
             raise ValueError(f"无法为可选分流 {name!r} 生成唯一的参数名")
         result[key] = name
     return result
-
-
-def _stash_route_rule(key: str, provider: str, group: str) -> str:
-    return "  - " + _yq("${args." + key + "}" + provider + "," + group)
 
 
 def _stash_remove_groups(lines: list[str], names, label: str) -> list[str]:
@@ -683,50 +677,33 @@ def _stash_provider_span(lines: list[str], name: str) -> tuple[int, int]:
     return start, end
 
 
-def _stash_optional_arguments(lines: list[str], default_off=(), label: str = "Stash",
-                              hideable=()) -> list[str]:
-    """把可选分流的规则改为引用覆写参数，并在元数据后写入参数表。
-
-    hideable 中的可选分流（试验性）关闭时同时隐藏策略组：一个参数只能替换成一种内容，
-    因此参数值取 hidden 的 "true" / "false"，同一个值再拼进规则集名称——
-    `<规则集>-false` 是原规则集，`<规则集>-true` 指向不会命中的占位规则集。
-    Stash 文档未说明布尔字段能否引用参数，设备上无效则撤回。
-    """
+def _stash_optional_arguments(lines: list[str], default_off=(), label: str = "Stash") -> list[str]:
+    """把可选分流的规则、策略组与规则集改为引用覆写参数，并在元数据后写入参数表。"""
     lines = list(lines)
     default_off = set(default_off) | _STASH_DEFAULT_OFF
     schema = {}
     for key, group in _stash_optional_groups(lines).items():
-        hide = group in hideable
         providers = []
         for index, line in enumerate(lines):
             match = re.fullmatch(r"  - RULE-SET,([^,]+)," + re.escape(group), line)
-            if not match:
-                continue
-            if hide:
+            if match:
                 providers.append(match[1])
                 lines[index] = "  - " + _yq(f"RULE-SET,{match[1]}-${{args.{key}}},{group}")
-            else:
-                lines[index] = _stash_route_rule(key, match[1], group)
-        on, off = ("false", "true") if hide else (_STASH_ROUTE_ON, _STASH_ROUTE_OFF)
         schema[key] = {
             "type": "select", "title": f"{group}（{key}）",
-            "description": ("关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏（试验性）。"
-                            if hide else
-                            "关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。"),
-            "default": off if group in default_off else on,
-            "options": [{"value": on, "label": "开启"}, {"value": off, "label": "关闭"}],
+            "description": "关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。",
+            "default": "true" if group in default_off else "false",
+            "options": [{"value": "false", "label": "开启"}, {"value": "true", "label": "关闭"}],
         }
-        if not hide:
-            continue
         s, _ = _stash_group_spans(lines)[group]
         lines.insert(s + 1, "    hidden: " + _yq("${args." + key + "}"))
         for provider in dict.fromkeys(providers):
             if any(re.search(r"RULE-SET," + re.escape(provider) + r"[,)]", line) for line in lines):
-                raise ValueError(f"{label}: 规则集 {provider} 还被其他规则引用，无法随 {group} 隐藏")
+                raise ValueError(f"{label}: 规则集 {provider} 还被其他规则引用，无法随 {group} 关闭")
             s, e = _stash_provider_span(lines, provider)
             lines[s] = f"  {provider}-false:"
             lines[e:e] = ["", f"  {provider}-true:", "    behavior: classical", "    format: yaml",
-                          "    path: ./Provider/RuleSet/Disabled.yaml",
+                          f"    path: ./Provider/RuleSet/Disabled/{provider}.yaml",
                           f"    url: {_STASH_DISABLED_URL}", "    interval: 86400"]
     if not schema:
         return lines
@@ -736,7 +713,6 @@ def _stash_optional_arguments(lines: list[str], default_off=(), label: str = "St
     return lines
 
 
-_STASH_ARG_RULE_RE = re.compile(r"  - '\$\{args\.([a-z0-9]+)\}([^,']+),([^']+)'")
 _STASH_ARG_HIDE_RULE_RE = re.compile(r"  - 'RULE-SET,([^,']+)-\$\{args\.([a-z0-9]+)\},([^']+)'")
 _STASH_ARG_HIDDEN_RE = re.compile(r"    hidden: '\$\{args\.([a-z0-9]+)\}'")
 
@@ -752,11 +728,6 @@ def _stash_strip_arguments(lines: list[str]) -> tuple[list[str], dict[str, str]]
     lines = [line for line in lines if not _STASH_ARG_HIDDEN_RE.fullmatch(line)]
     groups, providers = {}, []
     for index, line in enumerate(lines):
-        match = _STASH_ARG_RULE_RE.fullmatch(line)
-        if match:
-            lines[index] = f"  - RULE-SET,{match[2]},{match[3]}"
-            groups[match[1]] = match[3]
-            continue
         match = _STASH_ARG_HIDE_RULE_RE.fullmatch(line)
         if match:
             lines[index] = f"  - RULE-SET,{match[1]},{match[3]}"
@@ -781,9 +752,9 @@ def stash_resolve_arguments(text: str, label: str = "Stash") -> str:
         default = spec.get("default") if isinstance(spec, dict) else None
         if key not in groups:
             raise ValueError(f"{label}: 找不到覆写参数 {key!r} 对应的规则")
-        if default in (_STASH_ROUTE_OFF, "true"):
+        if default == "true":
             removed.append(groups[key])
-        elif default not in (_STASH_ROUTE_ON, "false"):
+        elif default != "false":
             raise ValueError(f"{label}: 覆写参数 {key!r} 的默认值无效")
     if removed:
         lines = _stash_remove_groups(lines, removed, label)
@@ -1083,8 +1054,7 @@ def _stash_apply_overlay(lines: list[str], overlay: dict, label: str) -> list[st
 
     for n in notes:
         print(f"    · {n}")
-    return _stash_optional_arguments(_stash_group_health_checks(lines), default_off, label,
-                                     hideable=default_off)
+    return _stash_optional_arguments(_stash_group_health_checks(lines), default_off, label)
 
 
 def _sync_stash_overlays(base_lines: list[str]) -> None:

@@ -48,7 +48,7 @@ class MihomoOverlayTests(unittest.TestCase):
                 quic = next(i for i, rule in enumerate(rules) if marker in rule)
                 for token in ('Bypass', 'Private', 'Bogus', 'LAN'):
                     self.assertTrue(any(r.startswith(f'RULE-SET,{token},') for r in rules[:quic]))
-                self.assertLess(rules.index('RULE-SET,Phishing,📛 REJECT-DROP'), next(i for i, rule in enumerate(rules) if rule.endswith('Reject,🚧 AdGuard')))
+                self.assertLess(rules.index('RULE-SET,Phishing,📛 REJECT-DROP'), next(i for i, rule in enumerate(rules) if rule.startswith('RULE-SET,Reject') and rule.endswith(',🚧 AdGuard')))
                 self.assertIn('# GEOSITE,geolocation-!cn,🔰 Proxy', text)
                 self.assertNotIn('GEOSITE,geolocation-!cn,🔰 Proxy', rules)
                 self.assertIn('RULE-SET,Global,🔰 Proxy', rules)

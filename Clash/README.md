@@ -28,7 +28,7 @@
 
 覆写保留节点，替换 hosts、DNS、策略组、规则集及规则。地区筛选依赖节点名，如 `HK`、`Hong Kong`、`香港`。DNS 按分流规则出站，节点域名独立解析。
 
-可选分流（Streaming、Apple、Google、Microsoft、OneDrive、Telegram、AIGC 等）在覆写参数中逐项开关，需支持覆写参数的 Stash 版本；关闭后相关流量按后续规则处理。Speedtest 默认关闭，其余默认开启。
+可选分流（Streaming、Apple、Google、Microsoft、OneDrive、Telegram、AIGC 等）在覆写参数中逐项开关，需支持覆写参数的 Stash 版本；关闭后相关流量按后续规则处理，对应策略组同时隐藏。Speedtest 默认关闭，其余默认开启。
 
 流媒体及 IP 卡片须另行导入：
 
