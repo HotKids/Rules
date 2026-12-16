@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from qx_compat import can_use_upstream, requires_binary_body
+from qx_compat import can_use_upstream, may_read_request_body, requires_binary_body
 
 
 SHARED = r'''
@@ -128,6 +128,28 @@ const pattern=/[{}()]\/body/;
 /* a quote ' and $done(in-comment) */
 $done({body:text.replace(pattern,"x")});'''
         self.assertTrue(can_use_upstream(script, "response-body"))
+
+    def test_request_body_reads_are_excluded_only_by_proof(self):
+        for source in (
+            '$done({status: "HTTP/1.1 200 OK", body: "{}"});',
+            'const url = typeof $request !== "undefined" && $request && $request.url || "";\n'
+            'const agent = $request ? $request.headers["User-Agent"] : "";\n'
+            '$done({body: JSON.stringify({url, agent, method: $request?.method}), headers: $response.body});',
+            '// $request.body\nconst note = "$request.body"; $done({body: note});',
+        ):
+            with self.subTest(source=source):
+                self.assertFalse(may_read_request_body(source))
+        for source in (
+            '$done({body: $request.body});', '$done({bodyBytes: $request?.bodyBytes});',
+            'const r = $request; $done({body: r.body});', 'const {body} = $request; $done({body});',
+            '$done({body: $request["body"]});', '$done({body: JSON.stringify($request)});',
+            'const r = $request || {}; $done({});', 'for (const k in $request) log(k); $done({});',
+            'helper($request); $done({});', '$done({body: Object.assign({}, $request).body});',
+            'this.$request.body; $done({});', 'globalThis.$request; $done({});', 'eval("x"); $done({});',
+            '$done({body: `template`});', '$done({body: "unfinished});', '$request',
+        ):
+            with self.subTest(source=source):
+                self.assertTrue(may_read_request_body(source))
 
     def test_unterminated_or_unrecognized_lexical_forms_and_missing_done_are_unknown(self):
         for text in ('', 'const value=1;', '/* unfinished', '$done({body:"unfinished});',

@@ -94,6 +94,110 @@ test('Komari preserves regex and token equals signs',()=>{
   assert.equal(ctx.parsed.nodes,'^(?=.*HK)');assert.equal(ctx.parsed.token,'abc==');
   assert.equal(ctx.parsed.url,'https://example.invalid');
 });
+test('Komari keeps later arguments after a malformed percent sequence',()=>{
+  const code=read('komari-traffic.js');const ctx={$argument:'title=100%&url=https%3A%2F%2Fexample.invalid'};
+  vm.createContext(ctx);vm.runInContext(code.slice(code.indexOf('const args ='),code.indexOf('const clean ='))+'\nglobalThis.parsed=args;',ctx);
+  assert.equal(ctx.parsed.title,'100%');assert.equal(ctx.parsed.url,'https://example.invalid');
+});
+
+function komariPanel({argument,store=new Map(),status,trigger}) {
+  return new Promise(resolve=>{
+    const calls=[],GB=2**30;
+    const nodes={result:{u1:{uuid:'u1',name:'HK',weight:1,traffic_limit:100*GB,traffic_limit_type:'sum',ipv4:'192.0.2.4'}}};
+    const handler=(options,cb)=>{
+      calls.push(options.url);
+      if(options.body&&options.body.includes('getNodesLatestStatus'))return cb(null,{status:200},JSON.stringify({result:status}));
+      if(options.body)return cb(null,{status:200},JSON.stringify(nodes));
+      if(options.url.includes('records/load'))return cb(null,{status:200},JSON.stringify({data:{records:[
+        {time:'2020-01-01 00:00:00',net_total_up:0,net_total_down:0},
+        {time:new Date(Date.now()-60000).toISOString(),net_total_up:10*GB,net_total_down:5*GB}]}}));
+      cb('unexpected');
+    };
+    const ctx={$argument:argument,$httpClient:{get:handler,post:handler},$done:output=>resolve({output,calls,store}),
+      setTimeout:()=>0,Date,console:quiet,$notification:{post(){}},
+      $persistentStore:{read:key=>store.has(key)?store.get(key):null,write:(value,key)=>{store.set(key,value);return true;}}};
+    if(trigger!==undefined)ctx.$trigger=trigger;
+    vm.createContext(ctx);vm.runInContext(read('komari-traffic.js'),ctx);
+  });
+}
+const komariStatus=(up,down)=>({u1:{online:true,net_total_up:up*2**30,net_total_down:down*2**30,uptime:1000}});
+test('Komari cycle usage reuses the stored baseline and recalibrates after a gap',async()=>{
+  const argument='url=https%3A%2F%2Fexample.invalid&usage=cycle';
+  let run=await komariPanel({argument,status:komariStatus(10,5)});
+  assert.equal(run.calls.filter(url=>url.includes('records/load')).length,1);
+  assert.match(run.output.content,/周期 ⇅ 15\.00 \/ 100GB/);
+  run=await komariPanel({argument,status:komariStatus(12,6),store:run.store});
+  assert.equal(run.calls.filter(url=>url.includes('records/load')).length,0);
+  assert.match(run.output.content,/周期 ⇅ 18\.00 \/ 100GB/);
+  // 计数器回落（重启）时增量取新值
+  run=await komariPanel({argument,status:komariStatus(1,1),store:run.store});
+  assert.equal(run.calls.filter(url=>url.includes('records/load')).length,0);
+  assert.match(run.output.content,/周期 ⇅ 20\.00 \/ 100GB/);
+  const state=JSON.parse(run.store.get('komariCycleState'));state.u1.t-=31*60000;
+  run.store.set('komariCycleState',JSON.stringify(state));
+  run=await komariPanel({argument,status:komariStatus(1,1),store:run.store});
+  assert.equal(run.calls.filter(url=>url.includes('records/load')).length,1);
+});
+test('Komari IP mask toggles on a tap reported by $trigger only',async()=>{
+  const argument='url=https%3A%2F%2Fexample.invalid&ip=true';
+  let run=await komariPanel({argument,status:komariStatus(1,1),trigger:'auto-interval'});
+  assert.match(run.output.content,/192\.\*\*\*\.\*\*\*\.4/);
+  run=await komariPanel({argument,status:komariStatus(1,1),store:run.store,trigger:'button'});
+  assert.match(run.output.content,/192\.0\.2\.4/);
+  run=await komariPanel({argument,status:komariStatus(1,1),store:run.store,trigger:'auto-interval'});
+  assert.match(run.output.content,/192\.0\.2\.4/);
+  assert.equal(run.store.has('komariIpLastRun'),false);
+  // 无 $trigger 时回退时间判定：首次运行只记录基线
+  run=await komariPanel({argument,status:komariStatus(1,1)});
+  assert.match(run.output.content,/192\.\*\*\*\.\*\*\*\.4/);assert.equal(run.store.has('komariIpLastRun'),true);
+});
+
+function airportPanel(argument,handler) {
+  return new Promise(resolve=>{
+    const calls=[];
+    const client=method=>(options,cb)=>{calls.push([method,options.timeout]);handler(method,options,cb);};
+    const ctx={$argument:argument,$httpClient:{get:client('get'),head:client('head')},
+      $done:output=>resolve({output,calls}),setTimeout:()=>0,Date,console:quiet};
+    vm.createContext(ctx);vm.runInContext(read('airport-traffic.js'),ctx);
+  });
+}
+const airportHeaders={'Subscription-Userinfo':'upload=1073741824; download=1073741824; total=10737418240; expire=0'};
+test('Airport panel reads the header with HEAD and survives malformed arguments',async()=>{
+  const {output,calls}=await airportPanel('sub=A%23https%3A%2F%2Fexample.invalid&title=100%',
+    (method,options,cb)=>cb(null,{status:200,headers:airportHeaders}));
+  assert.deepEqual(calls.map(call=>call[0]),['head']);
+  assert.ok(calls[0][1]>=1&&calls[0][1]<=9,'timeout is in seconds');
+  assert.match(output.title,/^100% \|/);assert.match(output.content,/A\n用量：2\.00 GB ｜ 8\.00 GB/);
+});
+test('Airport panel falls back to GET and isolates request failures',async()=>{
+  let run=await airportPanel('sub=https%3A%2F%2Fexample.invalid',
+    (method,options,cb)=>method==='head'?cb(null,{status:405,headers:{}}):cb(null,{status:200,headers:airportHeaders}));
+  assert.deepEqual(run.calls.map(call=>call[0]),['head','get']);
+  assert.ok(run.calls[1][1]<=9,'timeout is in seconds');assert.match(run.output.content,/2\.00 GB/);
+  run=await airportPanel('sub=https%3A%2F%2Fexample.invalid',()=>{throw new Error('boom');});
+  assert.match(run.output.content,/获取失败/);
+});
+test('Airport panel shows the expiry day as expiring today',async()=>{
+  const now=new Date(),day=`${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+  const {output}=await airportPanel(`sub=https%3A%2F%2Fexample.invalid&expire=${day}`,
+    (method,options,cb)=>cb(null,{status:200,headers:airportHeaders}));
+  assert.match(output.content,/今日到期/);
+});
+
+test('friDay capture skips the store write when the token is unchanged',async()=>{
+  const code=read('friday-checkin.js');
+  const part=code.slice(code.indexOf('async function Capture('),code.indexOf('// 用 fet-token 换 accessToken'));
+  const run=async store=>{
+    let writes=0;
+    const ctx={store,today:()=> '2026-09-29',notify(){},doSign:async()=>'',
+      $request:{url:'https://vbmspxy.video.friday.tw/apiv2/member/get',headers:{Authorization:'Bearer token-a'}},
+      $:{debug(){},setjson(){writes++;},name:'test'}};
+    vm.createContext(ctx);await vm.runInContext(part+'\nCapture(store)',ctx);
+    return writes;
+  };
+  assert.equal(await run({signedDate:'2026-09-29',accessToken:'token-a'}),0);
+  assert.equal(await run({signedDate:'2026-09-29',accessToken:'token-old'}),1);
+});
 
 async function friday(response, rejected=false) {
   const code=read('friday-checkin.js');
@@ -135,7 +239,7 @@ test('Surge skips legacy unknown or erroneous IP type caches and retries IPPure'
       ippureData:{ip,isResidential:false,isBroadcast:false,fraudScore:0}});
     assert.ok(r.requests.some(o=>o.url==='https://my.ippure.com/v1/info'));
     assert.match(r.output.content,/IP 类型：机房 IP \| 原生 IP/);
-    const saved=JSON.parse(store.get('ipTypeCache'));
+    const saved=surgeCached(store,'ipTypeCache');
     assert.equal(saved.ipType,'机房 IP');assert.equal(saved.ipSrc,'原生 IP');
   }
 });
@@ -154,7 +258,7 @@ test('Surge ProxyCheck partial type stays visible without a cache and is retried
     ippureData:{ip:'198.51.100.10',isResidential:false,isBroadcast:false,fraudScore:12}});
   assert.ok(recovered.requests.some(o=>o.url==='https://my.ippure.com/v1/info'));
   assert.match(recovered.output.content,/IP 类型：机房 IP \| 原生 IP/);
-  assert.equal(JSON.parse(store.get('ipTypeCache')).ipSrc,'原生 IP');
+  assert.equal(surgeCached(store,'ipTypeCache').ipSrc,'原生 IP');
 });
 
 test('IPPure diagnostics identify IPv6 info against the panel IPv4 and expose the card failure',async()=>{
@@ -187,7 +291,7 @@ test('IPPure diagnostics confirm a matching IPv4 without changing a valid zero a
   assert.match(log,/info=198\.51\.100\.10; 面板出口IPv4=198\.51\.100\.10; 一致/);
   assert.match(r.output.content,/0% 极度纯净 \(IPPure\)/);
   assert.match(r.output.content,/IP 类型：机房 IP \| 原生 IP/);
-  assert.equal(JSON.parse(store.get('riskScoreCache')).score,0);
+  assert.equal(surgeCached(store,'riskScoreCache').score,0);
   assert.equal(r.requests.filter(o=>o.url.startsWith('https://my.ippure.com/')).length,1);
 });
 
@@ -236,9 +340,9 @@ test('Surge accepts verified IPv4 card fields after info fails and shares one re
     ]);
     assert.ok(r.output.content.includes('IP 类型：'+tags.join(' | ')));
     assert.match(r.output.content,/0% 极度纯净 \(IPPure\)/);
-    const saved=JSON.parse(store.get('ipTypeCache'));
+    const saved=surgeCached(store,'ipTypeCache');
     assert.equal(saved.ipType,tags[0]);assert.equal(saved.ipSrc,tags[1]);
-    assert.equal(JSON.parse(store.get('riskScoreCache')).score,0);
+    assert.equal(surgeCached(store,'riskScoreCache').score,0);
   }
 });
 
@@ -257,7 +361,7 @@ test('Surge rejects 400, maintenance pages and ambiguous or wrong-address cards 
     assert.match(r.output.content,/IP 类型：住宅 IP \| 未知/);
     assert.ok(r.requests.some(o=>o.url.includes('proxycheck')));
     assert.equal(r.store.has('ipTypeCache'),false);
-    const risk=JSON.parse(r.store.get('riskScoreCache'));
+    const risk=surgeCached(r.store,'riskScoreCache');
     assert.equal(risk.source,'ProxyCheck');
     assert.notEqual(risk.score,94);
   }
@@ -293,8 +397,8 @@ test('Surge complete info is never used without a matching address and legacy ve
       }});
     assert.match(r.notifications[0][2],/40% 一般 \(IPPure\).*机房 IP · 广播 IP/);
     assert.ok(r.requests.some(o=>o.url.endsWith('/v1/card')));
-    assert.equal(JSON.parse(store.get('riskScoreCache')).score,40);
-    assert.equal(JSON.parse(store.get('ipTypeCache')).ipSrc,'广播 IP');
+    assert.equal(surgeCached(store,'riskScoreCache').score,40);
+    assert.equal(surgeCached(store,'ipTypeCache').ipSrc,'广播 IP');
   }
 });
 
@@ -349,7 +453,7 @@ test('Surge ignores invalid legacy risk cache values and sources before querying
     const r=await ipPanel({client:'surge',store,now});
     assert.ok(r.requests.some(o=>o.url.includes('proxycheck')));
     assert.match(r.output.content,/12% 极度纯净 \(ProxyCheck\)/);
-    const saved=JSON.parse(store.get('riskScoreCache'));
+    const saved=surgeCached(store,'riskScoreCache');
     assert.equal(saved.score,12);assert.equal(saved.source,'ProxyCheck');
   }
 });
@@ -394,10 +498,15 @@ test('Generated Mihomo scripts run with both subscription variants',()=>{
   }
 });
 
+// Surge 评分/类型缓存按出口 IP 保存多条，取出指定 IP 的那一条。
+function surgeCached(store, key, ip='198.51.100.10') {
+  return JSON.parse(store.get(key))[ip];
+}
+
 async function ipPanel({client='stash', argument='', store=new Map(), outIP='198.51.100.10',
   outIPv6=null, localIP='203.0.113.2', riskFailure=false, missingNotification=false,
   notificationThrows=false, ipFailure=false, timers=false, ippureData, dnsFailure=false,
-  scriptType='tile', intercept, now, storageThrows=false, system, virtualTimers=false, recentRequests, apiIntercept, network}={}) {
+  scriptType='tile', intercept, now, storageThrows=false, system, virtualTimers=false, recentRequests, apiIntercept, network, trigger, onSchedule}={}) {
   const requests=[], rawRequests=[], notifications=[], apiCalls=[], outputs=[], handles=[], logs=[], requestEvents=[], timerEvents=[];
   const nativeNow=Date.now.bind(Date);
   const clockStart=now===undefined?100000000:now;
@@ -406,6 +515,7 @@ async function ipPanel({client='stash', argument='', store=new Map(), outIP='198
   const testNow=()=>virtualTimers?clockTime:now===undefined?nativeNow():now;
   const schedule=(fn,ms)=>{
     timerEvents.push({at:testNow(),delay:ms});
+    if(onSchedule)onSchedule(fn,ms);
     if(!virtualTimers){const handle=setTimeout(fn,ms);handles.push(handle);return handle;}
     const handle=++nextTimer;activeTimers.set(handle,{at:clockTime+ms,fn});
     if(!timerPump){timerPump=true;setImmediate(pumpTimers);}
@@ -469,6 +579,7 @@ async function ipPanel({client='stash', argument='', store=new Map(), outIP='198
         } else {
           ctx.$input={purpose:'panel'};
           if(network)ctx.$network=network;
+          if(trigger!==undefined)ctx.$trigger=trigger;
           ctx.$httpAPI=(method,path,body,cb)=>{
             apiCalls.push(path);
             if(apiIntercept && apiIntercept(method,path,cb,{schedule,now:testNow}))return;
@@ -1303,7 +1414,7 @@ test('Surge EVENT retries an unknown type on the same IP and deduplicates only a
   const recovered=await ipPanel(options);
   assert.ok(recovered.requests.some(o=>o.url==='https://my.ippure.com/v1/info'));
   assert.equal(recovered.notifications.length,0);
-  assert.equal(JSON.parse(store.get('ipTypeCache')).ipSrc,'原生 IP');
+  assert.equal(surgeCached(store,'ipTypeCache').ipSrc,'原生 IP');
   assert.equal(JSON.parse(store.get('lastNetworkInfoEvent')).complete,true);
   const skipped=await ipPanel({...options,riskFailure:true});
   assert.equal(skipped.notifications.length,0);
@@ -1322,7 +1433,7 @@ test('Surge EVENT retries an unknown risk score even when its IP type is complet
   const recovered=await ipPanel(options);
   assert.ok(recovered.requests.some(o=>o.url.includes('proxycheck')));
   assert.equal(recovered.notifications.length,0);
-  assert.equal(JSON.parse(store.get('riskScoreCache')).score,12);
+  assert.equal(surgeCached(store,'riskScoreCache').score,12);
   assert.equal(JSON.parse(store.get('lastNetworkInfoEvent')).complete,true);
 });
 
@@ -1540,7 +1651,7 @@ test('Gemini restores the original single homepage and default browser headers o
     assert.equal(requests[0].headers.Accept,undefined);
     assert.equal(requests[0]['auto-redirect'],true);
     assert.equal(requests[0]['auto-cookie'],false);
-    assert.equal(requests[0].timeout,client==='stash'&&environment.system==='iOS'?2:10);
+    assert.equal(requests[0].timeout,client==='stash'&&environment.system==='iOS'?2:8);
   }
 });
 test('Gemini no longer requests the application page or diagnostic redirects on non-iOS-Stash clients',async()=>{
@@ -1557,7 +1668,7 @@ test('Gemini no longer requests the application page or diagnostic redirects on 
     const requests=r.requests.filter(o=>o.url.includes('gemini.google.com'));
     assert.equal(requests.length,1);
     assert.equal(requests[0].url,'https://gemini.google.com');
-    assert.equal(requests[0].timeout,10);
+    assert.equal(requests[0].timeout,8);
     if(client==='stash')assert.equal(r.output.content,expected);
     else assert.match(r.output.content,new RegExp(`Gemini\\s+➟ ${expected}(?:\\n|$)`));
   }
@@ -1581,14 +1692,14 @@ test('Gemini original flags, explicit regional restrictions and unknown response
     assert.equal(r.requests.length,1);
   }
 });
-test('Gemini original optional API follows one failed homepage and keeps its separate timeout',async()=>{
+test('Gemini original optional API follows one failed homepage and shares the default timeout',async()=>{
   for(const [response,expected] of [[{body:{models:[]}},'OK'],[{status:429,body:'rate limited'},'ER'],
     [{status:400,body:'API_KEY_INVALID'},'Invalid Key'],[{status:400,body:'User location is not supported'},'NO']]) {
     const r=await tile('gemini',o=>o.url.includes('generativelanguage')?response:{body:'unknown page'},
       {argument:'geminiapikey=example'});
     assert.equal(r.output.content,expected);
     assert.equal(r.requests.length,2);
-    assert.deepEqual(r.requests.map(o=>o.timeout),[10,8]);
+    assert.deepEqual(r.requests.map(o=>o.timeout),[8,8]);
   }
   const key='SECRET-KEY';
   const api=await tile('gemini',o=>o.url.includes('generativelanguage')?
@@ -1596,6 +1707,14 @@ test('Gemini original optional API follows one failed homepage and keeps its sep
     {argument:`geminiapikey=${key}`});
   assert.equal(api.output.content,'ER');assert.match(api.logs.join('\n'),/API失败；阶段=callback.*failed/);
   assert.doesNotMatch(api.logs.join('\n'),/SECRET-KEY|key=/);
+  // 首页超时后不再追加 API 探测；其它首页错误仍会探测。
+  for(const client of ['stash','surge'])for(const [error,count,expected] of [['Timeout',1,'TO'],['request timed out',1,'TO'],['connection reset',2,'OK']]) {
+    const r=await tile('gemini',o=>o.url.includes('generativelanguage')?{body:{models:[]}}:{error},
+      {client,argument:'geminiapikey=example'});
+    assert.equal(r.requests.filter(o=>/gemini\.google|generativelanguage/.test(o.url)).length,count,error);
+    if(client==='stash')assert.equal(r.output.content,expected);
+    else assert.match(r.output.content,new RegExp(`Gemini\\s+➟ ${expected}(?:\\n|$)`));
+  }
 });
 const stashIOS = {'stash-version':'3.6.0','stash-build':'1316',system:'iOS'};
 const geminiFrames = frames => ")]}'\n\n" + JSON.stringify(frames).length + '\n' + JSON.stringify(frames) + '\n';
@@ -1956,6 +2075,156 @@ test('Shared media logging stays bounded, redacts keys and survives unavailable 
   const fallback=await tile('spotify',{body:spotifyConfig('SG')},{argument:'log=shared',store:unavailable});
   assert.equal(fallback.output.content,'SG');assert.match(fallback.logs.join('\n'),/检测完成：SG/);
 });
+// 记录每个键的写入次数，用于确认一次运行只写一次。
+class CountingStore extends Map {
+  writes=[];
+  set(key,value){this.writes.push(key);return super.set(key,value);}
+  count(match){return this.writes.filter(key=>key.includes(match)).length;}
+}
+const mediaSummaryResponse=o=>o.url.includes('spotify')?{body:spotifyConfig('SG')}:
+  o.url.includes('netflix.com')?{body:'<title>Watch Example | Netflix</title>'}:{body:'unknown page'};
+test('Shared media logs are buffered and written once per run on every exit path',async()=>{
+  const queue='stash_media_check_log_v1:';
+  const store=new CountingStore();
+  const r=await tile('gemini',o=>o.url.includes('generativelanguage')?{error:'TLS failure'}:{body:'unknown'},
+    {argument:'log=shared&geminiapikey=example',store});
+  assert.equal(r.output.content,'ER');assert.deepEqual(r.logs,[]);
+  assert.deepEqual(store.writes,[queue+'gemini']);
+  const entries=JSON.parse(store.get(queue+'gemini'));
+  assert.ok(entries.length>=6);
+  assert.match(entries[0].text,/\[Gemini\] 检测开始/);assert.match(entries.at(-1).text,/\[Gemini\] 检测完成：ER/);
+  for(const [index,entry] of entries.entries()) {
+    assert.deepEqual(Object.keys(entry),['id','time','text']);
+    assert.match(entry.id,new RegExp(`^${entry.time}:[a-z0-9]+:[a-z0-9]+:${String(index).padStart(6,'0')}$`));
+  }
+  // 未知服务、通知分支和脚本异常都经过同一出口。
+  const notify=new CountingStore();
+  await tile('spotify',{body:spotifyConfig('SG')},{argument:'log=shared&mode=home&notify=true',store:notify});
+  assert.equal(notify.count(queue),1);assert.equal(notify.count('notify'),1);
+  const source=read('media-check.js').replace('const settled = await Promise.allSettled(checks);',
+    'const settled = await Promise.allSettled(checks); throw null;');
+  assert.notEqual(source,read('media-check.js'));
+  const crashed=new CountingStore();
+  const failure=await tile('all',mediaSummaryResponse,{argument:'log=shared',store:crashed,source});
+  assert.equal(failure.output.title,'❌ 检测失败');assert.equal(failure.output.content,'错误: null');
+  assert.deepEqual(crashed.writes,[queue+'summary']);
+  assert.match(JSON.parse(crashed.get(queue+'summary')).at(-1).text,/脚本异常/);
+  const monitor=new CountingStore();
+  const cron=await tile('monitor',mediaSummaryResponse,{argument:'log=shared&mode=home&notify=true',store:monitor,scriptMeta:{type:'cron'}});
+  assert.deepEqual(JSON.parse(JSON.stringify(cron.output)),{});assert.deepEqual(cron.logs,[]);
+  assert.equal(monitor.count(queue),1);
+  // 写入失败时整批改用原生日志。
+  const readonly=new CountingStore();
+  readonly.set=key=>{if(key.startsWith(queue))throw Error('read-only storage');};
+  const fallback=await tile('spotify',{body:spotifyConfig('SG')},{argument:'log=shared',store:readonly});
+  assert.equal(fallback.output.content,'SG');
+  assert.match(fallback.logs[0],/\[Spotify\] 检测开始/);assert.match(fallback.logs.at(-1),/检测完成：SG/);
+});
+test('Shared summary log queue holds a full run and stays bounded for the collector',async()=>{
+  const key='stash_media_check_log_v1:summary',store=new CountingStore();
+  const first=await tile('all',mediaSummaryResponse,{argument:'log=shared&geminiapikey=example',store});
+  assert.match(first.output.content,/Spotify\s+➟ SG/);
+  assert.deepEqual(store.writes,[key]);
+  const run=JSON.parse(store.get(key));
+  assert.ok(run.length>60,`one summary run logged ${run.length} lines`);
+  for(const title of ['Netflix','Disney+','HBO Max','YouTube Premium','Spotify','TikTok','ChatGPT','Claude','Gemini','Meta AI','Reddit'])
+    for(const stage of ['检测开始','检测完成'])assert.ok(run.some(e=>e.text.includes(`[${title}] ${stage}`)),title+stage);
+  const once=await tile('logs',{throw:Error('no network expected')},{store});
+  assert.equal(once.logs.length,run.length);assert.ok(once.logs.every(line=>line.includes('[summary]')));
+  assert.equal((await tile('logs',{}, {store})).logs.length,0);
+  for(let index=0;index<4;index++)await tile('all',mediaSummaryResponse,{argument:'log=shared&geminiapikey=example',store});
+  const entries=JSON.parse(store.get(key));
+  assert.equal(entries.length,240);assert.equal(new Set(entries.map(e=>e.id)).size,240);
+  assert.equal(store.count(key),5);
+  // 收集器只输出尚未确认的记录，确认列表与队列等长。
+  const collected=await tile('logs',{}, {store});
+  assert.ok(collected.logs.length>0&&collected.logs.length<=240);
+  assert.equal(JSON.parse(store.get('stash_media_check_log_v1:ack:summary')).length,240);
+  assert.equal((await tile('logs',{}, {store})).logs.length,0);
+});
+test('Corrupt media log queues and acknowledgements recover on the next run',async()=>{
+  const key='stash_media_check_log_v1:spotify',ack='stash_media_check_log_v1:ack:spotify';
+  for(const broken of ['{broken','null','{"id":1}','[1,null,{"id":"x"}]']) {
+    const store=new Map([[key,broken]]);
+    const empty=await tile('logs',{}, {store});
+    assert.deepEqual(empty.logs,[],broken);
+    await tile('spotify',{body:spotifyConfig('SG')},{argument:'log=shared',store});
+    const entries=JSON.parse(store.get(key));
+    assert.ok(Array.isArray(entries)&&entries.length>=4&&entries.every(e=>typeof e.text==='string'),broken);
+    const collected=await tile('logs',{}, {store});
+    assert.equal(collected.logs.length,entries.length);
+    assert.doesNotMatch(collected.logs.join('\n'),/无法读取日志队列/);
+    // 损坏的确认记录只会重复输出一次。
+    store.set(ack,'{broken');
+    const repeated=await tile('logs',{}, {store});
+    assert.equal(repeated.logs.length,entries.length);
+    assert.doesNotMatch(repeated.logs.join('\n'),/无法读取日志队列/);
+    assert.deepEqual(JSON.parse(store.get(ack)),entries.map(e=>e.id));
+    assert.equal((await tile('logs',{}, {store})).logs.length,0);
+  }
+});
+test('Disney returns a decisive API answer without waiting for the homepage',async()=>{
+  const session=flag=>({body:{extensions:{sdk:{session:{inSupportedLocation:flag,location:{countryCode:'SG'}}}}}});
+  for(const [api,expected] of [[session(true),'SG'],[session(false),'NO'],[{status:403,body:'forbidden-location'},'NO']]) {
+    // 主页请求永不回调；tile 会在 2 秒内因未结束而失败。
+    const r=await tile('disney',api,{intercept:o=>!o.url.includes('graphql')});
+    assert.equal(r.output.content,expected);
+    assert.deepEqual(r.requests.map(o=>o.url.includes('graphql')).sort(),[false,true]);
+  }
+  // API 不明确时仍等待主页兜底，判定不变。
+  for(const [api,home,expected] of [
+    [session(undefined),{body:'Region: SG CNBL: 1'},'SG'],
+    [{error:'Timeout'},{body:'Region: JP CNBL: 2'},'JP'],
+    [{status:403,body:'Forbidden'},{body:'Sorry, Disney+ is not available in your region.'},'NO'],
+    [{error:'Timeout'},{status:403,body:'Forbidden'},'TO'],
+    [{body:{errors:[{}],extensions:{sdk:{session:{inSupportedLocation:true}}}}},{error:'Timeout'},'ER']]) {
+    const r=await tile('disney',o=>o.url.includes('graphql')?api:home);
+    assert.equal(r.output.content,expected);assert.equal(r.requests.length,2);
+  }
+});
+test('Kosovo XK and XKX are recognised as a Gemini region',async()=>{
+  for(const code of ['XK','XKX'])
+    assert.equal((await tile('gemini',{body:`<html>,2,1,200,"${code}"</html>`})).output.content,'XK');
+  assert.equal((await tile('claude',o=>o.url.endsWith('/trace')?{body:'loc=XK\n'}:{body:'<title>Claude</title>'})).output.content,'XK');
+});
+test('Summary price and Viu placement follow service ids when SERVICES is reordered',async()=>{
+  const original=read('media-check.js');
+  const line=name=>original.match(new RegExp(`\\n  ${name}: \\{[^\\n]*`))[0];
+  // Netflix 移到 Spotify 之后，YouTube 移到最前。
+  const netflix=line('netflix'),youtube=line('youtube'),spotify=line('spotify'),reddit=line('reddit');
+  const source=original.replace(netflix,'').replace(youtube,'').replace(spotify,spotify+netflix)
+    .replace('const SERVICES = {','const SERVICES = {'+youtube.replace(/,?$/,','))
+    .replace(reddit,reddit.replace(/,?$/,''));
+  assert.notEqual(source,original);
+  const response=o=>o.url.includes('latest.json')?{body:[{country_code:'HK',currency:'HKD',plans:[{name:'premium',price:118}]}]}:
+    o.url.includes('netflix.com')?{body:'<title>Watch Example</title> "id":"hk","countryName":"Hong Kong"'}:
+    o.url.includes('youtube')?{body:'ad-free "countryCode":"SG"'}:
+    o.url.includes('viu.com')?{url:'https://www.viu.com/ott/sg/',body:'Page'}:
+    o.url.includes('spotify')?{body:spotifyConfig('JP')}:{status:503};
+  const options={client:'surge',argument:'nfprice=true&viu=true'};
+  const current=(await tile('all',response,options)).output.content.split('\n');
+  assert.deepEqual(current.slice(0,5),['Netflix     ➟ HK | 118 HKD','Disney+     ➟ ER','HBO Max     ➟ ER','YouTube     ➟ SG','Viu         ➟ SG']);
+  const moved=(await tile('all',response,{...options,source})).output.content.split('\n');
+  assert.deepEqual(moved.slice(0,2),['YouTube     ➟ SG','Viu         ➟ SG']);
+  assert.equal(moved[moved.indexOf('Spotify     ➟ JP')+1],'Netflix     ➟ HK | 118 HKD');
+  assert.deepEqual([...moved].sort(),[...current].sort());
+});
+test('Media notification baseline is only rewritten when it changes',async()=>{
+  for(const [client,service,key,options] of [
+    ['surge','all','mediaCheckNotifyState',{}],
+    ['stash','monitor','stash_media_check_notify_v1:["monitor","routing"]:monitor',{scriptMeta:{type:'cron'}}]]) {
+    const store=new CountingStore();
+    const run=region=>tile(service,o=>o.url.includes('spotify')?(region?{body:spotifyConfig(region)}:{error:'Timeout'}):{status:503},
+      {client,store,argument:'mode=home&notify=true',...options});
+    assert.equal((await run('SG')).notifications.length,0);
+    assert.equal(store.count(key),1);
+    const baseline=store.get(key);
+    for(const region of ['SG','','SG'])assert.equal((await run(region)).notifications.length,0);
+    assert.equal(store.count(key),1);assert.equal(store.get(key),baseline);
+    assert.match((await run('JP')).notifications[0][2],/Spotify 区域变化 SG → JP/);
+    assert.equal(store.count(key),2);assert.equal(JSON.parse(store.get(key)).Spotify,'1:JP');
+  }
+});
 test('AI services keep unknown HTTP failures and missing regional evidence as Error',async()=>{
   for(const service of ['chatgpt','claude','gemini'])for(const [status,body,expected] of [
     [403,'<title>Just a moment...</title>','ER'],[429,'too many requests','ER'],
@@ -1990,14 +2259,58 @@ test('Netflix needs a title page and independent original-title confirmation',as
   const denied=await tile('netflix',{status:404,body:'Not found'});assert.equal(denied.output.content,'NO');
 });
 test('Netflix prices have a short timeout and use cached data on refresh failure',async()=>{
-  const store=new Map([['stash_media_check_nf_prices_v1',JSON.stringify({ts:1,body:JSON.stringify([
-    {country_code:'HK',currency:'HKD',plans:[{name:'premium',price:118}]}
-  ])})]]);
-  const r=await tile('netflix',o=>o.url.includes('latest.json')?{error:'Timeout'}:
-    {body:'<title>Watch Example | Netflix</title> "id":"hk","countryName":"Hong Kong"'},
+  const key='stash_media_check_nf_prices_v2',old=JSON.stringify({ts:1,prices:{HK:'118 HKD'}});
+  const store=new Map([[key,old]]);
+  const page={body:'<title>Watch Example | Netflix</title> "id":"hk","countryName":"Hong Kong"'};
+  const r=await tile('netflix',o=>o.url.includes('latest.json')?{error:'Timeout'}:page,
     {argument:'nfprice=true',store});
   assert.equal(r.requests.find(o=>o.url.includes('latest.json')).timeout,2);
-  assert.equal(r.output.content,'HK | 118 HKD');
+  assert.equal(r.output.content,'HK | 118 HKD');assert.equal(store.get(key),old);
+  // 旧版 {ts, body} 缓存不再读取：刷新失败时不显示价格，也不改写旧键。
+  const row={country_code:'HK',currency:'HKD',plans:[{name:'premium',price:118}]};
+  for(const [client,legacy] of [['stash','stash_media_check_nf_prices_v1'],['surge','media_check_nf_prices']]) {
+    const body=JSON.stringify({ts:Date.now(),body:JSON.stringify([row])}),legacyStore=new Map([[legacy,body]]);
+    const ignored=await tile('netflix',o=>o.url.includes('latest.json')?{error:'Timeout'}:
+      o.url.includes('netflix.com')?page:{status:503},{client,argument:'nfprice=true',store:legacyStore});
+    assert.match(ignored.output.content,client==='stash'?/^HK$/:/Netflix\s+➟ HK\n/);
+    assert.equal(legacyStore.get(legacy),body);assert.equal(legacyStore.size,1);
+  }
+});
+test('Netflix price cache keeps only the reduced region map and hits it without the upstream body',async()=>{
+  const rows=[{country_code:'HK',currency:'HKD',plans:[{name:'basic',price:73},{name:'premium',price:118}],padding:'x'.repeat(5000)},
+    {country_code:'SG',currency:'SGD',plans:[{name:'premium',price:25.98}]}];
+  for(const client of ['stash','surge']) {
+    const key=client==='stash'?'stash_media_check_nf_prices_v2':'media_check_nf_prices_v2';
+    const legacy=client==='stash'?'stash_media_check_nf_prices_v1':'media_check_nf_prices';
+    const store=new Map([[legacy,JSON.stringify({ts:1,body:JSON.stringify(rows)})]]);
+    const response=o=>o.url.includes('latest.json')?{body:rows}:
+      o.url.includes('netflix.com')?{body:'<title>Watch Example</title> "id":"sg","countryName":"Singapore"'}:{status:503};
+    const first=await tile('netflix',response,{client,store,now:()=>1000,argument:'nfprice=true'});
+    assert.match(first.output.content,/SG \| 25\.98 SGD/);
+    assert.deepEqual(JSON.parse(store.get(key)),{ts:1000,prices:{HK:'118 HKD',SG:'25.98 SGD'}});
+    assert.equal(store.get(legacy),''); // 旧的完整正文在成功更新后清空一次。
+    // 命中缓存时不请求上游，也不经过原始价格表的校验函数。
+    const source=read('media-check.js').replace('static netflixPrices(body) {','static netflixPrices(body) { throw Error("raw validation on cache hit");');
+    assert.notEqual(source,read('media-check.js'));
+    const cached=store.get(key);
+    const hit=await tile('netflix',response,{client,store,source,now:()=>2000,argument:'nfprice=true'});
+    assert.match(hit.output.content,/SG \| 25\.98 SGD/);
+    assert.equal(hit.requests.filter(o=>o.url.includes('latest.json')).length,0);
+    assert.equal(store.get(key),cached);
+    // 过期后刷新失败：继续使用旧价格，不改写时间戳。
+    const stale=await tile('netflix',o=>o.url.includes('latest.json')?{status:200,body:'<html>error</html>'}:response(o),
+      {client,store,now:()=>1000+86400000,argument:'nfprice=true'});
+    assert.match(stale.output.content,/SG \| 25\.98 SGD/);assert.equal(store.get(key),cached);
+  }
+  // 结构不符的缓存一律视为无效并重新下载。
+  for(const prices of [null,[],{},{HK:118},{hk:'118 HKD'},{HK:''},'HK']) {
+    const store=new Map([['stash_media_check_nf_prices_v2',JSON.stringify({ts:999,prices})]]);
+    const r=await tile('netflix',o=>o.url.includes('latest.json')?{body:rows}:
+      {body:'<title>Watch Example</title> "id":"hk","countryName":"Hong Kong"'},{store,now:()=>1000,argument:'nfprice=true'});
+    assert.equal(r.output.content,'HK | 118 HKD');
+    assert.equal(r.requests.filter(o=>o.url.includes('latest.json')).length,1);
+    assert.deepEqual(JSON.parse(store.get('stash_media_check_nf_prices_v2')).prices,{HK:'118 HKD',SG:'25.98 SGD'});
+  }
 });
 test('Disney requires explicit support flags and does not invent coming status',async()=>{
   for(const [flag,expected] of [[true,'SG'],[false,'NO'],['true','SG'],['false','NO'],[undefined,'ER']]) {
@@ -2157,10 +2470,22 @@ test('HBO Max unknown geoData and timeout results preserve the last valid notifi
 test('YouTube uses one normal request and can recover a failed primary probe',async()=>{
   const primary=await tile('youtube',{body:'ad-free "INNERTUBE_CONTEXT_GL": "HK"'});
   assert.equal(primary.output.content,'HK');assert.equal(primary.requests.length,1);
-  const fallback=await tile('youtube',o=>o.headers.Cookie?{body:'purchaseButtonOverride "contentRegion":"SG"'}:{error:'Timeout'});
-  assert.equal(fallback.output.content,'SG');assert.equal(fallback.requests.length,2);
+  for(const failed of [{error:'connection reset'},{status:403,body:'Forbidden'},{body:'<html>consent</html>'}]) {
+    const fallback=await tile('youtube',o=>o.headers.Cookie?{body:'purchaseButtonOverride "contentRegion":"SG"'}:failed);
+    assert.equal(fallback.output.content,'SG');assert.equal(fallback.requests.length,2);
+  }
   for(const body of ['"contentRegion":"SG"','<html>unknown</html>'])
     assert.equal((await tile('youtube',{body})).output.content,'ER');
+});
+test('YouTube and TikTok do not spend a second timeout on a dead route',async()=>{
+  for(const service of ['youtube','tiktok'])for(const error of ['Timeout','The request timed out.',{domain:'NSURLErrorDomain',code:-1001}]) {
+    let calls=0;
+    const r=await tile(service,()=>calls++?{body:'ad-free "contentRegion":"SG" "region":"SG"'}:{error});
+    assert.equal(r.output.content,'TO',service);assert.equal(r.requests.length,1,service);
+  }
+  // 其它错误仍会尝试第二个入口。
+  const tiktok=await tile('tiktok',o=>o.url.endsWith('/explore')?{error:'connection reset'}:{body:'"region":"SG"'});
+  assert.equal(tiktok.output.content,'SG');assert.equal(tiktok.requests.length,2);
 });
 test('Meta AI shows legal redirect region and tolerates a failed optional lookup',async()=>{
   for(const legal of [{url:'https://www.meta.com/sg/legal/',body:'Legal'},
@@ -2649,6 +2974,7 @@ test('Stash uses preferred IPPure geography for the local IP only when the respo
   for(const outIP of [localIP,'198.51.100.10']) {
     const r=await ipPanel({localIP,outIP,argument:'tile=summary&mode=home&remote_geoapi=ippure',
       ippureData:{ip:outIP,countryCode:'US',city:'Pure City',asOrganization:'Pure ISP'},intercept(o,cb){
+        if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:localIP,country:'美国'}}));return true;}
         if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},'{"country_code":"US"}');return true;}
         if(o.url.includes('ipinfo.io')){cb('timeout',null,null);return true;}
       }});
@@ -2666,6 +2992,7 @@ test('Stash standalone local geography accepts only the matching direct IPPure p
   const localIP='203.0.113.2';
   for(const probeIP of [localIP,'2001:db8::9']) {
     const r=await ipPanel({localIP,argument:'tile=local&mode=home&remote_geoapi=ippure&proxy=UserProxy',intercept(o,cb){
+      if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:localIP,country:'美国'}}));return true;}
       if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},'{"country_code":"US"}');return true;}
       if(o.url==='https://my.ippure.com/v1/info'){
         cb(null,{status:200},JSON.stringify({ip:probeIP,countryCode:'US',city:'Direct Pure City',asOrganization:'Direct Pure ISP'}));return true;
@@ -2932,7 +3259,8 @@ test('Geography deadlines advance the exit chain and ignore late responses in bo
       if(o.url.includes('ipinfo'))return true;
       if(o.url.includes('geolite.info')) {cb(null,{status:200},JSON.stringify({country:{iso_code:'US',names:{en:'US'}},city:{names:{en:'Final City'}}}));return true;}
     }});
-    assert.equal(r.elapsed,5000);assert.match(r.output.content,client==='surge'?/Final City/:/Probe City/);
+    // Surge 的 ipinfo 只等 2.5 秒，轮到它时已放弃；Stash 仍等满 5 秒。
+    assert.equal(r.elapsed,client==='surge'?4000:5000);assert.match(r.output.content,client==='surge'?/Final City/:/Probe City/);
     assert.doesNotMatch(r.output.content,/Late City|API 请求超时/);
     assert.deepEqual(r.logs.filter(line=>line.startsWith('出口地区：尝试 ')).map(line=>line.split(' ').at(-1)),client==='surge'?['ipapi-zh','ipapi','ipinfo','maxmind']:['ipapi-zh','ipapi','ipinfo']);
   }
@@ -3478,7 +3806,8 @@ test('Stash Windows uses integer native timeouts and preserves millisecond JS de
   assert.match(r.output.content,/本机累计流量/);
   const slow=await ipPanel({system:'Windows',virtualTimers:true,argument:'tile=summary',
     intercept:o=>o.url.includes('edns.')||o.url.includes('api.ip.sb/geoip/')});
-  assert.equal(slow.elapsed,2500);
+  // 直连探针已判定中国大陆，不再等 ip.sb；剩下 DNS 的 1.5 秒脚本期限（原生超时为 2 秒）。
+  assert.equal(slow.elapsed,1500);
   assert.match(slow.output.content,/DNS 解析器：查询失败/);
 });
 
@@ -3553,9 +3882,9 @@ test('Rate limited probes stop without retrying or parsing denial text',async()=
   }
 });
 test('Netflix malformed price tables cannot replace usable data or extend its TTL',async()=>{
-  const key='stash_media_check_nf_prices_v1';
+  const key='stash_media_check_nf_prices_v2';
   const row={country_code:'HK',currency:'HKD',plans:[{name:'premium',price:118}]};
-  const old=JSON.stringify({ts:1,body:JSON.stringify([row])}),store=new Map([[key,old]]);
+  const old=JSON.stringify({ts:1,prices:{HK:'118 HKD'}}),store=new Map([[key,old]]);
   for(const prices of [[],{},[null],[row,null],[row,{...row,currency:'TWD'}],[{...row,country_code:['HK']}],[{...row,currency:''}],[{...row,plans:[{name:'premium',price:null}]}]]) {
     const r=await tile('netflix',o=>o.url.includes('latest.json')?{body:prices}:
       {body:'<title>Watch Example | Netflix</title> "id":"hk","countryName":"Hong Kong"'},{store,argument:'nfprice=true'});
@@ -3591,8 +3920,8 @@ test('Stash iOS stops at a rate-limited Gemini page even with a key and anonymou
 });
 test('Netflix refresh repairs a fresh but invalid cache and reuses good prices on both clients',async()=>{
   for(const client of ['stash','surge']){
-    const key=client==='stash'?'stash_media_check_nf_prices_v1':'media_check_nf_prices';
-    const store=new Map([[key,JSON.stringify({ts:100,body:'[]'})]]);
+    const key=client==='stash'?'stash_media_check_nf_prices_v2':'media_check_nf_prices_v2';
+    const store=new Map([[key,JSON.stringify({ts:100,prices:{}})]]);
     const response=o=>o.url.includes('latest.json')?{body:[{country_code:'HK',currency:'HKD',plans:[{name:'premium',price:118}]}]}:
       o.url.includes('netflix.com')?{body:'<title>Watch Example</title> "id":"hk","countryName":"Hong Kong"'}:{status:503};
     for(const time of [101,102]){
@@ -3622,4 +3951,244 @@ test('Gemini anonymous reply rate limiting cannot turn an inconclusive homepage 
   const r=await tile('gemini',o=>o.url.includes('/_/')?{status:429,body:'too many requests'}:{body:'unrecognized home'},
     {environment:stashIOS});
   assert.equal(r.output.content,'ER');
+});
+
+// ---- ip-security 6.5.17 ----
+test('Surge event delay accepts zero, is clamped and stays outside the probe budget',async()=>{
+  const run=(delay,extra={})=>ipPanel({client:'surge',virtualTimers:true,argument:'TYPE=EVENT&event_delay='+delay,...extra});
+  const zero=await run('0');
+  assert.equal(zero.elapsed,0);assert.equal(zero.notifications.length,1);
+  assert.ok(!zero.logs.some(line=>line.includes('等待网络稳定')));
+  assert.ok(zero.timerEvents.some(e=>e.delay===10000));
+  for(const [value,seconds] of [['abc',2],['-1',2],['',2],['null',2],['0.5',0.5],['3',3],['15',15],['999',15]]) {
+    const r=await run(value);
+    assert.equal(r.elapsed,seconds*1000,value);assert.equal(r.notifications.length,1,value);
+    // The watchdog starts after the delay and always ends before the module's 30 second event timeout.
+    assert.ok(r.timerEvents.some(e=>e.at===100000000&&e.delay===seconds*1000+10000),value);
+    assert.ok(r.timerEvents.every(e=>e.at+e.delay-100000000<30000),value);
+  }
+  // A long delay followed by slow probes used to run past the deadline that started at script load.
+  const slow=await run('12',{intercept(o,cb,{schedule}){
+    if(o.url==='https://1.1.1.1/cdn-cgi/trace'){schedule(()=>cb(null,{status:200},'ip=198.51.100.10\nloc=SG'),3000);return true;}
+  }});
+  assert.equal(slow.elapsed,15000);assert.equal(JSON.stringify(slow.output),'{}');
+  assert.equal(slow.notifications.length,1);assert.match(slow.notifications[0][1],/198\.51\.100\.10/);
+  assert.equal(JSON.parse(slow.store.get('lastNetworkInfoEvent')).complete,true);
+});
+
+test('Surge panel joins a slow IPv6 probe at the end while events still compare it',async()=>{
+  const v6=o=>/2606:4700|api-ipv6/.test(o.url);
+  const metadata=r=>r.requestEvents.filter(e=>/ip-api\.com|ipinfo|proxycheck|ippure|edns\./.test(e.url));
+  const hung=await ipPanel({client:'surge',virtualTimers:true,intercept:v6});
+  assert.ok(metadata(hung).length>=5);assert.ok(metadata(hung).every(e=>e.at===100000000));
+  assert.equal(hung.elapsed,3000);
+  assert.match(hung.output.content,/出口 IP：198\.51\.100\.10/);assert.doesNotMatch(hung.output.content,/出口 IP⁶/);
+  const late=(cb,schedule)=>schedule(()=>cb(null,{status:200},'ip=2001:db8::10\nloc=SG'),1000);
+  const panel=await ipPanel({client:'surge',virtualTimers:true,intercept(o,cb,{schedule}){
+    if(o.url.includes('2606:4700')){late(cb,schedule);return true;}
+  }});
+  assert.ok(metadata(panel).every(e=>e.at===100000000));assert.equal(panel.elapsed,1000);
+  assert.match(panel.output.content,/出口 IP⁴：198\.51\.100\.10\n出口 IP⁶：2001:db8::10/);
+  assert.ok(panel.logs.some(line=>line.includes('IPv6=2001:db8::10')));
+  // Events need the IPv6 address before deciding whether the network changed.
+  const store=new Map();
+  const event=await ipPanel({client:'surge',virtualTimers:true,store,argument:'TYPE=EVENT&event_delay=0',intercept(o,cb,{schedule}){
+    if(o.url.includes('2606:4700')){late(cb,schedule);return true;}
+  }});
+  assert.ok(metadata(event).every(e=>e.at===100001000));
+  assert.equal(JSON.parse(store.get('lastNetworkInfoEvent')).outIPv6,'2001:db8::10');
+  assert.equal(JSON.parse(store.get('ipSecurityLastNotified')).outIPv6,'2001:db8::10');
+});
+
+test('Surge optional ipinfo and ip.sb enrichments cannot hold a settled panel',async()=>{
+  // ipinfo only adds the ISP name and rDNS once ip-api has answered.
+  const info=await ipPanel({client:'surge',virtualTimers:true,intercept:o=>o.url.includes('ipinfo.io')});
+  assert.equal(info.elapsed,2500);assert.match(info.output.content,/台北市[\s\S]*Example Telecom/);
+  // A mainland answer from the direct probe needs neither the ip.sb verdict nor its country code.
+  const mainland=await ipPanel({client:'surge',virtualTimers:true,intercept:o=>o.url.includes('api.ip.sb/geoip/')});
+  assert.equal(mainland.elapsed,0);assert.match(mainland.output.content,/本地 IP：203\.0\.113\.2\n地区：🇨🇳 深圳, 广东, 中国\n运营商：中国电信/);
+  assert.ok(mainland.logs.includes('本地地区：采用 bilibili'));
+  // Without mainland evidence ip.sb still decides, within its 2.5 second cap, for automatic and explicit sources.
+  for(const source of ['auto','bilibili']) {
+    const foreign=await ipPanel({client:'surge',virtualTimers:true,argument:'local_geoapi='+source,intercept(o,cb,{schedule}){
+      if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:'203.0.113.2',country:'新加坡',isp:'Singtel'}}));return true;}
+      if(o.url.includes('api.ip.sb/geoip/')){schedule(()=>cb(null,{status:200},JSON.stringify({country_code:'SG',country:'Singapore'})),2000);return true;}
+    }});
+    assert.equal(foreign.elapsed,2000,source);
+    // Automatic mode then follows the exit sources for the local IP; an explicit source takes the ip.sb country code.
+    assert.equal(foreign.requests.some(o=>o.url==='https://ipinfo.io/203.0.113.2/json'),source==='auto',source);
+    if(source!=='auto')assert.match(foreign.output.content.split('\n\n')[2],/🇸🇬/,source);
+    const silent=await ipPanel({client:'surge',virtualTimers:true,argument:'local_geoapi='+source,intercept(o,cb){
+      if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:'203.0.113.2',country:'新加坡',isp:'Singtel'}}));return true;}
+      return o.url.includes('api.ip.sb/geoip/');
+    }});
+    assert.equal(silent.elapsed,2500,source);assert.match(silent.output.content,/本地 IP：203\.0\.113\.2/,source);
+  }
+});
+
+test('Surge mask toggle follows $trigger and keeps the interval heuristic only as a fallback',async()=>{
+  const masked=/出口 IP：198\.\*\*\*\.\*\*\*\.10/, plain=/出口 IP：198\.51\.100\.10/;
+  const store=new Map(), run=(trigger,extra={})=>ipPanel({client:'surge',argument:'mask_ip=0',store,trigger,...extra});
+  // A tap toggles even on the first run and regardless of the time since the last refresh.
+  assert.match((await run('button')).output.content,masked);
+  assert.equal(store.get('ipMaskToggle'),'{"base":0,"mode":1}');
+  for(const trigger of ['auto-interval','auto-interval','other'])assert.match((await run(trigger)).output.content,masked,trigger);
+  assert.match((await run('button')).output.content,plain);
+  assert.equal(store.get('ipMaskToggle'),'{"base":0,"mode":0}');
+  assert.match((await run('auto-interval')).output.content,plain);
+  assert.equal(store.has('ipLastRunTime'),false);
+  // No $trigger: a refresh off the panel_interval grid is a tap, one on the grid is automatic.
+  const legacy=new Map(), at=(seconds,argument='mask_ip=0')=>ipPanel({client:'surge',argument,store:legacy,now:(100000+seconds)*1000});
+  assert.match((await at(0)).output.content,plain);
+  assert.match((await at(250)).output.content,masked);
+  assert.match((await at(850)).output.content,masked);
+  assert.match((await at(900)).output.content,plain);
+  assert.match((await at(900+120,'mask_ip=0&panel_interval=120')).output.content,plain);
+  assert.equal(legacy.get('ipLastRunTime'),String(100000+1020));
+});
+
+test('Surge stored mask toggle is bound to the mask_ip value it was made under',async()=>{
+  const masked=/出口 IP：198\.\*\*\*\.\*\*\*\.10/, plain=/出口 IP：198\.51\.100\.10/;
+  const store=new Map([['ipMaskToggle','{"base":1,"mode":0}']]);
+  const run=(mask,trigger='auto-interval',extra='')=>ipPanel({client:'surge',argument:'mask_ip='+mask+extra,store,trigger});
+  assert.match((await run(1)).output.content,plain);
+  assert.equal(store.get('ipMaskToggle'),'{"base":1,"mode":0}');
+  // Changing the argument drops the old toggle, including after switching back.
+  assert.match((await run(0)).output.content,plain);
+  assert.equal(store.get('ipMaskToggle'),'{"base":0,"mode":0}');
+  assert.match((await run(1)).output.content,masked);
+  assert.equal(store.get('ipMaskToggle'),'{"base":1,"mode":1}');
+  assert.match((await run(1,'button')).output.content,plain);
+  assert.match((await run(0)).output.content,plain);
+  // mask_ip=2 and events neither toggle nor rewrite the stored state.
+  store.set('ipMaskToggle','{"base":0,"mode":1}');
+  assert.match((await run(2,'button')).output.content,/出口 IP：\[IP 已隐藏\]/);
+  await ipPanel({client:'surge',argument:'TYPE=EVENT&event_delay=0&mask_ip=1',store});
+  assert.equal(store.get('ipMaskToggle'),'{"base":0,"mode":1}');
+  // The legacy plain integer is honoured once and rewritten with the current base.
+  for(const [value,expected] of [['1',masked],['0',plain]]) {
+    store.set('ipMaskToggle',value);
+    assert.match((await run(0)).output.content,expected);
+    assert.equal(store.get('ipMaskToggle'),`{"base":0,"mode":${value}}`);
+  }
+  for(const broken of ['{bad','{"base":0,"mode":7}','[]','2']) {
+    store.set('ipMaskToggle',broken);
+    assert.match((await run(0)).output.content,plain,broken);
+  }
+});
+
+test('Surge keeps risk and type caches for several exits so A → B → A reuses both',async()=>{
+  const store=new Map(), A='198.51.100.10', B='198.51.100.20';
+  const paid=r=>r.requests.filter(o=>/proxycheck|ippure|scamalytics|ipqualityscore/.test(o.url)).length;
+  const run=(outIP,extra={})=>ipPanel({client:'surge',store,outIP,...extra});
+  assert.ok(paid(await run(A))>0);assert.ok(paid(await run(B))>0);
+  for(const ip of [A,B,A]) {
+    const r=await run(ip);
+    assert.equal(paid(r),0,ip);assert.match(r.output.content,/IP 风控值：12% 极度纯净 \(ProxyCheck\)/);
+    assert.match(r.output.content,/IP 类型：住宅 IP \| 原生 IP/);
+    assert.ok(r.logs.some(line=>line.startsWith('风险评分命中缓存'))&&r.logs.some(line=>line.startsWith('IP 类型命中缓存')));
+  }
+  for(const key of ['riskScoreCache','ipTypeCache'])assert.deepEqual(Object.keys(JSON.parse(store.get(key))).sort(),[A,B]);
+  // Entries stay per IP: another source or an unknown result for B leaves A untouched.
+  assert.ok(paid(await run(B,{argument:'risk_api=scamalytics'}))>0);
+  assert.equal(paid(await run(A)),0);
+  // Expired and surplus entries are pruned, newest kept.
+  const old=JSON.parse(store.get('riskScoreCache'));
+  old['203.0.113.99']={...old[A],ts:old[A].ts-90000};
+  store.set('riskScoreCache',JSON.stringify(old));
+  for(let i=0;i<14;i++)await run('198.51.100.'+(100+i));
+  for(const key of ['riskScoreCache','ipTypeCache']) {
+    const ips=Object.keys(JSON.parse(store.get(key)));
+    assert.equal(ips.length,12,key);assert.ok(ips.includes('198.51.100.113')&&!ips.includes(A)&&!ips.includes('203.0.113.99'),key);
+  }
+  // A legacy single-IP value is still read, then replaced by the keyed form on the next write.
+  const ts=Math.floor(Date.now()/1000)-60;
+  const legacy=new Map([['riskScoreCache',JSON.stringify({ip:A,score:33,source:'ProxyCheck',api:'',hasKey:false,ts})],
+    ['ipTypeCache',JSON.stringify({version:2,ip:A,ipType:'机房 IP',ipSrc:'广播 IP',ts})]]);
+  const reused=await ipPanel({client:'surge',store:legacy,outIP:A});
+  assert.equal(paid(reused),0);assert.match(reused.output.content,/33% 一般[\s\S]*机房 IP \| 广播 IP/);
+  await ipPanel({client:'surge',store:legacy,outIP:B});
+  assert.equal(surgeCached(legacy,'riskScoreCache',A).score,33);assert.equal(surgeCached(legacy,'riskScoreCache',B).score,12);
+  assert.equal(paid(await ipPanel({client:'surge',store:legacy,outIP:A})),0);
+});
+
+test('Surge run already answered by the watchdog saves neither the mask toggle nor the run time',async()=>{
+  for(const trigger of ['button',undefined]) {
+    const store=new Map(trigger?[]:[['ipLastRunTime','1']]);
+    let watchdog, fired=false;
+    const r=await ipPanel({client:'surge',virtualTimers:true,store,trigger,argument:'mask_ip=0',
+      onSchedule(fn,ms){if(ms===10000&&!watchdog)watchdog=fn;},
+      intercept(o){if(o.url.includes('ip-api.com/json')&&!fired){fired=true;watchdog();}}});
+    assert.ok(fired);assert.equal(r.output.title,'检测超时');
+    assert.equal(store.has('ipMaskToggle'),false,String(trigger));
+    if(!trigger)assert.equal(store.get('ipLastRunTime'),'1');
+    // The same run without the early watchdog does save the toggle.
+    const ok=await ipPanel({client:'surge',virtualTimers:true,store,trigger,argument:'mask_ip=0'});
+    assert.match(ok.output.content,/出口 IP：198\.\*\*\*\.\*\*\*\.10/);
+    assert.equal(store.get('ipMaskToggle'),'{"base":0,"mode":1}');
+  }
+});
+
+test('Stash shared IP logs are buffered into one write per run and recover from a corrupt queue',async()=>{
+  class CountingStore extends Map {
+    writes=[];
+    set(key,value){this.writes.push(key);return super.set(key,value);}
+  }
+  const key='stash_ip_security_log_v1:', argument=tile=>`tile=${tile}&mode=collapsed&notify=false&log=shared`;
+  const store=new CountingStore();
+  const r=await ipPanel({argument:argument('local'),store,timers:true});
+  assert.equal(r.logs.length,0);assert.ok(r.output.content);
+  assert.equal(store.writes.filter(k=>k===key+'local').length,1);
+  const entries=JSON.parse(store.get(key+'local'));
+  assert.ok(entries.length>3);assert.equal(new Set(entries.map(e=>e.id)).size,entries.length);
+  assert.deepEqual(entries.map(e=>e.id),entries.map(e=>e.id).sort());
+  assert.ok(entries.every(e=>Object.keys(e).join()==='id,time,text'));
+  assert.match(entries[0].text,/^触发类型/);
+  // A second run appends to the same queue, again with a single write.
+  await ipPanel({argument:argument('local'),store,timers:true});
+  assert.equal(store.writes.filter(k=>k===key+'local').length,2);
+  assert.equal(JSON.parse(store.get(key+'local')).length,entries.length*2);
+  // A run that only ends at the script deadline still flushes what it logged.
+  const hung=await ipPanel({argument:argument('risk'),store,virtualTimers:true,intercept:o=>o.url.includes('ippure')});
+  assert.match(hung.output.content,/风险评分检测失败/);
+  assert.equal(store.writes.filter(k=>k===key+'risk').length,1);
+  assert.ok(JSON.parse(store.get(key+'risk')).some(e=>e.text.includes('脚本等待期限已到')));
+  // Runtimes without JS timers have no watchdog, so every line is still persisted as it is logged.
+  const plain=new CountingStore();
+  await ipPanel({argument:argument('local'),store:plain});
+  assert.equal(plain.writes.filter(k=>k===key+'local').length,JSON.parse(plain.get(key+'local')).length);
+  // Write failures fall back to native logging for the whole buffer.
+  const failed=await ipPanel({argument:argument('local'),storageThrows:true,timers:true});
+  assert.ok(failed.output.content);assert.equal(failed.logs.length,entries.length);
+  // Invalid JSON in a queue is replaced by the next flush instead of disabling shared logs for that card.
+  for(const timers of [true,false]) {
+    const broken=new Map([[key+'local','{broken']]);
+    const idle=await ipPanel({argument:'task=logs',store:broken});
+    assert.equal(JSON.stringify(idle.output),'{}');assert.equal(idle.logs.length,0);
+    const next=await ipPanel({argument:argument('local'),store:broken,timers});
+    assert.equal(next.logs.length,0);
+    assert.equal(JSON.parse(broken.get(key+'local')).length,entries.length);
+    const collected=await ipPanel({argument:'task=logs',store:broken});
+    assert.equal(collected.logs.length,entries.length);assert.ok(collected.logs.every(line=>line.includes('[local]')));
+  }
+});
+
+test('Surge entrance address parsing handles IPv6 and drops values that are not IPs',async()=>{
+  for(const [remoteAddress,expected] of [
+    ['192.0.2.1:443 (Proxy)','192.0.2.1'],['192.0.2.1 (Proxy)','192.0.2.1'],
+    ['[2001:db8::1]:443 (Proxy)','2001:db8::1'],['[2001:DB8::1] (Proxy)','2001:db8::1'],
+    ['2001:db8::1 (Proxy)','2001:db8::1'],['2001:db8:0:0:0:0:0:1:443 (Proxy)','2001:db8:0:0:0:0:0:1'],
+    ['proxy.example.com:443 (Proxy)',null],['[not-an-ip]:443 (Proxy)',null],['999.0.2.1:443 (Proxy)',null],[' (Proxy)',null]
+  ]) {
+    const r=await ipPanel({client:'surge',recentRequests:[{URL:'https://1.1.1.1/cdn-cgi/trace',policyName:'Test Proxy',remoteAddress}]});
+    assert.equal(r.output.title,'代理策略：Test Proxy',remoteAddress);
+    const lookups=r.requests.filter(o=>/ip-api\.com\/json\/|ipinfo\.io\//.test(o.url)&&!/198\.51\.100\.10|203\.0\.113\.2/.test(o.url));
+    if(expected) {
+      assert.ok(r.output.content.includes('入口 IP：'+expected+'\n'),remoteAddress);
+      assert.deepEqual(lookups.map(o=>o.url.match(/(?:json|ipinfo\.io)\/([^/?]+)/)[1]),[expected,expected],remoteAddress);
+    } else {
+      assert.doesNotMatch(r.output.content,/入口 IP/,remoteAddress);assert.equal(lookups.length,0,remoteAddress);
+      assert.ok(r.logs.some(line=>line.includes('入口地址无法识别')),remoteAddress);
+    }
+  }
 });

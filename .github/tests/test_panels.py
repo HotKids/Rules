@@ -291,6 +291,20 @@ class TileConfigurationTests(unittest.TestCase):
             self.assertEqual(urlsplit(provider['url']).query, '')
             self.assertTrue(urlsplit(provider['url']).path.endswith('/Surge/Module/Scripts/media-check.js'))
 
+    def test_ip_surge_module_takes_refresh_interval_and_event_budget_from_its_arguments(self):
+        source = (PANELS / 'ip-security-panel.sgmodule').read_text()
+        panel = next(line for line in source.splitlines() if line.startswith('ip-security-panel = script-name='))
+        self.assertEqual(panel.partition('update-interval=')[2], '{{{panel_interval}}}')
+        script = (ROOT / 'Surge/Module/Scripts/ip-security.js').read_text()
+        max_delay = int(re.search(r'maxEventDelay: (\d+)', script).group(1))
+        budget = int(re.search(r'timeout: isStash \? \d+ : (\d+)', script).group(1)) / 1000
+        timeouts = {name: int(value) for name, value in
+                    re.findall(r'(?m)^ip-security-(panel|event) = type=.*?,timeout=(\d+),', source)}
+        # 看门狗须先于 Surge 的脚本超时；事件脚本另需容纳最长的 event_delay。
+        self.assertGreater(timeouts['panel'], budget)
+        self.assertGreater(timeouts['event'], max_delay + budget)
+        self.assertIn(f'可填 0–{max_delay}', source)
+
     def test_ip_notification_context_is_separate_from_tiles(self):
         config = yaml.safe_load((PANELS / 'ip-security-panel.stoverride').read_text())
         self.assertEqual([parse_qs(t['argument'])['tile'][0] for t in config['tiles']],

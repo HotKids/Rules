@@ -28,6 +28,11 @@ function done(o) {
   $done(o);
 }
 
+// 看门狗 9 秒输出；单个机场的 HEAD + GET 回退合计须在此之前结束（$httpClient 的 timeout 单位为秒）
+const WATCHDOG_MS = 9000;
+const REQUEST_BUDGET_MS = 8500;
+const HEAD_TIMEOUT_MS = 4000;
+
 (async () => {
   const args = getArgs();
   const title = args.title || "机场流量信息";
@@ -67,65 +72,73 @@ function done(o) {
       "icon-color": color
     });
   };
-  setTimeout(finish, 9000);
+  setTimeout(finish, WATCHDOG_MS);
 
   // 并发请求所有机场
   await Promise.all(entries.map((entry, i) =>
-    fetchAirportInfo(entry, expireMap, resetMap).then(r => { results[i] = r; })
+    fetchAirportInfo(entry, expireMap, resetMap)
+      .catch(() => buildErrorBlock(entry.name))
+      .then(r => { results[i] = r; })
   ));
   finish();
-})();
+})().catch(err => {
+  // 任何未预期异常都输出面板，避免空白等到脚本超时
+  done({
+    title: "机场流量信息",
+    content: `脚本异常：${err && err.message ? err.message : err}`,
+    icon: "antenna.radiowaves.left.and.right",
+    "icon-color": "#FA8072"
+  });
+});
 
 // ========================================
 // 核心函数
 // ========================================
 
 /**
+ * 请求订阅并取出 subscription-userinfo 响应头
+ * 只需要响应头：先发 HEAD 省去整份订阅的下载；机场不支持 HEAD 或不带该头时回退 GET
+ */
+function requestUserInfo(url, method, timeoutMs) {
+  return new Promise((resolve) => {
+    const seconds = Math.floor(timeoutMs / 1000);
+    if (seconds < 1) return resolve("");
+    try {
+      $httpClient[method](
+        { url, headers: { "User-Agent": "Quantumult%20X" }, timeout: seconds },
+        (error, response) => {
+          if (error || !response || response.status !== 200) return resolve("");
+          // 查找订阅信息头(不区分大小写)
+          const headers = response.headers || {};
+          const headerKey = Object.keys(headers).find(
+            key => key.toLowerCase() === "subscription-userinfo"
+          );
+          resolve(headerKey ? String(headers[headerKey] || "") : "");
+        }
+      );
+    } catch (e) {
+      resolve("");
+    }
+  });
+}
+
+/**
  * 获取单个机场的流量信息
  */
-function fetchAirportInfo(entry, expireMap, resetMap) {
-  return new Promise((resolve) => {
-    const name = entry.name;
-    const expire = expireMap[name] !== undefined ? expireMap[name] : (expireMap.default || "");
-    const resetDay = resetMap[name] !== undefined ? resetMap[name] : (resetMap.default || "");
+async function fetchAirportInfo(entry, expireMap, resetMap) {
+  const name = entry.name;
+  const expire = expireMap[name] !== undefined ? expireMap[name] : (expireMap.default || "");
+  const resetDay = resetMap[name] !== undefined ? resetMap[name] : (resetMap.default || "");
+  const deadline = Date.now() + REQUEST_BUDGET_MS;
 
-    // 发起请求
-    $httpClient.get(
-      {
-        url: entry.url,
-        headers: { "User-Agent": "Quantumult%20X" },
-        timeout: 10000
-      },
-      (error, response) => {
-        // 错误处理
-        if (error || !response || response.status !== 200) {
-          resolve(buildErrorBlock(name));
-          return;
-        }
+  let info = parseUserInfo(await requestUserInfo(entry.url, "head", HEAD_TIMEOUT_MS));
+  if (!info || info.total === 0) {
+    info = parseUserInfo(await requestUserInfo(entry.url, "get", deadline - Date.now()));
+  }
+  if (!info || info.total === 0) return buildErrorBlock(name);
 
-        // 查找订阅信息头(不区分大小写)
-        const headers = response.headers || {};
-        const headerKey = Object.keys(headers).find(
-          key => key.toLowerCase() === "subscription-userinfo"
-        );
-
-        if (!headerKey || !headers[headerKey]) {
-          resolve(buildErrorBlock(name));
-          return;
-        }
-
-        // 解析流量信息
-        const info = parseUserInfo(headers[headerKey]);
-        if (!info || info.total === 0) {
-          resolve(buildErrorBlock(name));
-          return;
-        }
-
-        // 构建显示内容
-        resolve(buildDisplayContent(name, info, expire, resetDay));
-      }
-    );
-  });
+  // 构建显示内容
+  return buildDisplayContent(name, info, expire, resetDay);
 }
 
 /**
@@ -150,7 +163,7 @@ function buildDisplayContent(name, info, expire, resetDay) {
   if (expireTs > 0) {
     const expireDate = formatDate(expireTs * 1000);
     const daysLeft = calcDaysRemaining(expireTs);
-    const status = daysLeft >= 0 ? `剩 ${daysLeft} 天` : "已过期";
+    const status = daysLeft < 0 ? "已过期" : daysLeft === 0 ? "今日到期" : `剩 ${daysLeft} 天`;
     result += `\n到期：${expireDate}（${status}）`;
   }
 
@@ -165,13 +178,17 @@ function buildDisplayContent(name, info, expire, resetDay) {
  * 解析 URL 参数并 decode
  */
 function getArgs() {
-  if (!$argument) return {};
-  return Object.fromEntries(
-    $argument
-      .split("&")
-      .map(item => item.split("="))
-      .map(([k, v]) => [k, decodeURIComponent(v || "")])
-  );
+  const obj = {};
+  if (typeof $argument !== "string" || !$argument) return obj;
+  $argument.split("&").forEach(item => {
+    const at = item.indexOf("=");
+    const k = (at < 0 ? item : item.slice(0, at)).trim();
+    const v = at < 0 ? "" : item.slice(at + 1);
+    if (!k) return;
+    // 逐项解码：单个参数含非法 % 序列（如标题「100%」）时保留原文，不影响其余参数
+    try { obj[k] = decodeURIComponent(v); } catch (e) { obj[k] = v; }
+  });
+  return obj;
 }
 
 /**
@@ -289,12 +306,16 @@ function getRemainingDays(resetDay) {
 }
 
 /**
- * 计算剩余天数
+ * 计算剩余天数（向上取整，与 komari-traffic 一致）
+ * 到期日当天（手动填写的日期按当日 00:00 计）返回 0 → 显示「今日到期」，次日起为负 → 「已过期」
  */
 function calcDaysRemaining(ts) {
-  const now = new Date();
   const end = new Date(ts * 1000);
-  return Math.floor((end - now) / 86400000);
+  const days = Math.ceil((end - Date.now()) / 86400000);
+  if (days !== 0) return days;
+  // 带具体时刻且已过的时间戳算已过期；仅日期（当日 00:00）或尚未到点的算今日到期
+  const dateOnly = end.getHours() === 0 && end.getMinutes() === 0 && end.getSeconds() === 0;
+  return end < Date.now() && !dateOnly ? -1 : 0;
 }
 
 // ========================================

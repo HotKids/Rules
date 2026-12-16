@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from _common import write_if_changed
 from module_convert import module_targets, parse_module, _options
 from qx_convert import convert_qx_module, is_qx_module
-from qx_compat import can_use_upstream, requires_binary_body
+from qx_compat import can_use_upstream, may_read_request_body, requires_binary_body
 
 
 OWNERS_FILE = ".github/scripts/qx-scripts-owned.json"
@@ -61,7 +61,47 @@ def _owned_content(path, digest):
             and content.startswith((GENERATED_HEADER + "\n").encode("utf-8")))
 
 
-def _bundle_script(routes, bodies, runtime):
+# Route selection shared with loon_scripts.py: the script label first, then one
+# unambiguous URL pattern for the execution stage. Leaves `route` and the
+# `failed(error)` reporter in scope.
+DISPATCH_ROUTE = """const label = native.script && native.script.name;
+let matches = typeof label === 'string' ? routes.filter(route => route.name === label) : [];
+if (matches.length === 0) {
+  const declared = native.script && native.script.type;
+  const stage = ['http-request', 'http-response', 'cron'].includes(declared) ? declared
+    : native.response ? 'http-response' : native.request ? 'http-request' : 'cron';
+  const url = native.request && native.request.url;
+  matches = routes.filter(route => {
+    if (stage === 'cron' || route.type !== stage || typeof url !== 'string') return false;
+    try {
+      // JavaScript has no inline (?i); converted patterns carry it as a prefix.
+      const insensitive = route.pattern.startsWith('(?i)');
+      const pattern = insensitive ? route.pattern.slice(4) : route.pattern;
+      return new RegExp(pattern, insensitive ? 'i' : '').test(url);
+    } catch (_) { return false; }
+  });
+  // Overlapping patterns for the same source and mode execute identical code.
+  matches = matches.filter((route, index, all) => all.findIndex(other =>
+    other.source === route.source && other.mode === route.mode) === index);
+}
+if (matches.length !== 1) return native.done({});
+const route = matches[0];
+// Only the error type is reported: messages can quote request or response data.
+const failed = error => {
+  try {
+    const name = error && typeof error.name === 'string' && /^[A-Za-z]{1,32}$/.test(error.name) ? error.name : 'Error';
+    console.log('Script adapter: upstream script threw ' + name + '; passing through');
+  } catch (_) {}
+};
+"""
+
+
+def _bundle_script(routes, bodies, runtime, context_urls=None):
+    """Bundle sources behind one dispatcher.
+
+    context_urls names the sources whose routes can use the request-context
+    store; None keeps it enabled for every route.
+    """
     urls = list(dict.fromkeys(route["url"] for route in routes))
     sources = []
     for url in urls:
@@ -72,29 +112,22 @@ def _bundle_script(routes, bodies, runtime):
                        + "\n// END UPSTREAM SOURCE\n}).call(this);\n}")
     table = [{"name": route["name"], "type": route["type"], "pattern": route.get("pattern"),
               "mode": route["mode"], "source": urls.index(route["url"]),
-              "namespace": "qx-" + _digest(route["url"])} for route in routes]
+              "namespace": "qx-" + _digest(route["url"]),
+              "context": context_urls is None or route["url"] in context_urls} for route in routes]
     return (GENERATED_HEADER + "\n(function (native) {\n" + runtime.rstrip() + "\n"
             + "const sources = [\n" + ",\n".join(sources) + "\n];\n"
             + "const routes = " + json.dumps(table, ensure_ascii=False) + ";\n"
-            + """const label = native.script && native.script.name;
-let matches = typeof label === 'string' ? routes.filter(route => route.name === label) : [];
-if (matches.length === 0) {
-  const declared = native.script && native.script.type;
-  const stage = ['http-request', 'http-response', 'cron'].includes(declared) ? declared
-    : native.response ? 'http-response' : native.request ? 'http-request' : 'cron';
-  const url = native.request && native.request.url;
-  matches = routes.filter(route => {
-    if (stage === 'cron' || route.type !== stage || typeof url !== 'string') return false;
-    try { return new RegExp(route.pattern).test(url); } catch (_) { return false; }
-  });
-  // Overlapping patterns for the same source and mode execute identical code.
-  matches = matches.filter((route, index, all) => all.findIndex(other =>
-    other.source === route.source && other.mode === route.mode) === index);
+            + DISPATCH_ROUTE
+            + """let bridge;
+try {
+  bridge = createQxRuntime(native, route.mode, route.namespace, {context: route.context});
+  return sources[route.source].call(this, bridge.request, bridge.response, bridge.prefs, bridge.notify, bridge.task, bridge.done);
+} catch (error) {
+  // A synchronous failure would leave the request waiting for the script
+  // timeout. Pass it through once; done() ignores an already completed script.
+  failed(error);
+  if (bridge) bridge.done({}); else native.done({});
 }
-if (matches.length !== 1) return native.done({});
-const route = matches[0];
-const bridge = createQxRuntime(native, route.mode, route.namespace);
-return sources[route.source].call(this, bridge.request, bridge.response, bridge.prefs, bridge.notify, bridge.task, bridge.done);
 })({
 """
             + "request: typeof $request === 'undefined' ? undefined : $request,\n"
@@ -238,7 +271,11 @@ def prepare_qx_modules(entries, prefetched, root, download_scripts):
             raise ValueError("QX script labels collide with native scripts in the same module")
         plans[target] = (source_plans, routes)
 
-    bodies, direct, binary = {}, set(), set()
+    bodies, direct, binary, bodiless = {}, set(), set(), set()
+    # A request context is written by request stages and read by response
+    # stages of the same source, in any bundle; byte bodies never enter it.
+    stages = {stage: {url for url, mode in references if mode in (stage, stage + "-body")}
+              for stage in ("request", "response")}
     if references:
         urls = list(dict.fromkeys(url for url, _mode in references))
         bodies = download_scripts(urls)
@@ -255,6 +292,8 @@ def prepare_qx_modules(entries, prefetched, root, download_scripts):
             _validate_script("(function () {\n" + body + "\n});\n", identifier)
             if requires_binary_body(body):
                 binary.add(url)
+            if not may_read_request_body(body):
+                bodiless.add(url)
             modes = {mode for ref, mode in references if ref == url}
             if all(can_use_upstream(body, mode) for mode in modes):
                 direct.add(url)
@@ -274,7 +313,8 @@ def prepare_qx_modules(entries, prefetched, root, download_scripts):
             identities[relative] = identity
             if runtime is None:
                 runtime = Path(__file__).with_name("qx-runtime.js").read_text(encoding="utf-8")
-            content = _bundle_script(adapted, bodies, runtime)
+            content = _bundle_script(adapted, bodies, runtime,
+                                     (stages["request"] & stages["response"]) - binary)
             if relative in scripts and scripts[relative] != content:
                 raise ValueError("QX module formats require conflicting bundles with the same basename")
             _validate_script(content, basename)
@@ -283,6 +323,7 @@ def prepare_qx_modules(entries, prefetched, root, download_scripts):
         for url, (title, start) in source_plans.items():
             converted[(target, url)] = convert_qx_module(
                 sources[url], script_prefix=title, script_start=start, binary_body_urls=binary,
+                bodiless_echo_urls=bodiless,
                 script_url=lambda original, _mode: original if original in direct else bundle_url)
     owners = _read_owners(root)
     batch = PreparedQxModules(root, entries, sources, converted, scripts, owners)

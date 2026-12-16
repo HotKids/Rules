@@ -300,3 +300,30 @@ def requires_binary_body(source: str) -> bool:
                     if key in {"{", "[", "("}: depth += 1
                     elif key in {"}", "]", ")"}: depth -= 1
     return False
+
+
+def may_read_request_body(source: str) -> bool:
+    """False only when a script provably never reads the request body.
+
+    Used to avoid buffering request bodies for mock (echo) routes. The proof
+    requires every `$request` to be followed by a plain property other than
+    `body`/`bodyBytes` (or to be a `typeof` operand or truthiness test), so the
+    object can never be aliased, destructured, enumerated or indexed. Dynamic global access and
+    unrecognized lexical forms count as a possible read.
+    """
+    tokens = _tokens(source)
+    if tokens is None or _DYNAMIC.search(source):
+        return True
+    for index, (kind, value) in enumerate(tokens):
+        if kind != "identifier" or value != "$request":
+            continue
+        if index and tokens[index - 1][1] in {".", "?."}:
+            return True
+        after = tokens[index + 1][1] if index + 1 < len(tokens) else None
+        # A typeof operand or a truthiness test never yields the object itself.
+        if index and tokens[index - 1][1] == "typeof" or after in {"&&", "?"}:
+            continue
+        if (index + 2 >= len(tokens) or tokens[index + 1][1] not in {".", "?."}
+                or tokens[index + 2][0] != "identifier" or tokens[index + 2][1] in {"body", "bodyBytes"}):
+            return True
+    return False
