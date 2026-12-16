@@ -1,4 +1,4 @@
-# Date: 2026-12-16 16:18:20
+# Date: 2026-12-16 16:37:31
 
 name: Stash
 desc: 自动生成（sync-config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf。
@@ -10,132 +10,132 @@ arguments:
   streaming:
     type: select
     title: 🎬 Streaming（streaming）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   cntv:
     type: select
     title: 📺 CNTV（cntv）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   apple:
     type: select
     title: 🍎 Apple（apple）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   google:
     type: select
     title: 🔍 Google（google）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   onedrive:
     type: select
     title: ☁️ OneDrive（onedrive）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   microsoft:
     type: select
     title: Ⓜ️ Microsoft（microsoft）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   telegram:
     type: select
     title: 📬 Telegram（telegram）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   aigc:
     type: select
     title: 🤖 AIGC（aigc）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   crypto:
     type: select
     title: 🪙 Crypto（crypto）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   finance:
     type: select
     title: 💳 Finance（finance）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   mail:
     type: select
     title: 📧 Mail（mail）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   speedtest:
     type: select
     title: ⏱️ Speedtest（speedtest）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: DOMAIN-KEYWORD,/disabled/
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'true'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
   adguard:
     type: select
     title: 🚧 AdGuard（adguard）
-    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
-    default: RULE-SET,
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理，策略组同时隐藏。
+    default: 'false'
     options:
-    - value: RULE-SET,
+    - value: 'false'
       label: 开启
-    - value: DOMAIN-KEYWORD,/disabled/
+    - value: 'true'
       label: 关闭
 
 # 通用设置
@@ -321,6 +321,7 @@ proxy-groups: #!replace
 
   # Streaming Global
   - name: "🎬 Streaming"
+    hidden: '${args.streaming}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Streaming.png
     proxies:
@@ -334,6 +335,7 @@ proxy-groups: #!replace
 
   # CNTV APAC
   - name: "📺 CNTV"
+    hidden: '${args.cntv}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/StreamingCN.png
     proxies:
@@ -344,6 +346,7 @@ proxy-groups: #!replace
   # Apple
   # > Apple Services
   - name: "🍎 Apple"
+    hidden: '${args.apple}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Apple.png
     proxies:
@@ -354,6 +357,7 @@ proxy-groups: #!replace
 
   # Google
   - name: "🔍 Google"
+    hidden: '${args.google}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Google.png
     proxies:
@@ -363,6 +367,7 @@ proxy-groups: #!replace
   # Microsoft
   # > OneDrive
   - name: "☁️ OneDrive"
+    hidden: '${args.onedrive}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/OneDrive.png
     proxies:
@@ -371,6 +376,7 @@ proxy-groups: #!replace
 
   # > Microsoft Services
   - name: "Ⓜ️ Microsoft"
+    hidden: '${args.microsoft}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Microsoft.png
     proxies:
@@ -379,6 +385,7 @@ proxy-groups: #!replace
 
   # Telegram
   - name: "📬 Telegram"
+    hidden: '${args.telegram}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png
     proxies:
@@ -388,6 +395,7 @@ proxy-groups: #!replace
 
   # AIGC
   - name: "🤖 AIGC"
+    hidden: '${args.aigc}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png
     proxies:
@@ -398,6 +406,7 @@ proxy-groups: #!replace
 
   # Crypto
   - name: "🪙 Crypto"
+    hidden: '${args.crypto}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Cryptocurrency_3.png
     proxies:
@@ -407,6 +416,7 @@ proxy-groups: #!replace
 
   # Finance
   - name: "💳 Finance"
+    hidden: '${args.finance}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Finance.png
     proxies:
@@ -416,6 +426,7 @@ proxy-groups: #!replace
 
   # Mail
   - name: "📧 Mail"
+    hidden: '${args.mail}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Email.png
     proxies:
@@ -424,6 +435,7 @@ proxy-groups: #!replace
 
   # Speedtest
   - name: "⏱️ Speedtest"
+    hidden: '${args.speedtest}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Speed.png
     include-all: true
@@ -433,6 +445,7 @@ proxy-groups: #!replace
 
   # Adblock
   - name: "🚧 AdGuard"
+    hidden: '${args.adguard}'
     type: select
     icon: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Color/Block.png
     proxies:
@@ -539,18 +552,32 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Phishing.mrs
     interval: 86400
 
-  Reject:
+  Reject-false:
     behavior: domain
     format: mrs
     path: ./Provider/RuleSet/Reject.mrs
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Reject.mrs
     interval: 86400
 
-  AdBlock:
+  Reject-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Reject.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  AdBlock-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/AdBlock.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Block.yaml
+    interval: 86400
+
+  AdBlock-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/AdBlock.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
     interval: 86400
 
   Bogus:
@@ -588,32 +615,60 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming_US.yaml
     interval: 86400
 
-  Streaming:
+  Streaming-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Streaming.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Streaming.yaml
     interval: 86400
 
-  CNTV:
+  Streaming-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Streaming.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  CNTV-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/CNTV.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/CNTV.yaml
     interval: 86400
 
-  Google AI Studio:
+  CNTV-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/CNTV.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Google AI Studio-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Google_AI_Studio.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Gemini.yaml
     interval: 86400
 
-  AIGC:
+  Google AI Studio-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Google AI Studio.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  AIGC-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/AIGC.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/GenAI.yaml
+    interval: 86400
+
+  AIGC-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/AIGC.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
     interval: 86400
 
   Apple CN:
@@ -623,67 +678,130 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Apple%20CN.yaml
     interval: 86400
 
-  Apple:
+  Apple-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Apple.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Apple.yaml
     interval: 86400
 
-  Google:
+  Apple-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Apple.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Google-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Google.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Google.yaml
     interval: 86400
 
-  OneDrive:
+  Google-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Google.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  OneDrive-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/OneDrive.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/OneDrive.yaml
     interval: 86400
 
-  Microsoft:
+  OneDrive-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/OneDrive.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Microsoft-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Microsoft.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Microsoft.yaml
     interval: 86400
 
-  Telegram:
+  Microsoft-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Microsoft.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Telegram-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Telegram.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Telegram.yaml
     interval: 86400
 
-  Crypto:
+  Telegram-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Telegram.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Crypto-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Crypto.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Crypto.yaml
     interval: 86400
 
-  Finance:
+  Crypto-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Crypto.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Finance-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Finance.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Finance.yaml
     interval: 86400
 
-  Spark:
+  Finance-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Finance.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Spark-false:
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Spark.yaml
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Spark.yaml
     interval: 86400
 
-  Speedtest:
+  Spark-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Spark.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    interval: 86400
+
+  Speedtest-false:
     behavior: domain
     format: mrs
     path: ./Provider/RuleSet/Speedtest.mrs
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Speedtest.mrs
+    interval: 86400
+
+  Speedtest-true:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Disabled/Speedtest.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
     interval: 86400
 
   Global:
@@ -730,8 +848,8 @@ rules: #!replace
   - RULE-SET,Phishing,📛 REJECT-DROP
 
   # Advertising 广告
-  - '${args.adguard}Reject,🚧 AdGuard'
-  - '${args.adguard}AdBlock,🚧 AdGuard'
+  - 'RULE-SET,Reject-${args.adguard},🚧 AdGuard'
+  - 'RULE-SET,AdBlock-${args.adguard},🚧 AdGuard'
 
   # Bogus IP NXDOMAIN 劫持/僵尸网络 C2
   - RULE-SET,Bogus,📛 REJECT-DROP,no-resolve
@@ -752,42 +870,42 @@ rules: #!replace
   - RULE-SET,Streaming_US,🇺🇸 America
 
   # > Streaming
-  - '${args.streaming}Streaming,🎬 Streaming'
+  - 'RULE-SET,Streaming-${args.streaming},🎬 Streaming'
 
   # > CNTV（适用于 iQIYI Intl,WeTV,Bilibili 等大陆在港台东南亚提供服务的流媒体服务）
-  - '${args.cntv}CNTV,📺 CNTV'
+  - 'RULE-SET,CNTV-${args.cntv},📺 CNTV'
 
   # Global 全球代理规则
   # > AIGC
-  - '${args.google}Google AI Studio,🔍 Google'
-  - '${args.aigc}AIGC,🤖 AIGC'
+  - 'RULE-SET,Google AI Studio-${args.google},🔍 Google'
+  - 'RULE-SET,AIGC-${args.aigc},🤖 AIGC'
 
   # > Apple
   # >> Apple Services
   - RULE-SET,Apple CN,🔘 DIRECT
-  - '${args.apple}Apple,🍎 Apple'
+  - 'RULE-SET,Apple-${args.apple},🍎 Apple'
 
   # > Google
-  - '${args.google}Google,🔍 Google'
+  - 'RULE-SET,Google-${args.google},🔍 Google'
 
   # > Microsoft
-  - '${args.onedrive}OneDrive,☁️ OneDrive'
-  - '${args.microsoft}Microsoft,Ⓜ️ Microsoft'
+  - 'RULE-SET,OneDrive-${args.onedrive},☁️ OneDrive'
+  - 'RULE-SET,Microsoft-${args.microsoft},Ⓜ️ Microsoft'
 
   # > Telegram
-  - '${args.telegram}Telegram,📬 Telegram'
+  - 'RULE-SET,Telegram-${args.telegram},📬 Telegram'
 
   # > Crypto
-  - '${args.crypto}Crypto,🪙 Crypto'
+  - 'RULE-SET,Crypto-${args.crypto},🪙 Crypto'
 
   # > Finance
-  - '${args.finance}Finance,💳 Finance'
+  - 'RULE-SET,Finance-${args.finance},💳 Finance'
 
   # > Mail
-  - '${args.mail}Spark,📧 Mail'
+  - 'RULE-SET,Spark-${args.mail},📧 Mail'
 
   # > Speedtest
-  - '${args.speedtest}Speedtest,⏱️ Speedtest'
+  - 'RULE-SET,Speedtest-${args.speedtest},⏱️ Speedtest'
 
   # Global (DNS Cache Pollution) / (IP Blackhole) / (Region-Restricted Access Denied) / (Network Jitter)
   - RULE-SET,Global,🔰 Proxy

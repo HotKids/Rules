@@ -48,7 +48,6 @@ class StashGistTests(unittest.TestCase):
         self.assertEqual(renderer.render(self.base, yaml.safe_dump(source, allow_unicode=True)), text)
 
     def test_optional_routes_are_override_arguments_with_expected_defaults(self):
-        on, off = stash._STASH_ROUTE_ON, stash._STASH_ROUTE_OFF
         keys = ['streaming', 'cntv', 'apple', 'google', 'onedrive', 'microsoft', 'telegram',
                 'aigc', 'crypto', 'finance', 'mail', 'speedtest', 'adguard']
         for file, disabled in (('Stash', {'speedtest'}), ('MyStash', {'speedtest', 'telegram'})):
@@ -59,9 +58,8 @@ class StashGistTests(unittest.TestCase):
                 arguments = config['arguments']
                 self.assertEqual(list(arguments), keys)
                 names = {group['name'] for group in config['proxy-groups']}
-                hideable = {'telegram'} if file == 'MyStash' else set()
                 for key, spec in arguments.items():
-                    values = ['false', 'true'] if key in hideable else [on, off]
+                    values = ['false', 'true']
                     self.assertEqual(spec['type'], 'select')
                     self.assertEqual([option['label'] for option in spec['options']], ['开启', '关闭'])
                     self.assertEqual([option['value'] for option in spec['options']], values)
@@ -74,20 +72,22 @@ class StashGistTests(unittest.TestCase):
                     # 该组的规则全部受参数控制，其余策略组的规则不受影响
                     self.assertFalse([rule for rule in config['rules']
                                       if rule.endswith(',' + group) and marker not in rule])
-                telegram = next(g for g in config['proxy-groups'] if g['name'] == '📬 Telegram')
-                providers = config['rule-providers']
-                if hideable:
-                    # 试验性：同一参数既写入 hidden，又拼进规则集名称选择原规则集或占位规则集
-                    self.assertEqual(telegram['hidden'], '${args.telegram}')
-                    self.assertIn('RULE-SET,Telegram-${args.telegram},📬 Telegram', config['rules'])
-                    self.assertNotIn('Telegram', providers)
-                    self.assertTrue(providers['Telegram-false']['url'].endswith('/Clash/RuleSet/Telegram.yaml'))
-                    self.assertTrue(providers['Telegram-true']['url'].endswith('/Clash/Disabled.yaml'))
-                    disabled_set = yaml.safe_load((ROOT / 'Clash/Disabled.yaml').read_text())
-                    self.assertEqual(disabled_set, {'payload': ['DOMAIN,disabled.invalid']})
-                else:
-                    self.assertNotIn('hidden', telegram)
-                    self.assertIn('Telegram', providers)
+                    # 同一参数既写入 hidden，又拼进规则集名称选择原规则集或占位规则集
+                    target = next(g for g in config['proxy-groups'] if g['name'] == group)
+                    self.assertEqual(target['hidden'], marker)
+                    for rule in rules:
+                        kind, provider, policy = rule.split(',')
+                        self.assertEqual((kind, policy), ('RULE-SET', group))
+                        self.assertTrue(provider.endswith('-' + marker))
+                        name = provider[:-len(marker) - 1]
+                        self.assertNotIn(name, config['rule-providers'])
+                        self.assertNotIn('/Clash/Disabled.yaml', config['rule-providers'][name + '-false']['url'])
+                        self.assertTrue(config['rule-providers'][name + '-true']['url'].endswith('/Clash/Disabled.yaml'))
+                paths = [provider['path'] for provider in config['rule-providers'].values()]
+                self.assertEqual(len(paths), len(set(paths)))
+                self.assertEqual(text.count('${args.'), len(keys) + sum('${args.' in rule for rule in config['rules']))
+                disabled_set = yaml.safe_load((ROOT / 'Clash/Disabled.yaml').read_text())
+                self.assertEqual(disabled_set, {'payload': ['DOMAIN,disabled.invalid']})
 
     def test_resolving_arguments_restores_enabled_routes_and_drops_disabled_groups(self):
         resolved = stash.stash_resolve_arguments(self.base, 'MyStash')
@@ -108,8 +108,7 @@ class StashGistTests(unittest.TestCase):
         self.assertEqual(len(groups), 13)
         self.assertNotIn('Disabled.yaml', '\n'.join(plain))
         self.assertIn('Telegram', yaml.safe_load('\n'.join(plain))['rule-providers'])
-        self.assertEqual(stash._stash_optional_arguments(
-            plain, {'📬 Telegram'}, hideable={'📬 Telegram'}), lines)
+        self.assertEqual(stash._stash_optional_arguments(plain, {'📬 Telegram'}), lines)
 
     def test_top_nodes_and_multiple_inline_sources_preserve_order_and_identical_duplicates(self):
         source = {'proxies': self.nodes[:1], 'proxy-providers': {
