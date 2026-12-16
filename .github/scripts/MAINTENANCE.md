@@ -86,7 +86,7 @@ Builtin 中的 `# 说明 // 关键词` 以段落注释为插入锚点；规则�
 
 通用脚本为 `Clash/Script/Script.js`。`Enhanced/*.overlay.json` 通过 `output` 声明定制 JS 路径，支持继承、改名、图标、分组覆盖/插入、额外节点池、规则插入和默认关闭项。以当前 overlay 文件为可用字段示例，不直接修改生成后的 `My*` 文件。
 
-声明 `stash_output` 的 overlay 还生成定制 Stash 覆写。Stash 没有 JS 运行时开关，`disabled_by_default` 会移除对应组、路由和候选引用，并清理失去引用的规则集。遇到 Stash 尚未支持的 overlay 字段会报错，避免静默遗漏。
+声明 `stash_output` 的 overlay 还生成定制 Stash 覆写。Stash 没有 JS 运行时开关，两份 Stash 覆写把 `ruleOptionsEnable` 对应的可选分流做成覆写参数（`arguments-version: 1`）：参数名取策略组名中的小写字母数字（如 `microsoft`、`onedrive`、`telegram`），规则写作 `'${args.<参数>}<规则集>,<策略组>'`。Stash 覆写参数只能在带引号的字符串中引用、没有条件块，因此参数值就是规则类型前缀：开启为 `RULE-SET,`，关闭为 `DOMAIN-KEYWORD,/disabled/`（主机名不含 `/`，规则不会命中，流量按后续规则处理；策略组仍保留在列表中）。只有全部规则都是单一 `RULE-SET` 的可选组才会成为参数。默认全部开启，`⏱️ Speedtest` 在两份覆写中默认关闭；`disabled_by_default` 中属于可选分流的组改为该参数默认关闭，其余组仍会移除对应组、路由和候选引用，并清理失去引用的规则集。遇到 Stash 尚未支持的 overlay 字段会报错，避免静默遗漏。
 
 Mihomo 与 Stash 的通用设置以 `Clash/General.yaml` 为共同上游：`clash.ini` 引入 General，生成 `Clash/Sample.yaml` 后派生 `Mihomo.yaml`、Mihomo JS 覆写和两份 Stash 覆写。Mihomo YAML 和 JS 按当次上游输出全部通用字段，新增字段无需修改生成器中的字段表；节点、策略组、规则集及路由等结构块仍按各自流程处理。Stash 沿用可共用的源字段（如 `mode`、`log-level`、`hosts`、`proxy-hosts`）并适配 DNS 等差异，不另设固定值。修改 General 已在 `sync-config.yml` 的 push 触发范围内；直接修改生成产物会在下次同步时被覆盖。私人 overlay 只叠加它声明的差异。
 
@@ -233,7 +233,7 @@ Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动
 
 `extra_pool_groups` 的 `insert_after` 控制分组位置，`tag` 控制该组前的分节注释。例如 Relay 首项使用 `"insert_after": "🇺🇳 Server", "tag": "Relay"`，派生 YAML/Stash 写入 `# Relay`，JS 写入 `// Relay`。修改或删除 `tag` 后注释跟随更新；它不作为代理组配置字段输出。
 
-同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。
+同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。 独立配置不展开覆写参数：发布器按参数默认值还原规则，默认关闭的可选分流（Telegram、Speedtest）整组移除。
 
 Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，两份配置均停止发布。
 

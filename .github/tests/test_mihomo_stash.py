@@ -8,6 +8,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / '.github/scripts'))
+from config_sync import stash
 SPEC = importlib.util.spec_from_file_location('render_stash_gist', ROOT / '.github/scripts/render-stash-gist.py')
 renderer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(renderer)
@@ -35,7 +36,7 @@ class StashGistTests(unittest.TestCase):
         self.assertNotIn('#!replace', text)
         self.assertNotIn('https://sub.hotkids.me', text)
         actual.pop('proxies')
-        expected = yaml.safe_load(self.base)
+        expected = yaml.safe_load(stash.stash_resolve_arguments(self.base))
         for key in ('name', 'desc', 'author', 'category', 'icon'):
             expected.pop(key, None)
         self.assertEqual(actual, expected)
@@ -45,6 +46,51 @@ class StashGistTests(unittest.TestCase):
         self.assertTrue(all(node.flow_style and node.start_mark.line == node.end_mark.line
                             for node in sequence.value))
         self.assertEqual(renderer.render(self.base, yaml.safe_dump(source, allow_unicode=True)), text)
+
+    def test_optional_routes_are_override_arguments_with_expected_defaults(self):
+        on, off = stash._STASH_ROUTE_ON, stash._STASH_ROUTE_OFF
+        keys = ['streaming', 'cntv', 'apple', 'google', 'onedrive', 'microsoft', 'telegram',
+                'aigc', 'crypto', 'finance', 'mail', 'speedtest', 'adguard']
+        for file, disabled in (('Stash', {'speedtest'}), ('MyStash', {'speedtest', 'telegram'})):
+            with self.subTest(file=file):
+                text = (ROOT / f'Clash/Script/{file}.stoverride').read_text()
+                config = yaml.safe_load(text)
+                self.assertEqual(config['arguments-version'], 1)
+                arguments = config['arguments']
+                self.assertEqual(list(arguments), keys)
+                names = {group['name'] for group in config['proxy-groups']}
+                for key, spec in arguments.items():
+                    self.assertEqual(spec['type'], 'select')
+                    self.assertEqual([option['value'] for option in spec['options']], [on, off])
+                    self.assertEqual(spec['default'], off if key in disabled else on)
+                    rules = [rule for rule in config['rules'] if rule.startswith('${args.%s}' % key)]
+                    self.assertTrue(rules)
+                    group = rules[0].rsplit(',', 1)[1]
+                    self.assertIn(group, names)
+                    # 参数只出现在规则类型前缀，其余策略组的规则不受影响
+                    self.assertFalse([rule for rule in config['rules']
+                                      if rule.endswith(',' + group) and not rule.startswith('${args.')])
+                self.assertEqual(text.count('${args.'), sum(
+                    rule.startswith('${args.') for rule in config['rules']))
+
+    def test_resolving_arguments_restores_enabled_routes_and_drops_disabled_groups(self):
+        resolved = stash.stash_resolve_arguments(self.base, 'MyStash')
+        config = yaml.safe_load(resolved)
+        self.assertNotIn('arguments', config)
+        self.assertNotIn('arguments-version', config)
+        self.assertNotIn('${args.', resolved)
+        self.assertIn('# 通用设置', resolved)
+        names = {group['name'] for group in config['proxy-groups']}
+        self.assertFalse({'📬 Telegram', '⏱️ Speedtest'} & names)
+        self.assertFalse({'Telegram', 'Speedtest'} & set(config['rule-providers']))
+        self.assertIn('RULE-SET,Microsoft,Ⓜ️ Microsoft', config['rules'])
+        self.assertFalse([rule for rule in config['rules'] if rule.endswith((',📬 Telegram', ',⏱️ Speedtest'))])
+        self.assertEqual(stash.stash_resolve_arguments(resolved), resolved)
+        # 已带参数的覆写再次叠加 overlay / 生成参数，结果不变
+        lines = self.base.splitlines()
+        plain, groups = stash._stash_strip_arguments(lines)
+        self.assertEqual(len(groups), 13)
+        self.assertEqual(stash._stash_optional_arguments(plain, {'📬 Telegram'}), lines)
 
     def test_top_nodes_and_multiple_inline_sources_preserve_order_and_identical_duplicates(self):
         source = {'proxies': self.nodes[:1], 'proxy-providers': {
@@ -59,7 +105,7 @@ class StashGistTests(unittest.TestCase):
     def test_dynamic_groups_keep_only_template_choices_when_nodes_change(self):
         providers = {name: {'type': 'http', 'url': 'https://example.invalid/' + name}
                      for name in ('Z', 'A')}
-        expected = yaml.safe_load(self.base)['proxy-groups']
+        expected = yaml.safe_load(stash.stash_resolve_arguments(self.base))['proxy-groups']
         for included in (self.nodes, self.nodes[:1], []):
             source = {'proxies': included, 'proxy-providers': providers}
             text = renderer.render(self.base, yaml.safe_dump(source, sort_keys=False))
@@ -70,12 +116,14 @@ class StashGistTests(unittest.TestCase):
             self.assertEqual(list(output['proxy-providers']), ['Z', 'A'])
             self.assertEqual(output['proxy-groups'], expected)
             groups = {group['name']: group for group in output['proxy-groups']}
-            for name in ('🇺🇳 Server', '📧 Mail', '⏱️ Speedtest'):
+            for name in ('🇺🇳 Server', '📧 Mail'):
                 self.assertIs(groups[name]['include-all'], True)
                 self.assertNotIn('use', groups[name])
             self.assertNotIn('proxies', groups['🇺🇳 Server'])
-            for name in ('📧 Mail', '⏱️ Speedtest'):
-                self.assertEqual(groups[name]['proxies'], ['🔰 Proxy', '🔘 DIRECT'])
+            self.assertEqual(groups['📧 Mail']['proxies'], ['🔰 Proxy', '🔘 DIRECT'])
+            # 默认关闭的可选分流在独立配置里整组移除
+            self.assertNotIn('⏱️ Speedtest', groups)
+            self.assertNotIn('📬 Telegram', groups)
 
     def test_http_provider_uses_stash_headers_and_leaves_group_health_checks_to_template(self):
         source = {'proxies': self.nodes, 'proxy-providers': {'Remote': {

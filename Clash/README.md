@@ -28,6 +28,8 @@
 
 覆写保留节点，替换 hosts、DNS、策略组、规则集及规则。地区筛选依赖节点名，如 `HK`、`Hong Kong`、`香港`。DNS 按分流规则出站，节点域名独立解析。
 
+可选分流（Streaming、Apple、Google、Microsoft、OneDrive、Telegram、AIGC 等）在覆写参数中逐项开关，需支持覆写参数的 Stash 版本；关闭后相关流量按后续规则处理。Speedtest 默认关闭，其余默认开启。
+
 流媒体及 IP 卡片须另行导入：
 
 - [流媒体与 AI 服务卡片](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Pannel/media-check-panel.stoverride)
@@ -37,7 +39,7 @@
 
 ## 个人定制版本
 
-[MyScript.js](Script/MyScript.js)、[MyScriptColor.js](Script/MyScriptColor.js)、[MyClashBox.js](Script/MyClashBox.js)、[MyStash.stoverride](Script/MyStash.stoverride) 包含个人分组、节点筛选及规则设置。使用 `My*` 前，须核对地区、Relay 等筛选条件与节点名称；通常建议使用通用版本。
+[MyScript.js](Script/MyScript.js)、[MyScriptColor.js](Script/MyScriptColor.js)、[MyClashBox.js](Script/MyClashBox.js)、[MyStash.stoverride](Script/MyStash.stoverride) 包含个人分组、节点筛选及规则设置。`MyStash` 的 Telegram 分流默认关闭。使用 `My*` 前，须核对地区、Relay 等筛选条件与节点名称；通常建议使用通用版本。
 
 自动生成定制配置，参见[自定义与自动更新](../.github/scripts/README.md)。
 

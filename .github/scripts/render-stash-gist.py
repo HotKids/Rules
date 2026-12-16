@@ -5,6 +5,7 @@ import re
 
 import yaml
 
+from config_sync.stash import stash_resolve_arguments
 from gist_yaml import load_gist_yaml, validate_node
 
 
@@ -77,6 +78,8 @@ def _validate_dependencies(groups, nodes):
 
 def render(stash_base_text: str, snell_text: str) -> str:
     try:
+        # 独立配置不展开覆写参数：按默认值还原，默认关闭的可选分流整组移除。
+        stash_base_text = stash_resolve_arguments(stash_base_text, 'MyStash')
         base = load_gist_yaml(stash_base_text)
         source = load_gist_yaml(snell_text)
     except yaml.YAMLError:

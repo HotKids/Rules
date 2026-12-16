@@ -1,10 +1,142 @@
-# Date: 2026-12-12 18:32:31
+# Date: 2026-12-16 16:18:20
 
 name: MyStash
 desc: 自动生成（sync-config.py 从 Clash/Sample.yaml 转译，叠加 myscript.overlay.json），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf，私人差异请修改 myscript.overlay.json。
 author: '@HotKids'
 category: HotKids
 icon: "https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Want.png"
+arguments-version: 1
+arguments:
+  streaming:
+    type: select
+    title: 🎬 Streaming（streaming）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  cntv:
+    type: select
+    title: 📺 CNTV（cntv）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  apple:
+    type: select
+    title: 🍎 Apple（apple）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  google:
+    type: select
+    title: 🔍 Google（google）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  onedrive:
+    type: select
+    title: ☁️ OneDrive（onedrive）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  microsoft:
+    type: select
+    title: Ⓜ️ Microsoft（microsoft）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  telegram:
+    type: select
+    title: 📬 Telegram（telegram）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: DOMAIN-KEYWORD,/disabled/
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  aigc:
+    type: select
+    title: 🤖 AIGC（aigc）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  crypto:
+    type: select
+    title: 🪙 Crypto（crypto）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  finance:
+    type: select
+    title: 💳 Finance（finance）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  mail:
+    type: select
+    title: 📧 Mail（mail）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  speedtest:
+    type: select
+    title: ⏱️ Speedtest（speedtest）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: DOMAIN-KEYWORD,/disabled/
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
+  adguard:
+    type: select
+    title: 🚧 AdGuard（adguard）
+    description: 关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。
+    default: RULE-SET,
+    options:
+    - value: RULE-SET,
+      label: 开启
+    - value: DOMAIN-KEYWORD,/disabled/
+      label: 关闭
 
 # 通用设置
 
@@ -248,6 +380,15 @@ proxy-groups: #!replace
     proxies:
       - 🔘 DIRECT
       - 🔰 Proxy
+
+  # Telegram
+  - name: "📬 Telegram"
+    type: select
+    icon: https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png
+    proxies:
+      - 🔰 Proxy
+      - 🇸🇬 Singapore
+      - 🔘 DIRECT
 
   # AIGC
   - name: "🤖 AIGC"
@@ -606,6 +747,13 @@ rule-providers: #!replace
     url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Microsoft.yaml
     interval: 86400
 
+  Telegram:
+    behavior: classical
+    format: yaml
+    path: ./Provider/RuleSet/Telegram.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Telegram.yaml
+    interval: 86400
+
   Crypto:
     behavior: classical
     format: yaml
@@ -678,8 +826,8 @@ rules: #!replace
   - RULE-SET,Phishing,📛 REJECT-DROP
 
   # Advertising 广告
-  - RULE-SET,Reject,🚧 AdGuard
-  - RULE-SET,AdBlock,🚧 AdGuard
+  - '${args.adguard}Reject,🚧 AdGuard'
+  - '${args.adguard}AdBlock,🚧 AdGuard'
 
   # Bogus IP NXDOMAIN 劫持/僵尸网络 C2
   - RULE-SET,Bogus,📛 REJECT-DROP,no-resolve
@@ -700,29 +848,30 @@ rules: #!replace
   - RULE-SET,Streaming_US,🇺🇸 America
 
   # > Streaming
-  - RULE-SET,Streaming,🎬 Streaming
+  - '${args.streaming}Streaming,🎬 Streaming'
 
   # > CNTV（适用于 iQIYI Intl,WeTV,Bilibili 等大陆在港台东南亚提供服务的流媒体服务）
-  - RULE-SET,CNTV,📺 CNTV
+  - '${args.cntv}CNTV,📺 CNTV'
 
   # Global 全球代理规则
   # > AIGC
-  - RULE-SET,Google AI Studio,🔍 Google
-  - RULE-SET,AIGC,🤖 AIGC
+  - '${args.google}Google AI Studio,🔍 Google'
+  - '${args.aigc}AIGC,🤖 AIGC'
 
   # > Apple
   # >> Apple Services
   - RULE-SET,Apple CN,🔘 DIRECT
-  - RULE-SET,Apple,🍎 Apple
+  - '${args.apple}Apple,🍎 Apple'
 
   # > Google
-  - RULE-SET,Google,🔍 Google
+  - '${args.google}Google,🔍 Google'
 
   # > Microsoft
-  - RULE-SET,OneDrive,☁️ OneDrive
-  - RULE-SET,Microsoft,Ⓜ️ Microsoft
+  - '${args.onedrive}OneDrive,☁️ OneDrive'
+  - '${args.microsoft}Microsoft,Ⓜ️ Microsoft'
 
   # > Telegram
+  - '${args.telegram}Telegram,📬 Telegram'
   - IP-ASN,44907,🇸🇬 Singapore,no-resolve
   - IP-ASN,62014,🇸🇬 Singapore,no-resolve
   - IP-ASN,59930,🇺🇸 America,no-resolve
@@ -732,16 +881,16 @@ rules: #!replace
   - IP-CIDR,109.239.140.0/24,🇩🇪 Germany,no-resolve
 
   # > Crypto
-  - RULE-SET,Crypto,🪙 Crypto
+  - '${args.crypto}Crypto,🪙 Crypto'
 
   # > Finance
-  - RULE-SET,Finance,💳 Finance
+  - '${args.finance}Finance,💳 Finance'
 
   # > Mail
-  - RULE-SET,Spark,📧 Mail
+  - '${args.mail}Spark,📧 Mail'
 
   # > Speedtest
-  - RULE-SET,Speedtest,⏱️ Speedtest
+  - '${args.speedtest}Speedtest,⏱️ Speedtest'
 
   # Global (DNS Cache Pollution) / (IP Blackhole) / (Region-Restricted Access Denied) / (Network Jitter)
   - RULE-SET,Global,🔰 Proxy
