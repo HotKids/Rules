@@ -18,6 +18,7 @@ import yaml
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
+from config_sync import stash as stash_sync
 SPEC = importlib.util.spec_from_file_location('publish_mihomo_gist', SCRIPTS / 'publish-mihomo-gist.py')
 publisher = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(publisher)
@@ -155,7 +156,7 @@ class PrivateGistTests(unittest.TestCase):
         self.assertEqual(stash['proxies'], self.snell['proxies'])
         self.assertNotIn('HK shared test', payload['stash.yaml'])
         self.assertNotIn('Stash only', payload['mihomo.yaml'])
-        expected_groups = yaml.safe_load(self.stash_base.read_text())['proxy-groups']
+        expected_groups = yaml.safe_load(stash_sync.stash_resolve_arguments(self.stash_base.read_text()))['proxy-groups']
         self.assertEqual(stash['proxy-groups'], expected_groups)
 
     def test_only_snell_changes_update_stash_without_writing_the_source(self):

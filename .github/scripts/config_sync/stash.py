@@ -604,13 +604,142 @@ def _sync_stash(config: dict, general_lines=()) -> None:
     out = _stash_group_health_checks(out)
     out = _stash_http(out, general_lines)
 
-    body = "\n".join(out).rstrip() + "\n"
+    body = "\n".join(_stash_optional_arguments(out, label=out_path)).rstrip() + "\n"
     changed = _write_stamped_if_changed(REPO_ROOT / out_path, body)
     for note in dict.fromkeys(changes):
         print(f"    · {note}")
     print(f"  {'✓ ' + out_path + ' 已更新' if changed else '✓ ' + out_path + ' 无变化'}")
 
     _sync_stash_overlays(out)
+
+
+# ── 可选分流：覆写参数 ────────────────────────────────────────────────────
+#
+# 与 Script.js 的 ruleOptionsEnable 同一组可选分流，在 Stash 中做成覆写参数。
+# Stash 覆写参数只支持在带引号的字符串值中引用 ${args.name}，没有条件块，
+# 因此把规则的类型前缀做成参数：开启时为 `RULE-SET,`，规则照常生效；关闭时换成
+# 含 "/" 的关键词条件，主机名不可能包含 "/"，该规则不再命中，流量按后续规则处理。
+# 策略组本身保留在列表中。
+_STASH_ROUTE_ON = "RULE-SET,"
+_STASH_ROUTE_OFF = "DOMAIN-KEYWORD,/disabled/"
+# Stash 两份覆写默认关闭的可选分流；overlay 的 disabled_by_default 在此基础上追加。
+_STASH_DEFAULT_OFF = {"⏱️ Speedtest"}
+
+
+def _stash_optional_groups(lines: list[str]) -> dict[str, str]:
+    """可选分流 {参数名: 策略组}：带候选列表、非隐藏、非兜底且不被其他组引用的策略组。"""
+    data = yaml.safe_load("\n".join(lines))
+    groups = data.get("proxy-groups") or []
+    rules = [rule for rule in data.get("rules") or [] if isinstance(rule, str)]
+    main = next((rule.split(",", 1)[1] for rule in rules
+                 if rule.startswith(("MATCH,", "FINAL,"))), None)
+    referenced = {name for group in groups for name in group.get("proxies") or []}
+    result = {}
+    for group in groups:
+        name = group["name"]
+        if not group.get("proxies") or group.get("hidden") or name == main or name in referenced:
+            continue
+        # 只有全部规则都是单一规则集的组才能做成参数（规则类型前缀即参数值）
+        targets = [rule for rule in rules if rule.rsplit(",", 1)[-1] == name]
+        if not targets or any(not re.fullmatch(r"RULE-SET,[^,]+,[^,]+", rule) for rule in targets):
+            continue
+        key = re.sub(r"[^a-z0-9]", "", name.lower())
+        if not key or key in result:
+            raise ValueError(f"无法为可选分流 {name!r} 生成唯一的参数名")
+        result[key] = name
+    return result
+
+
+def _stash_route_rule(key: str, provider: str, group: str) -> str:
+    return "  - " + _yq("${args." + key + "}" + provider + "," + group)
+
+
+def _stash_remove_groups(lines: list[str], names, label: str) -> list[str]:
+    """整组移除：该组、以其为落点的规则、其余组候选中的引用，以及不再被引用的规则集。"""
+    lines = list(lines)
+    for name in names:
+        spans = _stash_group_spans(lines)
+        if name not in spans:
+            raise ValueError(f"{label}: 引用了不存在的分组 {name!r}")
+        s, e = spans[name]
+        while s > 0 and lines[s - 1].lstrip().startswith("#"):
+            s -= 1
+        # The next group's leading section comment stays with that group.
+        while e > s + 1 and (not lines[e - 1].strip() or lines[e - 1].startswith("  #")):
+            e -= 1
+        while e < len(lines) and not lines[e].strip():
+            e += 1
+        del lines[s:e]
+    return _stash_prune_references(lines, set(names), label)
+
+
+def _stash_optional_arguments(lines: list[str], default_off=(), label: str = "Stash") -> list[str]:
+    """把可选分流的规则改为引用覆写参数，并在元数据后写入参数表。"""
+    lines = list(lines)
+    default_off = set(default_off) | _STASH_DEFAULT_OFF
+    schema = {}
+    for key, group in _stash_optional_groups(lines).items():
+        for index, line in enumerate(lines):
+            match = re.fullmatch(r"  - RULE-SET,([^,]+)," + re.escape(group), line)
+            if match:
+                lines[index] = _stash_route_rule(key, match[1], group)
+        schema[key] = {
+            "type": "select", "title": f"{group}（{key}）",
+            "description": "关闭后该分流的规则不再命中，相关流量按后续规则处理；策略组仍保留在列表中。",
+            "default": _STASH_ROUTE_OFF if group in default_off else _STASH_ROUTE_ON,
+            "options": [{"value": _STASH_ROUTE_ON, "label": "开启"},
+                        {"value": _STASH_ROUTE_OFF, "label": "关闭"}],
+        }
+    if not schema:
+        return lines
+    at = next((i + 1 for i, line in enumerate(lines) if line.startswith("icon:")), 0)
+    lines[at:at] = yaml.safe_dump({"arguments-version": 1, "arguments": schema},
+                                 allow_unicode=True, sort_keys=False, width=1000).rstrip().splitlines()
+    return lines
+
+
+_STASH_ARG_RULE_RE = re.compile(r"  - '\$\{args\.([a-z0-9]+)\}([^,']+),([^']+)'")
+
+
+def _stash_strip_arguments(lines: list[str]) -> tuple[list[str], dict[str, str]]:
+    """去掉参数表并把引用参数的规则还原为 RULE-SET，返回 (行, {参数名: 策略组})。"""
+    lines = list(lines)
+    start = next((i for i, line in enumerate(lines) if line.startswith("arguments-version:")), -1)
+    if start >= 0:
+        end = next((i for i in range(start + 1, len(lines))
+                    if not lines[i].startswith((" ", "arguments:"))), len(lines))
+        del lines[start:end]
+    groups = {}
+    for index, line in enumerate(lines):
+        match = _STASH_ARG_RULE_RE.fullmatch(line)
+        if match:
+            lines[index] = f"  - RULE-SET,{match[2]},{match[3]}"
+            groups[match[1]] = match[3]
+    return lines, groups
+
+
+def stash_resolve_arguments(text: str, label: str = "Stash") -> str:
+    """按参数默认值还原为不含覆写参数的静态配置：开启的恢复原规则，关闭的整组移除。"""
+    data = yaml.safe_load(text)
+    arguments = data.get("arguments") if isinstance(data, dict) else None
+    if not arguments:
+        return text
+    lines, groups = _stash_strip_arguments(text.splitlines())
+    removed = []
+    for key, spec in arguments.items():
+        default = spec.get("default") if isinstance(spec, dict) else None
+        if default not in (_STASH_ROUTE_ON, _STASH_ROUTE_OFF):
+            raise ValueError(f"{label}: 覆写参数 {key!r} 的默认值无效")
+        if key not in groups:
+            raise ValueError(f"{label}: 找不到覆写参数 {key!r} 对应的规则")
+        if default == _STASH_ROUTE_OFF:
+            removed.append(groups[key])
+    if removed:
+        lines = _stash_remove_groups(lines, removed, label)
+    result = "\n".join(lines) + "\n"
+    if "${args." in result:
+        raise ValueError(f"{label}: 仍有未还原的覆写参数")
+    return result
 
 
 # ── Enhanced/*.overlay.json → Stash 私人定制版 ────────────────────────────
@@ -794,7 +923,7 @@ def _stash_apply_overlay(lines: list[str], overlay: dict, label: str) -> list[st
             f"{label}: Stash 转译尚未实现这些 overlay 指令 {sorted(unknown)}；"
             f"请在 _stash_apply_overlay 中补齐，避免私人差异被静默丢弃"
         )
-    lines = list(lines)
+    lines, _ = _stash_strip_arguments(lines)  # 基座若已带覆写参数，先还原再叠加
     notes: list[str] = []
 
     # 展示字段替换为本定制版专属内容，避免与基座在覆写列表中同名
@@ -887,29 +1016,23 @@ def _stash_apply_overlay(lines: list[str], overlay: dict, label: str) -> list[st
         lines[at:at] = [f"  - {r}" for r in spec["rules"]]
         notes.append(f"规则插入 {len(spec['rules'])} 条")
 
-    # 5) disabled_by_default：静态配置没有运行时开关，按声明整组移除——
+    # 5) disabled_by_default：可选分流（覆写参数）只把默认值改为关闭，保留分组与规则；
+    #    其余分组在静态配置中没有运行时开关，按声明整组移除——
     #    移除该组、以其为落点的规则，以及其余组候选中对它的引用，
     #    并清理因此不再被任何 RULE-SET 引用的规则集。
+    optional = set(_stash_optional_groups(lines).values())
     disabled = overlay.get("disabled_by_default") or []
-    for name in disabled:
-        spans = _stash_group_spans(lines)
-        if name not in spans:
-            raise ValueError(f"{label}: disabled_by_default 引用了不存在的分组 {name!r}")
-        s, e = spans[name]
-        while s > 0 and lines[s - 1].lstrip().startswith("#"):
-            s -= 1
-        # The next group's leading section comment stays with that group.
-        while e > s + 1 and (not lines[e - 1].strip() or lines[e - 1].startswith("  #")):
-            e -= 1
-        while e < len(lines) and not lines[e].strip():
-            e += 1
-        del lines[s:e]
+    default_off = [name for name in disabled if name in optional]
+    removed = [name for name in disabled if name not in optional]
+    for name in default_off:
+        notes.append(f"可选分流 {name} 默认关闭")
+    for name in removed:
         notes.append(f"移除分组 {name}（含其规则与候选引用）")
-    lines = _stash_prune_references(lines, set(disabled), label)
+    lines = _stash_remove_groups(lines, removed, f"{label}: disabled_by_default")
 
     for n in notes:
         print(f"    · {n}")
-    return _stash_group_health_checks(lines)
+    return _stash_optional_arguments(_stash_group_health_checks(lines), default_off, label)
 
 
 def _sync_stash_overlays(base_lines: list[str]) -> None:
