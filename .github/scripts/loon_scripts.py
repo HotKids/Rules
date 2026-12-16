@@ -15,8 +15,9 @@ from urllib.parse import urlsplit
 
 from _common import write_if_changed
 from module_convert import module_targets, parse_module
-from qx_compat import can_use_upstream, _tokens
+from qx_compat import _closing, _tokens
 from qx_convert import is_qx_module
+from qx_scripts import DISPATCH_ROUTE
 
 
 OWNERS_FILE = ".github/scripts/loon-scripts-owned.json"
@@ -90,6 +91,58 @@ def _script_features(source, identifier):
         if value in _WEB_APIS and previous not in {".", "?."}:
             webview = True
     return webview
+
+
+_PASSTHROUGH_KEYS = {"body", "headers", "url"}
+
+
+def needs_no_adapter(source):
+    """True only when every completion is provably left unchanged by the adapter.
+
+    The adapter rewrites `status` and `response`. A script whose every `$done`
+    is a direct call with one object literal of plain `body`, `headers` or `url`
+    properties behaves the same when Surge loads it from upstream. Aliases,
+    spreads, computed keys, accessors, other arguments and unrecognized lexical
+    forms give no proof and keep the adapter. Run _script_features first: it
+    rejects dynamic access to `$done`. A direct link also gives up the bundle's
+    guard that passes a request through when the script throws synchronously.
+    """
+    tokens = _tokens(source)
+    if tokens is None:
+        return False
+    calls = 0
+    for index, (kind, value) in enumerate(tokens):
+        if kind != "identifier" or value != "$done":
+            continue
+        if index and tokens[index - 1][1] in {".", "?."}:
+            return False
+        if index + 2 >= len(tokens) or tokens[index + 1][1] != "(" or tokens[index + 2][1] != "{":
+            return False
+        end = _closing(tokens, index + 2)
+        if end is None or end + 1 >= len(tokens) or tokens[end + 1][1] != ")":
+            return False
+        depth, at_key, position = 0, True, index + 3
+        while position < end:
+            kind, value = tokens[position]
+            if depth == 0 and at_key:
+                following = tokens[position + 1][1]
+                name = value[1:-1] if kind == "string" else value if kind == "identifier" else None
+                shorthand = kind == "identifier" and (following == "," or position + 1 == end)
+                if name not in _PASSTHROUGH_KEYS or not (following == ":" or shorthand):
+                    return False
+                at_key = False
+            elif kind == "punctuation":
+                if value in {"(", "[", "{"}:
+                    depth += 1
+                elif value in {")", "]", "}"}:
+                    depth -= 1
+                elif value == "," and depth == 0:
+                    at_key = True
+            position += 1
+        calls += 1
+    # A mention the tokenizer did not see as a call (a comment, a string, a
+    # misread regex) is unexplained, so it keeps the adapter too.
+    return calls > 0 and calls == len(re.findall(r"\$done(?![A-Za-z_0-9$])", source))
 
 
 def _option_spans(value):
@@ -183,27 +236,17 @@ def _bundle_script(routes, bodies, runtime):
     return (GENERATED_HEADER + "\n(function (native) {\n" + runtime.rstrip() + "\n"
             + "const sources = [\n" + ",\n".join(sources) + "\n];\n"
             + "const routes = " + json.dumps(table, ensure_ascii=False) + ";\n"
-            + """const label = native.script && native.script.name;
-let matches = typeof label === 'string' ? routes.filter(route => route.name === label) : [];
-if (matches.length === 0) {
-  const declared = native.script && native.script.type;
-  const stage = ['http-request', 'http-response', 'cron'].includes(declared) ? declared
-    : native.response ? 'http-response' : native.request ? 'http-request' : 'cron';
-  const url = native.request && native.request.url;
-  matches = routes.filter(route => {
-    if (stage === 'cron' || route.type !== stage || typeof url !== 'string') return false;
-    try {
-      const insensitive = route.pattern.startsWith('(?i)');
-      const pattern = insensitive ? route.pattern.slice(4) : route.pattern;
-      return new RegExp(pattern, insensitive ? 'i' : '').test(url);
-    } catch (_) { return false; }
-  });
-  matches = matches.filter((route, index, all) => all.findIndex(other =>
-    other.source === route.source && other.mode === route.mode) === index);
+            + DISPATCH_ROUTE
+            + """let done;
+try {
+  done = createLoonDone(native.done, route.mode);
+  return sources[route.source].call(this, done);
+} catch (error) {
+  // A synchronous failure would leave the request waiting for the script
+  // timeout. Pass it through once; done() ignores an already completed script.
+  failed(error);
+  if (done) done({}); else native.done({});
 }
-if (matches.length !== 1) return native.done({});
-const route = matches[0];
-return sources[route.source].call(this, createLoonDone(native.done, route.mode));
 })({
 request: typeof $request === 'undefined' ? undefined : $request,
 response: typeof $response === 'undefined' ? undefined : $response,
@@ -344,8 +387,7 @@ def prepare_loon_scripts(entries, original_prefetched, converted_prefetched, roo
             _validate_script("(function () {\n" + body + "\n});\n", identifier)
             if _script_features(body, identifier):
                 webview.add(url)
-            modes = {r["mode"] for _, routes in plans.values() for r in routes if r["url"] == url}
-            if all(can_use_upstream(body, mode) for mode in modes):
+            if needs_no_adapter(body):
                 direct.add(url)
     converted, scripts, identities = {}, {}, {}
     runtime = None

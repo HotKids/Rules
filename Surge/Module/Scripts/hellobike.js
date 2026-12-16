@@ -2,7 +2,7 @@
 (function (native) {
 // Generic QX API facade. The original script is appended unchanged by the compiler.
 // Request context is local-only, bounded, and matched by the platform's real ID.
-function createQxRuntime(native, mode, namespace) {
+function createQxRuntime(native, mode, namespace, options) {
   'use strict';
   const own = (value, key) => value != null && Object.prototype.hasOwnProperty.call(value, key);
   const clone = value => value && typeof value === 'object' ? Object.assign({}, value) : value;
@@ -29,30 +29,40 @@ function createQxRuntime(native, mode, namespace) {
     }
     return result;
   };
-  const copyBytes = value => {
+  const viewBytes = value => {
     if (value == null || typeof value !== 'object') return null;
     try {
-      let view;
-      if (ArrayBuffer.isView(value)) view = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-      else if (Object.prototype.toString.call(value) === '[object ArrayBuffer]') view = new Uint8Array(value);
-      else return null;
-      return new Uint8Array(view);
-    } catch (_) { return null; }
+      if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+      if (Object.prototype.toString.call(value) === '[object ArrayBuffer]') return new Uint8Array(value);
+    } catch (_) {}
+    return null;
+  };
+  const copyBytes = value => {
+    const view = viewBytes(value);
+    try { return view && new Uint8Array(view); } catch (_) { return null; }
   };
   function utf8Text(value) {
     // Follow UTF-8 replacement decoding without depending on browser TextDecoder.
     // The separate byte view always retains the original, potentially non-text data.
     let code = 0, needed = 0, seen = 0, lower = 128, upper = 191, chunk = '';
     const parts = [];
-    const append = point => {
-      chunk += String.fromCodePoint(point);
-      if (chunk.length >= 8192) { parts.push(chunk); chunk = ''; }
-    };
+    const flush = () => { if (chunk.length >= 8192) { parts.push(chunk); chunk = ''; } };
+    const append = point => { chunk += String.fromCodePoint(point); flush(); };
     for (let index = 0; index < value.length; index++) {
       const byte = value[index];
       if (needed === 0) {
-        if (byte < 128) append(byte);
-        else if (byte >= 194 && byte <= 223) { needed = 1; code = byte & 31; }
+        if (byte < 128) {
+          // ASCII runs dominate JSON and protobuf text: convert them in bulk,
+          // bounded so the argument list stays far below engine limits.
+          let end = index + 1;
+          while (end < value.length && value[end] < 128) end++;
+          if (end - index < 16) { append(byte); continue; }
+          for (let start = index; start < end; start += 8192) {
+            chunk += String.fromCharCode.apply(null, value.subarray(start, Math.min(end, start + 8192)));
+            flush();
+          }
+          index = end - 1;
+        } else if (byte >= 194 && byte <= 223) { needed = 1; code = byte & 31; }
         else if (byte >= 224 && byte <= 239) {
           needed = 2; code = byte & 15;
           if (byte === 224) lower = 160;
@@ -80,9 +90,12 @@ function createQxRuntime(native, mode, namespace) {
   }
   const exposeBody = (value, copiedBytes) => {
     if (!value || typeof value !== 'object') return value;
-    const data = copiedBytes || copyBytes(value.bodyBytes) || copyBytes(value.body);
+    // The text snapshot reads the host's own bytes, which the facade never hands
+    // to the script; an asynchronous HTTP reply supplies a private copy instead.
+    const data = copiedBytes || viewBytes(value.bodyBytes) || viewBytes(value.body);
     if (data) {
-      // Keep the text snapshot private: changing bodyBytes must not change body.
+      // The script gets its own buffer: changing bodyBytes must not change body
+      // or the native object.
       value.bodyBytes = new Uint8Array(data).buffer;
       if (typeof value.body !== 'string') {
         let text, resolved = false;
@@ -118,11 +131,14 @@ function createQxRuntime(native, mode, namespace) {
   if (response && response.headers) response.headers = cloneHost(response.headers);
   const store = native.persistentStore;
   const contextPrefix = 'HotKidsQxRequestContextV1_';
-  const slots = 16;
+  // 64 slots x ~320 KiB bounds the store near 20 MiB, as 16 x ~1.1 MiB did, while
+  // concurrent requests rarely share a slot. API request bodies are a few KiB.
+  const slots = 64;
   const ttl = 180000;
-  const maxBody = 1048576;
-  const maxHeaders = 65536;
+  const maxBody = 262144;
+  const maxHeaders = 32768;
   const maxRecord = maxBody + maxHeaders + 32768;
+  const useContext = !options || options.context !== false;
   const read = key => {
     try { return store && typeof store.read === 'function' ? store.read(key) : null; }
     catch (_) { return null; }
@@ -131,11 +147,12 @@ function createQxRuntime(native, mode, namespace) {
     try { return !!(store && typeof store.write === 'function' && store.write(value, key)); }
     catch (_) { return false; }
   };
+  const absent = key => { const value = read(key); return value == null || value === ''; };
   const remove = key => {
     const first = write('', key);
-    if (read(key) == null || read(key) === '') return first;
+    if (absent(key)) return first;
     const second = write(null, key);
-    return (read(key) == null || read(key) === '') && second;
+    return absent(key) && second;
   };
   const bytes = text => {
     let size = 0;
@@ -145,6 +162,10 @@ function createQxRuntime(native, mode, namespace) {
     }
     return size;
   };
+  // A UTF-16 unit encodes to at most three UTF-8 bytes and at least one, so
+  // most strings are classified by length without walking them.
+  const exceeds = (text, limit) => text.length > limit
+    || text.length * 3 > limit && bytes(text) > limit;
   const numericSession = value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
     || typeof value === 'string' && /^\d{1,24}$/.test(value);
   let stableId = null;
@@ -165,7 +186,7 @@ function createQxRuntime(native, mode, namespace) {
   let contextKey = null;
   const consistentIds = !response || !own(response, 'sessionIndex') || !request
     || !own(request, 'sessionIndex') || String(response.sessionIndex) === String(request.sessionIndex);
-  if (scope && stableId && consistentIds && request && typeof request.url === 'string' && request.url.length <= 8192) {
+  if (useContext && scope && stableId && consistentIds && request && typeof request.url === 'string' && request.url.length <= 8192) {
     // This chooses a storage slot, never a synthetic public sessionIndex.
     let slot = 0;
     for (const char of scope + '\0' + stableId) slot = (slot * 31 + char.codePointAt(0)) % slots;
@@ -174,21 +195,31 @@ function createQxRuntime(native, mode, namespace) {
   function restoreContext() {
     if (!contextKey) return;
     const raw = read(contextKey);
-    if (typeof raw !== 'string' || raw.length > maxRecord) return;
+    if (typeof raw !== 'string' || !raw) return;
+    // Nothing this runtime writes is larger; an earlier, wider limit may have been.
+    if (raw.length > maxRecord) { remove(contextKey); return; }
     let record;
     try { record = JSON.parse(raw); } catch (_) { return; }
-    if (!record || record.version !== 1 || record.namespace !== scope || record.id !== stableId) return;
-    remove(contextKey);
+    if (!record || record.version !== 1) return;
     const age = Date.now() - record.time;
-    if (!Number.isFinite(record.time) || !Number.isFinite(age) || age < 0 || age >= ttl || record.url !== request.url
+    const dated = Number.isFinite(record.time) && Number.isFinite(age);
+    if (record.namespace !== scope || record.id !== stableId) {
+      // Another request's record: leave it while its response may still arrive,
+      // and clear it once no response can use it (the response never ran).
+      if (!dated || age >= ttl) remove(contextKey);
+      return;
+    }
+    remove(contextKey);
+    const needHeaders = typeof request.headers === 'undefined';
+    if (!dated || age < 0 || age >= ttl || record.url !== request.url
         || typeof record.method !== 'string' || !record.method
         || own(request, 'method') && String(request.method).toUpperCase() !== record.method
-        || typeof record.body !== 'string' || bytes(record.body) > maxBody
+        || typeof record.body !== 'string' || exceeds(record.body, maxBody)
         || !record.headers || typeof record.headers !== 'object' || Array.isArray(record.headers)
-        || bytes(JSON.stringify(record.headers)) > maxHeaders) return;
+        || needHeaders && exceeds(JSON.stringify(record.headers), maxHeaders)) return;
     const body = Object.getOwnPropertyDescriptor(request, 'body');
     if (!body || own(body, 'value') && typeof body.value === 'undefined') request.body = record.body;
-    if (typeof request.headers === 'undefined') request.headers = record.headers;
+    if (needHeaders) request.headers = record.headers;
     if (typeof request.method === 'undefined') request.method = record.method;
   }
   if (stage === 'response') restoreContext();
@@ -199,12 +230,13 @@ function createQxRuntime(native, mode, namespace) {
     const headers = own(result, 'headers') ? result.headers : original.headers;
     const url = own(result, 'url') ? result.url : original.url;
     const method = String(original.method || '').toUpperCase();
-    if (typeof body !== 'string' || bytes(body) > maxBody || typeof url !== 'string' || url.length > 8192
+    if (typeof body !== 'string' || exceeds(body, maxBody) || typeof url !== 'string' || url.length > 8192
         || !method || !headers || typeof headers !== 'object' || Array.isArray(headers)) return;
     try {
-      if (bytes(JSON.stringify(headers)) > maxHeaders) return;
+      const encoded = JSON.stringify(headers);
+      if (typeof encoded !== 'string' || exceeds(encoded, maxHeaders)) return;
       const value = JSON.stringify({version: 1, namespace: scope, id: stableId,
-        time: Date.now(), url, method, body, headers});
+        time: Date.now(), url, method, body}).slice(0, -1) + ',"headers":' + encoded + '}';
       if (value.length <= maxRecord) write(value, contextKey);
     } catch (_) {}
   }
@@ -902,7 +934,7 @@ return module.exports;}());hbeFinal=hbeCleanResponse();}catch(hbeInitError){hbeF
 }).call(this);
 }
 ];
-const routes = [{"name": "哈啰出行去广告_1", "type": "http-request", "pattern": "^https:\\/\\/resource\\.51downapp\\.cn\\/f414fbc17c411b4e986ba8891c738a49\\.json\\?(?:[^#]*&)?md5=e5230c919f7e3f3af3256161fbfaa0e2&(?:[^#]*&)?hbe_qx_ui=1\\.3$", "mode": "echo", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2"}, {"name": "哈啰出行去广告_2", "type": "http-response", "pattern": "^https:\\/\\/api\\.hellobike\\.com(?::443)?\\/secretkey(?:\\?|$)", "mode": "response-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2"}, {"name": "哈啰出行去广告_3", "type": "http-request", "pattern": "^https?:\\/\\/(?:api|marketingapi|entertainment)\\.hellobike\\.com(?::\\d+)?\\/api(?:\\?|$)", "mode": "request-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2"}, {"name": "哈啰出行去广告_4", "type": "http-response", "pattern": "^https?:\\/\\/(?:api|marketingapi|entertainment)\\.hellobike\\.com(?::\\d+)?\\/api(?:\\?|$)", "mode": "response-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2"}, {"name": "哈啰出行去广告_5", "type": "http-response", "pattern": "^https:\\/\\/taxiapi\\.hellobike\\.com(?::443)?\\/api(?:\\?|$)", "mode": "response-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2"}];
+const routes = [{"name": "哈啰出行去广告_1", "type": "http-request", "pattern": "^https:\\/\\/resource\\.51downapp\\.cn\\/f414fbc17c411b4e986ba8891c738a49\\.json\\?(?:[^#]*&)?md5=e5230c919f7e3f3af3256161fbfaa0e2&(?:[^#]*&)?hbe_qx_ui=1\\.3$", "mode": "echo", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2", "context": true}, {"name": "哈啰出行去广告_2", "type": "http-response", "pattern": "^https:\\/\\/api\\.hellobike\\.com(?::443)?\\/secretkey(?:\\?|$)", "mode": "response-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2", "context": true}, {"name": "哈啰出行去广告_3", "type": "http-request", "pattern": "^https?:\\/\\/(?:api|marketingapi|entertainment)\\.hellobike\\.com(?::\\d+)?\\/api(?:\\?|$)", "mode": "request-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2", "context": true}, {"name": "哈啰出行去广告_4", "type": "http-response", "pattern": "^https?:\\/\\/(?:api|marketingapi|entertainment)\\.hellobike\\.com(?::\\d+)?\\/api(?:\\?|$)", "mode": "response-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2", "context": true}, {"name": "哈啰出行去广告_5", "type": "http-response", "pattern": "^https:\\/\\/taxiapi\\.hellobike\\.com(?::443)?\\/api(?:\\?|$)", "mode": "response-body", "source": 0, "namespace": "qx-d081c9f5d4c720632ae64f775626c4c973ce67bd361de8794c6e1ef67d4f74a2", "context": true}];
 const label = native.script && native.script.name;
 let matches = typeof label === 'string' ? routes.filter(route => route.name === label) : [];
 if (matches.length === 0) {
@@ -912,7 +944,12 @@ if (matches.length === 0) {
   const url = native.request && native.request.url;
   matches = routes.filter(route => {
     if (stage === 'cron' || route.type !== stage || typeof url !== 'string') return false;
-    try { return new RegExp(route.pattern).test(url); } catch (_) { return false; }
+    try {
+      // JavaScript has no inline (?i); converted patterns carry it as a prefix.
+      const insensitive = route.pattern.startsWith('(?i)');
+      const pattern = insensitive ? route.pattern.slice(4) : route.pattern;
+      return new RegExp(pattern, insensitive ? 'i' : '').test(url);
+    } catch (_) { return false; }
   });
   // Overlapping patterns for the same source and mode execute identical code.
   matches = matches.filter((route, index, all) => all.findIndex(other =>
@@ -920,8 +957,23 @@ if (matches.length === 0) {
 }
 if (matches.length !== 1) return native.done({});
 const route = matches[0];
-const bridge = createQxRuntime(native, route.mode, route.namespace);
-return sources[route.source].call(this, bridge.request, bridge.response, bridge.prefs, bridge.notify, bridge.task, bridge.done);
+// Only the error type is reported: messages can quote request or response data.
+const failed = error => {
+  try {
+    const name = error && typeof error.name === 'string' && /^[A-Za-z]{1,32}$/.test(error.name) ? error.name : 'Error';
+    console.log('Script adapter: upstream script threw ' + name + '; passing through');
+  } catch (_) {}
+};
+let bridge;
+try {
+  bridge = createQxRuntime(native, route.mode, route.namespace, {context: route.context});
+  return sources[route.source].call(this, bridge.request, bridge.response, bridge.prefs, bridge.notify, bridge.task, bridge.done);
+} catch (error) {
+  // A synchronous failure would leave the request waiting for the script
+  // timeout. Pass it through once; done() ignores an already completed script.
+  failed(error);
+  if (bridge) bridge.done({}); else native.done({});
+}
 })({
 request: typeof $request === 'undefined' ? undefined : $request,
 response: typeof $response === 'undefined' ? undefined : $response,

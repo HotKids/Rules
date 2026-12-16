@@ -114,13 +114,17 @@ def _script_prefix(value: str) -> str:
 
 
 def convert_qx_module(text: str, *, script_url=None, body_limit: int | None = QX_BODY_LIMIT,
-                      binary_body_urls=(), script_prefix: str | None = None, script_start: int = 0) -> str:
+                      binary_body_urls=(), bodiless_echo_urls=(), script_prefix: str | None = None,
+                      script_start: int = 0) -> str:
     """Return a Surge module, optionally mapping ``script_url(url, kind)``.
 
     Kinds are request, request-body, response, response-body, echo and cron.
     Body limits are omitted by default so the client controls buffering. Explicit
     positive limits remain available to callers. binary_body_urls names original
     JS URLs whose body routes require the QX byte/text facade.
+    bodiless_echo_urls names original JS URLs proven never to read the request
+    body; their echo routes do not ask the client to buffer it. Without that
+    proof an echo route keeps requires-body, as the script may inspect the body.
     Echo remains a distinct mapper kind although its Surge type is http-request.
     This lets the JS runtime convert QX's flat mock response without inventing a
     private ``argument`` parameter or changing the upstream script's arguments.
@@ -136,6 +140,7 @@ def convert_qx_module(text: str, *, script_url=None, body_limit: int | None = QX
     if not isinstance(script_start, int) or isinstance(script_start, bool) or script_start < 0:
         raise ValueError("QX script start must be a nonnegative integer")
     binary_body_urls = frozenset(binary_body_urls)
+    bodiless_echo_urls = frozenset(bodiless_echo_urls)
     source_lines = text.lstrip("\ufeff").splitlines()
     if script_prefix is None:
         script_prefix = "QX"
@@ -199,6 +204,8 @@ def convert_qx_module(text: str, *, script_url=None, body_limit: int | None = QX
                 kind, requires_body, mapper_kind = _SCRIPT_TYPES[action]
                 original = _script_url(value, number)
                 url = mapped_url(original, mapper_kind, number)
+                if mapper_kind == "echo" and original in bodiless_echo_urls:
+                    requires_body = False
                 scripts += 1
                 options = [f"type={kind}", f"pattern={_csv_value(pattern, number)}"]
                 if requires_body:

@@ -220,6 +220,17 @@ host-wildcard,*.custom.example.invalid,REJECT-CUSTOM
         self.assertIn("requires-body=true", sections["Script"][-1])
         self.assertNotIn("max-size=", actual)
         self.assertNotIn("argument=", actual)
+        # Only a source proven not to read the request body stops buffering it,
+        # and only for its mock route.
+        for urls, expected in (((), True), (("https://upstream.example.invalid/other.js",), True),
+                               (("https://upstream.example.invalid/rewrite.js",), False)):
+            scripts = parse_module(convert_qx_module(
+                source, bodiless_echo_urls=urls, binary_body_urls=urls, body_limit=1024))[1]["Script"]
+            self.assertEqual(["requires-body=true" in line for line in scripts], [False, True, False, True, expected])
+            self.assertEqual(["binary-body-mode=true" in line for line in scripts],
+                             [False, not expected, False, not expected, False])
+            self.assertEqual(["max-size=1024" in line for line in scripts], [False, True, False, True, expected])
+            self.assertIn("type=http-request", scripts[-1])
         self.assertNotIn("sessionIndex", actual)
 
     def test_200_mock_is_not_an_ordinary_reject_and_renders_as_stash_mock(self):

@@ -63,22 +63,24 @@ class QxSyncTests(unittest.TestCase):
             self.rules["module"], texts or {SOURCE_URL: QX_SOURCE}, self.root,
             download or (lambda urls: {url: SOURCE_JS for url in urls}))
 
-    def run_bundle(self, content, context):
+    def run_bundle(self, content, context, details=False):
         harness = r"""
 const fs = require('node:fs');
 const vm = require('node:vm');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const values = {};
+const values = {}, logs = [], storage = [];
 let result, count = 0;
-const context = {...input.context, calls: [],
-  $persistentStore: {read: key => values[key] ?? null, write: (value, key) => { values[key] = value; return true; }},
+const context = {...input.context, calls: [], console: {log: (...args) => logs.push(args.join(' '))},
+  $persistentStore: {read: key => { storage.push('read'); return values[key] ?? null; },
+    write: (value, key) => { storage.push('write'); values[key] = value; return true; }},
   $done: value => { result = value; count++; },
 };
 vm.runInNewContext(input.content, context);
-process.stdout.write(JSON.stringify({result, count, calls: context.calls}));
+process.stdout.write(JSON.stringify({result, count, calls: context.calls,
+  ...(input.details ? {logs, storage} : {})}));
 """
         run = subprocess.run(["node", "-e", harness],
-                             input=json.dumps({"content": content, "context": context}),
+                             input=json.dumps({"content": content, "context": context, "details": details}),
                              text=True, capture_output=True, check=True, timeout=10)
         return json.loads(run.stdout)
 
@@ -426,6 +428,98 @@ process.stdout.write(JSON.stringify({result, preference: values.fixture}));
                         {"$script": {"type": "cron"}},
                         {"$request": {"url": "https://example.invalid/unknown"}}):
             self.assertEqual(self.run_bundle(content, context), {"result": {}, "count": 1, "calls": []})
+
+    def test_dispatch_patterns_accept_the_inline_case_insensitive_prefix(self):
+        source = ("[rewrite_local]\n(?i)^https://example\\.invalid/Mixed$ url script-response-body " + JS_URL
+                  + "\n^https://example\\.invalid/Exact$ url script-response-body " + JS_URL + "x\n")
+        bodies = {JS_URL: "calls.push('insensitive'); $done({});", JS_URL + "x": "calls.push('exact'); $done({});"}
+        content = next(iter(self.prepare({SOURCE_URL: source}, lambda _urls: bodies).scripts.values()))
+        for url, calls in (("https://example.invalid/Mixed", ["insensitive"]),
+                           ("HTTPS://EXAMPLE.INVALID/MIXED", ["insensitive"]),
+                           ("https://example.invalid/Exact", ["exact"]),
+                           ("https://example.invalid/exact", [])):
+            with self.subTest(url=url):
+                actual = self.run_bundle(content, {"$request": {"url": url}, "$response": {"body": "body"}})
+                self.assertEqual(actual, {"result": {}, "count": 1, "calls": calls})
+
+    def test_synchronous_source_failures_pass_through_exactly_once(self):
+        other_js = "https://example.invalid/other.js"
+        source = ("[rewrite_local]\n^https://example.invalid/early$ url script-request-body " + JS_URL
+                  + "\n^https://example.invalid/late$ url script-response-body " + other_js + "\n")
+        bodies = {JS_URL: "calls.push('early'); decodeURIComponent('%zz'); $done({body: 'unreachable'});",
+                  other_js: "calls.push('late'); $done({body: 'sent'}); throw new TypeError('private ' + $request.url);"}
+        content = next(iter(self.prepare({SOURCE_URL: source}, lambda _urls: bodies).scripts.values()))
+        early = self.run_bundle(content, {"$request": {"url": "https://example.invalid/early"}}, details=True)
+        self.assertEqual(early, {"result": {}, "count": 1, "calls": ["early"], "storage": [],
+                                 "logs": ["Script adapter: upstream script threw URIError; passing through"]})
+        # A failure after completion must not complete the request a second time.
+        late = self.run_bundle(content, {"$request": {"url": "https://example.invalid/late"},
+                                         "$response": {"body": "body"}}, details=True)
+        self.assertEqual(late, {"result": {"body": "sent"}, "count": 1, "calls": ["late"], "storage": [],
+                                "logs": ["Script adapter: upstream script threw TypeError; passing through"]})
+        # A host without the expected objects still completes instead of hanging.
+        broken = self.run_bundle(content, {"$request": {"url": "https://example.invalid/early"},
+                                           "$script": {"name": "Generic fixture_1"}, "console": None})
+        self.assertEqual(broken, {"result": {}, "count": 1, "calls": ["early"]})
+
+    def test_request_context_is_enabled_only_for_paired_text_sources(self):
+        paired, binary, lone = (JS_URL, "https://example.invalid/binary.js", "https://example.invalid/lone.js")
+        other = "https://example.invalid/other.snippet"
+        self.rules["module"].append({"url": other, "name": "Other.sgmodule", "overrides": {}})
+        lines = [f"^https://example.invalid/{name}-{stage}$ url script-{stage}-body {url}"
+                 for name, url in (("paired", paired), ("binary", binary))
+                 for stage in ("request", "response")]
+        lines += [f"^https://example.invalid/lone-response$ url script-response-body {lone}",
+                  f"^https://example.invalid/mock$ url script-echo-response {lone}"]
+        # The pair may be split across bundles: the namespace follows the source.
+        split = "https://example.invalid/split.js"
+        texts = {SOURCE_URL: "[rewrite_local]\n" + "\n".join(
+                     lines + [f"^https://example.invalid/split-request$ url script-request-body {split}"]) + "\n",
+                 other: f"[rewrite_local]\n^https://example.invalid/split-response$ url script-response-body {split}\n"}
+        text = "$done(typeof $request.body === 'string' && $response ? {body: $request.body} : {});"
+        bodies = {paired: text, lone: text, split: text,
+                  binary: "$done({bodyBytes: ($response || $request).bodyBytes});"}
+        plan = self.prepare(texts, lambda _urls: bodies)
+        flags = {}
+        for content in plan.scripts.values():
+            table = json.loads(next(line for line in content.splitlines()
+                                    if line.startswith("const routes = "))[len("const routes = "):-1])
+            for route in table:
+                flags[route["pattern"].split("/")[-1].rstrip("$")] = route["context"]
+        self.assertEqual(flags, {"paired-request": True, "paired-response": True, "binary-request": False,
+                                 "binary-response": False, "lone-response": False, "mock": False,
+                                 "split-request": True, "split-response": True})
+        content = plan.scripts["Surge/Module/Scripts/generic.js"]
+        def run(name, response=False, body="request-text"):
+            context = {"$request": {"id": "opaque-1", "method": "POST", "headers": {},
+                                    "url": "https://example.invalid/" + name}}
+            if response:
+                context["$response"] = {"status": 200, "body": "response-text"}
+            elif body is not None:
+                context["$request"]["body"] = body
+            return self.run_bundle(content, context, details=True)
+        self.assertEqual(run("paired-request")["storage"], ["write"])
+        restored = run("paired-response", response=True)
+        self.assertEqual(restored["storage"][0], "read")
+        for name in ("binary-request", "mock"):
+            self.assertEqual(run(name)["storage"], [])
+        for name in ("binary-response", "lone-response"):
+            actual = run(name, response=True)
+            self.assertEqual((actual["storage"], actual["count"]), ([], 1))
+
+    def test_mock_routes_buffer_the_request_body_only_when_the_source_may_read_it(self):
+        reader, mock = "https://example.invalid/reader.js", "https://example.invalid/mock.js"
+        source = ("[rewrite_local]\n^https://example.invalid/a url script-echo-response " + reader
+                  + "\n^https://example.invalid/b url script-echo-response " + mock
+                  + "\n^https://example.invalid/c url script-request-body " + mock + "\n")
+        bodies = {reader: "$done({status: 'HTTP/1.1 200 OK', body: $request.body});",
+                  mock: "$done({status: 'HTTP/1.1 200 OK', body: $request.url});"}
+        with patch.object(qx_scripts, "can_use_upstream", side_effect=can_use_upstream):
+            plan = self.prepare({SOURCE_URL: source}, lambda _urls: bodies)
+        scripts = [line for line in plan.source_text(SOURCE_URL, "Generic.sgmodule", "").splitlines()
+                   if " = type=" in line]
+        self.assertEqual(["requires-body=true" in line for line in scripts], [True, False, True])
+        self.assertTrue(all("type=http-request" in line and "generic.js" in line for line in scripts))
 
     def test_prepared_batch_rejects_changed_output_name_or_title(self):
         plan = self.prepare()

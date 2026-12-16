@@ -9,7 +9,7 @@ const runtime = fs.readFileSync(path.join(__dirname, '../scripts/qx-runtime.js')
 const plain = value => JSON.parse(JSON.stringify(value));
 function execute(source, {mode = 'response-body', request, response, store = new Map(),
                           namespace = 'test-source', now = 2000000000000,
-                          platform = 'surge', httpClient, storage, globals = {}} = {}) {
+                          platform = 'surge', httpClient, storage, globals = {}, options} = {}) {
   const outputs = [], notifications = [], requests = [], logs = [];
   class Clock extends Date { static now() { return now; } }
   const native = {request, response, platform,
@@ -21,7 +21,8 @@ function execute(source, {mode = 'response-body', request, response, store = new
     httpClient: httpClient || {get: (...args) => requests.push(args), post: (...args) => requests.push(args)},
     done: value => outputs.push(value),
   };
-  const wrapped = `(function(native) {\n${runtime}\nconst bridge = createQxRuntime(native, ${JSON.stringify(mode)}, ${JSON.stringify(namespace)});\n` +
+  const wrapped = `(function(native) {\n${runtime}\nconst bridge = createQxRuntime(native, ${JSON.stringify(mode)}, ${JSON.stringify(namespace)}` +
+    `${options ? ', ' + JSON.stringify(options) : ''});\n` +
     `(function($request,$response,$prefs,$notify,$task,$done){\n${source}\n}).call(this,bridge.request,bridge.response,bridge.prefs,bridge.notify,bridge.task,bridge.done);\n})(native);`;
   vm.runInNewContext(wrapped, {native, Date: Clock, Uint8Array, ...globals,
     console: {log: (...args) => logs.push(args), warn: (...args) => logs.push(args), error: (...args) => logs.push(args)}}, {timeout: 2000});
@@ -36,7 +37,9 @@ function decodingSpy() {
   let calls = 0;
   const constructor = value => String(value);
   Object.setPrototypeOf(constructor, String);
+  // Both decoding primitives count: ASCII runs are converted in bulk.
   constructor.fromCodePoint = (...points) => { calls++; return String.fromCodePoint(...points); };
+  constructor.fromCharCode = (...units) => { calls++; return String.fromCharCode(...units); };
   return {constructor, calls: () => calls};
 }
 
@@ -88,7 +91,7 @@ test('same URL and method never associate different full request IDs', () => {
 test('slot collisions lose the older context safely instead of assigning it to another request', () => {
   let pair;
   const slots = new Map();
-  for (let i = 0; i < 40 && !pair; i++) {
+  for (let i = 0; i < 400 && !pair; i++) {
     const store = new Map(), req = request('collision-' + i, 'body-' + i);
     execute('$done({});', {mode: 'request', request: req, store});
     const key = [...store.keys()][0];
@@ -100,6 +103,82 @@ test('slot collisions lose the older context safely instead of assigning it to a
   assert.equal(store.size, 1);
   assert.deepEqual(plain(execute(observedBody, {request: responseRequest(pair[0]), store}).outputs), [{}]);
   assert.equal(execute(observedBody, {request: responseRequest(pair[1]), store}).outputs[0].body, pair[1].body);
+});
+
+test('expired records of other requests are cleared while fresh ones are never removed', () => {
+  let pair;
+  const slots = new Map();
+  for (let i = 0; i < 400 && !pair; i++) {
+    const store = new Map(), req = request('stale-' + i, 'body-' + i);
+    execute('$done({});', {mode: 'request', request: req, store});
+    const key = [...store.keys()][0];
+    if (slots.has(key)) pair = [slots.get(key), req]; else slots.set(key, req);
+  }
+  assert.ok(pair);
+  const [abandoned, other] = pair, store = new Map();
+  execute('$done({});', {mode: 'request', request: abandoned, store, now: 1000});
+  const key = [...store.keys()][0], record = store.get(key);
+  // The owner's response never ran. A colliding response leaves the record
+  // alone while it is fresh and clears it once it can no longer be restored.
+  for (const now of [1000, 1000 + 179999, 999]) {
+    assert.deepEqual(plain(execute(observedBody, {request: responseRequest(other), store, now}).outputs), [{}]);
+    assert.equal(store.get(key), record);
+  }
+  assert.equal(execute(observedBody, {request: responseRequest(abandoned), store: new Map(store), now: 1000 + 179999})
+    .outputs[0].body, abandoned.body);
+  assert.deepEqual(plain(execute(observedBody, {request: responseRequest(other), store, now: 1000 + 180000}).outputs), [{}]);
+  assert.equal(store.size, 0);
+  store.set(key, JSON.stringify({...JSON.parse(record), time: 'never'}));
+  execute(observedBody, {request: responseRequest(other), store, now: 1000});
+  assert.equal(store.size, 0);
+  // A record above the current size limit can never be restored by anyone.
+  store.set(key, JSON.stringify({...JSON.parse(record), body: 'x'.repeat(400000)}));
+  execute(observedBody, {request: responseRequest(other), store, now: 1000});
+  assert.equal(store.size, 0);
+  // A route without a request context leaves the store alone entirely.
+  store.set(key, record);
+  execute(observedBody, {request: responseRequest(other), store, now: 1000 + 180000, options: {context: false}});
+  assert.equal(store.get(key), record);
+});
+
+test('routes without a request context neither read nor write the store', () => {
+  let reads = 0, writes = 0;
+  const store = new Map();
+  const storage = {read: key => { reads++; return store.get(key) ?? null; },
+    write: (value, key) => { writes++; store.set(key, value); return true; }};
+  const req = request();
+  const options = {context: false};
+  execute('$done({});', {mode: 'request-body', request: req, storage, options});
+  execute(observedBody, {request: responseRequest(req), response: {status: 200}, storage, options});
+  assert.deepEqual([reads, writes, store.size], [0, 0, 0]);
+  // The script's own preference storage is unaffected.
+  const prefs = execute('$prefs.setValueForKey("v","k");$done({body:$prefs.valueForKey("k")});',
+    {mode: 'response', request: req, storage, options});
+  assert.equal(prefs.outputs[0].body, 'v');
+  // Absent or unrelated options keep the context enabled.
+  for (const options of [undefined, {}, {context: true}, {context: undefined}]) {
+    const enabled = new Map();
+    execute('$done({});', {mode: 'request-body', request: req, store: enabled, options});
+    assert.equal(enabled.size, 1);
+    assert.equal(execute(observedBody, {request: responseRequest(req), store: enabled, options}).outputs[0].body, req.body);
+  }
+});
+
+test('removing a context reads the store once per write and size limits follow UTF-8 bytes', () => {
+  const req = request(), store = new Map(), log = [];
+  execute('$done({});', {mode: 'request', request: req, store});
+  const storage = {read: key => { log.push('read'); return store.get(key) ?? null; },
+    write: (value, key) => { log.push('write'); if (value === '' || value == null) store.delete(key); else store.set(key, value); return true; }};
+  execute(observedBody, {request: responseRequest(req), store, storage});
+  assert.deepEqual(log, ['read', 'write', 'read']);
+  // 262144 bytes is the limit: multi-byte text is measured in bytes, not UTF-16 units.
+  for (const [body, kept] of [['x'.repeat(262144), true], ['x'.repeat(262145), false],
+    ['中'.repeat(87381), true], ['中'.repeat(87382), false], ['🙂'.repeat(65536), true], ['🙂'.repeat(65537), false]]) {
+    const sized = new Map();
+    execute('$done({});', {mode: 'request', request: request('sized', body), store: sized});
+    assert.equal(sized.size, kept ? 1 : 0);
+    if (kept) assert.equal(execute(observedBody, {request: responseRequest(request('sized', body)), store: sized}).outputs[0].body, body);
+  }
 });
 
 test('an interleaved colliding write cannot supply a different request body', () => {
@@ -151,8 +230,8 @@ test('source namespace, URL and method must all match', () => {
 
 test('missing stable IDs, undocumented platform IDs and oversized data never enter storage', () => {
   for (const changed of [{request: {...request(), id: undefined}}, {platform: 'stash'},
-                         {request: request('large', 'x'.repeat(1048577))},
-                         {request: {...request(), headers: {Huge: 'x'.repeat(65537)}}}]) {
+                         {request: request('large', 'x'.repeat(262145))},
+                         {request: {...request(), headers: {Huge: 'x'.repeat(32769)}}}]) {
     const store = new Map();
     execute('$done({});', {mode: 'request', request: request(), store, ...changed});
     assert.equal(store.size, 0);
@@ -383,6 +462,12 @@ test('UTF-8 replacement decoding agrees with the standard while preserving every
     const bytes = [];
     for (let n = 0; n < index % 17; n++) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; bytes.push(seed >>> 24); }
     samples.push(bytes);
+  }
+  // Long ASCII runs take the bulk path; cover its chunk and sequence boundaries.
+  const ascii = n => Array.from({length: n}, (_, index) => index % 128);
+  for (const n of [15, 16, 17, 8191, 8192, 8193, 20000]) {
+    samples.push(ascii(n), [...ascii(n), 228, 184, 173, ...ascii(n)], [228, 184, ...ascii(n), 255],
+      [240, 159, 153, ...ascii(n), 130], [239, 187, 191, ...ascii(n), 194]);
   }
   const context = {samples, Uint8Array};
   vm.runInNewContext(runtime + '\nglobalThis.results=samples.map(sample=>{' +
