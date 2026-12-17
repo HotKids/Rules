@@ -11,7 +11,7 @@
 # Gemini：Stash iOS 首页最多 2 秒，失败后匿名文本兜底，总预算 6 秒。
 # 日志统一输出到 hotkids-media-check.log；连接时每分钟收集一次。
 name: 'Streaming & AI Service Tiles'
-desc: 检测流媒体和 AI 服务的可用性：Netflix、Disney+、HBO Max、YouTube Premium、Spotify、TikTok、ChatGPT、Claude、Gemini、Meta AI、Reddit
+desc: 检测流媒体和 AI 服务的可用性：Netflix、Disney+、HBO Max、Prime Video、YouTube Premium、Spotify、TikTok、ChatGPT、Claude、Gemini、Meta AI、Reddit
 category: 'HotKids'
 icon: 'https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/ackify.png'
 arguments-version: 1
@@ -54,6 +54,15 @@ tiles:
     collapsed: true
     url: 'https://www.hbomax.com'
     argument: 'service=hbomax&mode=collapsed&notify=false&log=shared'
+  - name: hotkids-media-check-primevideo
+    interval: 600
+    title: 'Prime Video'
+    content: 'Loading...'
+    icon: 'https://cdn.jsdelivr.net/gh/selfhst/icons/png/amazon-prime-video-light.png'
+    backgroundColor: '#1A98FF'
+    collapsed: true
+    url: 'https://www.primevideo.com'
+    argument: 'service=primevideo&mode=collapsed&notify=false&log=shared'
   - name: hotkids-media-check-youtube
     interval: 600
     title: 'YouTube Premium'
@@ -152,6 +161,9 @@ script-providers:
     url: https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/media-check.js
     interval: 86400
   hotkids-media-check-hbomax:
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/media-check.js
+    interval: 86400
+  hotkids-media-check-primevideo:
     url: https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/media-check.js
     interval: 86400
   hotkids-media-check-youtube:

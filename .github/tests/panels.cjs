@@ -2203,7 +2203,7 @@ test('Summary price and Viu placement follow service ids when SERVICES is reorde
     o.url.includes('spotify')?{body:spotifyConfig('JP')}:{status:503};
   const options={client:'surge',argument:'nfprice=true&viu=true'};
   const current=(await tile('all',response,options)).output.content.split('\n');
-  assert.deepEqual(current.slice(0,5),['Netflix     ➟ HK | 118 HKD','Disney+     ➟ ER','HBO Max     ➟ ER','YouTube     ➟ SG','Viu         ➟ SG']);
+  assert.deepEqual(current.slice(0,6),['Netflix     ➟ HK | 118 HKD','Disney+     ➟ ER','HBO Max     ➟ ER','Prime Video ➟ ER','YouTube     ➟ SG','Viu         ➟ SG']);
   const moved=(await tile('all',response,{...options,source})).output.content.split('\n');
   assert.deepEqual(moved.slice(0,2),['YouTube     ➟ SG','Viu         ➟ SG']);
   assert.equal(moved[moved.indexOf('Spotify     ➟ JP')+1],'Netflix     ➟ HK | 118 HKD');
@@ -2321,6 +2321,28 @@ test('Disney requires explicit support flags and does not invent coming status',
   }
 });
 const hboLegacyPage=pageProps=>'<script id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps}})+'</script>';
+test('Prime Video reports the page territory and keeps restricted regions apart from unknown pages',async()=>{
+  for(const [body,content] of [['{"currentTerritory":"SG"}','SG'],['"currentTerritory" : "jp"','JP']]) {
+    const r=await tile('primevideo',{body});
+    assert.equal(r.output.content,content);
+    assert.equal(r.output.backgroundColor,'#1A98FF');
+    assert.equal(r.requests.length,1);
+    assert.equal(r.requests[0].url,'https://www.primevideo.com/');
+  }
+  // 明确受限：页面标记或未开放地区。
+  for(const response of [{body:'{"isServiceRestricted":true,"currentTerritory":"SG"}'},{status:403,body:'isServiceRestricted'},
+    ...['CN','CU','IR','KP','SY'].map(code=>({body:`{"currentTerritory":"${code}"}`}))]) {
+    const r=await tile('primevideo',response);
+    assert.equal(r.output.content,'NO');
+    assert.equal(r.output.backgroundColor,'#8E8E93');
+  }
+  // 验证页、HTTP 错误和缺少地区都属于未知，不能判为受限。
+  for(const response of [{body:'<title>Just a moment...</title>'},{status:503,body:'{"currentTerritory":"SG"}'},
+    {body:'<html>Welcome</html>'},{body:'{"currentTerritory":"ZZ"}'},{body:''}]) {
+    assert.equal((await tile('primevideo',response)).output.content,'ER');
+  }
+  assert.equal((await tile('primevideo',{error:'request timed out'})).output.content,'TO');
+});
 test('HBO Max preserves explicit legacy availability and partner results',async()=>{
   for(const [pageProps,expected] of [
     [{userCountry:'SG',isUserOutOfRegion:false},'SG'],
@@ -2517,13 +2539,14 @@ test('TikTok checks fallback status, regions and explicit Hong Kong restriction'
   assert.equal(rejected.output.content,'ER');
   assert.equal((await tile('tiktok',{body:'<title>Just a moment...</title>'})).output.content,'ER');
 });
-test('Surge and Stash summaries include all eleven services in the requested order',async()=>{
+test('Surge and Stash summaries include all twelve services in the requested order',async()=>{
   const response=o=>{
     const u=o.url;
     if(u.includes('netflix'))return {body:'<title>Watch Example | Netflix</title>'};
     if(u.includes('graphql'))return {body:{extensions:{sdk:{session:{inSupportedLocation:true,location:{countryCode:'SG'}}}}}};
     if(u.includes('disneyplus'))return {body:'Region: SG CNBL: 1'};
     if(u.includes('hbomax'))return {body:'<script id="__NEXT_DATA__">{"props":{"pageProps":{"userCountry":"SG","isUserOutOfRegion":false}}}</script>'};
+    if(u.includes('primevideo'))return {body:'{"currentTerritory":"SG"}'};
     if(u.includes('youtube'))return {body:'ad-free "countryCode":"SG"'};
     if(u.includes('spotify'))return {body:spotifyConfig('SG')};
     if(u.includes('trace'))return {body:'loc=SG\n'};
@@ -2536,12 +2559,12 @@ test('Surge and Stash summaries include all eleven services in the requested ord
   for(const client of ['stash','surge']) {
     const r=await tile('all',response,{client});
     const names=r.output.content.split('\n').map(line=>line.split('➟')[0].trim());
-    assert.deepEqual(names,['Netflix','Disney+','HBO Max','YouTube','Spotify','TikTok','ChatGPT','Claude','Gemini','Meta AI','Reddit']);
-    assert.match(r.output.title,/11\/11/);
+    assert.deepEqual(names,['Netflix','Disney+','HBO Max','Prime Video','YouTube','Spotify','TikTok','ChatGPT','Claude','Gemini','Meta AI','Reddit']);
+    assert.match(r.output.title,/12\/12/);
     assert.ok(r.output[client==='stash'?'backgroundColor':'icon-color']);
   }
   const viu=await tile('all',response,{client:'surge',argument:'viu=true'});
-  assert.match(viu.output.title,/12\/12/);assert.match(viu.output.content.split('\n')[4],/^Viu/);
+  assert.match(viu.output.title,/13\/13/);assert.match(viu.output.content.split('\n')[5],/^Viu/);
 });
 test('IP metadata starts while IPv6 is still pending',async()=>{
   let pending, geoStarted=false;

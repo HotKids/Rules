@@ -1,15 +1,15 @@
 /**
  * 流媒体与 AI 服务检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 2.3.4 (2026-12-16)
+ * @version 2.3.5 (2026-12-17)
  * @changelog (latest 3 versions)
+ * - 2.3.5 (2026-12-17)
+ *   新增 Prime Video 检测：显示访问地区，未提供服务的地区显示 NO。
  * - 2.3.4 (2026-12-16)
  *   Disney+ 的 API 明确时不再等待主页；YouTube、TikTok、Gemini 超时后不再追加请求。
  *   Stash 共享日志改为每次运行写入一次，Netflix 价格缓存只保存地区价格表。
  * - 2.3.3 (2026-12-12)
  *   隔离单项异常，限流时停止重试，收紧重定向和 Meta AI 判据。
  *   地区暂缺时保留通知基线，校验 Netflix 价格表后再更新缓存。
- * - 2.3.2 (2026-12-12)
- *   Stash 的 ChatGPT 和 Claude 地区探针改用 5 秒整数超时，修复 Windows 拒绝小数参数导致的 ER。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/media-check.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://github.com/oneclickvirt/UnlockTests/tree/main/transnation
@@ -17,7 +17,7 @@
  *
  * 参数：
  * - service：Stash 使用 SERVICES 中的服务 ID；空值 / all 汇总，logs 只收集日志，monitor 定时检查变化。
- *   Surge 始终汇总 SERVICES 中的 11 项；viu=true 可附加 Viu，仅可用时显示。
+ *   Surge 始终汇总 SERVICES 中的 12 项；viu=true 可附加 Viu，仅可用时显示。
  * - mode=collapsed：保留 Stash 长按节点上下文，忽略 proxy，关闭变化通知。
  * - proxy：URL 编码的节点或策略组；留空按客户端分流。
  * - nfprice=false：关闭 Netflix 价格显示，默认开启。
@@ -51,7 +51,7 @@ function finishPanel({ backgroundColor, ...panel }) {
 
 // 全局配置常量
 const CONFIG = {
-  VERSION: "2.3.4",
+  VERSION: "2.3.5",
   UA: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   TIMEOUT: 8000,
   // Windows 版 Stash 要求 HTTP 超时为整数秒，Surge 保持原有时限。
@@ -713,6 +713,26 @@ class ServiceChecker {
   }
 
   /**
+   * Prime Video 解锁检测
+   * 参考 lmc999/RegionRestrictionCheck 与 UnlockTests：页面的 currentTerritory 为访问地区，
+   * isServiceRestricted 表示该地区未提供服务；Amazon 验证页属于未知，不判为受限。
+   * @returns {Promise<Object>} 检测结果
+   */
+  static async checkPrimeVideo() {
+    try {
+      const res = await Utils.request({ url: "https://www.primevideo.com/" });
+      if (/isServiceRestricted/i.test(res.body)) return Utils.createResult(STATUS.FAIL, "NO");
+      const issue = Utils.responseProblem(res);
+      if (issue) return issue;
+      const region = Utils.country(res.body.match(/"currentTerritory"\s*:\s*"([a-z]{2})"/i)?.[1]);
+      if (!region) return Utils.createResult(STATUS.ERROR, "Error");
+      // UnlockTests 同样把这些受制裁或未开放地区视为不可用。
+      return ["CN", "CU", "IR", "KP", "SY"].includes(region)
+        ? Utils.createResult(STATUS.FAIL, "NO") : Utils.createResult(STATUS.OK, region);
+    } catch (error) { return Utils.errorResult(error); }
+  }
+
+  /**
    * YouTube Premium 解锁检测
    * 参考 RegionRestrictionCheck 的明确可用性标记；未知时回落
    * @returns {Promise<Object>} 检测结果
@@ -1122,6 +1142,7 @@ const SERVICES = {
   netflix: { title: "Netflix", check: "checkNetflix", url: "https://www.netflix.com", color: "#E50914" },
   disney: { title: "Disney+", check: "checkDisney", url: "https://www.disneyplus.com", color: "#113CCF" },
   hbomax: { title: "HBO Max", check: "checkHBOMax", url: "https://www.hbomax.com", color: "#191919" },
+  primevideo: { title: "Prime Video", check: "checkPrimeVideo", url: "https://www.primevideo.com", color: "#1A98FF" },
   youtube: { title: "YouTube Premium", label: "YouTube", check: "checkYoutube", url: "https://www.youtube.com/premium", color: "#E62117" },
   spotify: { title: "Spotify", check: "checkSpotify", url: "https://www.spotify.com", color: "#117C39" },
   tiktok: { title: "TikTok", check: "checkTikTok", url: "https://www.tiktok.com/", color: "#191919" },

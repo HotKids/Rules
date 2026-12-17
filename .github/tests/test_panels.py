@@ -263,7 +263,7 @@ class TileConfigurationTests(unittest.TestCase):
 
     def test_media_service_order_and_script_urls(self):
         config = yaml.safe_load((PANELS / 'media-check-panel.stoverride').read_text())
-        expected = ['netflix', 'disney', 'hbomax', 'youtube', 'spotify', 'tiktok', 'chatgpt',
+        expected = ['netflix', 'disney', 'hbomax', 'primevideo', 'youtube', 'spotify', 'tiktok', 'chatgpt',
                     'claude', 'gemini', 'metaai', 'reddit']
         actual = [parse_qs(tile['argument'])['service'][0] for tile in config['tiles']]
         self.assertEqual(actual, expected)
