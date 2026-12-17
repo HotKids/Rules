@@ -17,7 +17,7 @@
  *
  * 参数：
  * - service：Stash 使用 SERVICES 中的服务 ID；空值 / all 汇总，logs 只收集日志，monitor 定时检查变化。
- *   Surge 始终汇总 SERVICES 中的 11 项；viu=true 可附加 Viu，仅可用时显示。
+ *   Surge 始终汇总 SERVICES 中的 13 项；viu=true 可附加 Viu，仅可用时显示。
  * - mode=collapsed：保留 Stash 长按节点上下文，忽略 proxy，关闭变化通知。
  * - proxy：URL 编码的节点或策略组；留空按客户端分流。
  * - nfprice=false：关闭 Netflix 价格显示，默认开启。
@@ -713,6 +713,51 @@ class ServiceChecker {
   }
 
   /**
+   * Prime Video 解锁检测
+   * 参考 lmc999/RegionRestrictionCheck 与 UnlockTests：页面的 currentTerritory 为访问地区，
+   * isServiceRestricted 表示该地区未提供服务；Amazon 验证页属于未知，不判为受限。
+   * @returns {Promise<Object>} 检测结果
+   */
+  static async checkPrimeVideo() {
+    try {
+      const res = await Utils.request({ url: "https://www.primevideo.com/" });
+      if (/isServiceRestricted/i.test(res.body)) return Utils.createResult(STATUS.FAIL, "NO");
+      const issue = Utils.responseProblem(res);
+      if (issue) return issue;
+      const region = Utils.country(res.body.match(/"currentTerritory"\s*:\s*"([a-z]{2})"/i)?.[1]);
+      if (!region) return Utils.createResult(STATUS.ERROR, "Error");
+      // UnlockTests 同样把这些受制裁或未开放地区视为不可用。
+      return ["CN", "CU", "IR", "KP", "SY"].includes(region)
+        ? Utils.createResult(STATUS.FAIL, "NO") : Utils.createResult(STATUS.OK, region);
+    } catch (error) { return Utils.errorResult(error); }
+  }
+
+  /**
+   * Apple TV（原 Apple TV+）解锁检测
+   * tv.apple.com 按访问 IP 下发 geo Cookie，并在首页使用该地区的 storefront。
+   * 地区未开放 Apple TV 时（如 CN、IR），访问 tv.apple.com/<地区> 会重定向回首页。
+   * @returns {Promise<Object>} 检测结果
+   */
+  static async checkAppleTV() {
+    try {
+      const home = await Utils.request({ url: "https://tv.apple.com/" });
+      const issue = Utils.responseProblem(home);
+      if (issue) return issue;
+      const region = Utils.country(home.headers["set-cookie"]?.match(/\bgeo=([a-z]{2})\b/i)?.[1]);
+      if (!region) return Utils.createResult(STATUS.ERROR, "Error");
+      const storefront = home.body.match(/"storefront"\s*:\s*"([a-z]{2})"/i)?.[1]?.toUpperCase();
+      if (storefront === region) return Utils.createResult(STATUS.OK, region);
+      // 首页未落到本地 storefront 时再确认该地区页面是否存在。
+      const page = await Utils.request({ url: `https://tv.apple.com/${region.toLowerCase()}`, autoRedirect: false });
+      if (page.status >= 300 && page.status < 400) return Utils.createResult(STATUS.FAIL, "NO");
+      const pageIssue = Utils.responseProblem(page);
+      if (pageIssue) return pageIssue;
+      return new RegExp(`"storefront"\\s*:\\s*"${region}"`, "i").test(page.body)
+        ? Utils.createResult(STATUS.OK, region) : Utils.createResult(STATUS.ERROR, "Error");
+    } catch (error) { return Utils.errorResult(error); }
+  }
+
+  /**
    * YouTube Premium 解锁检测
    * 参考 RegionRestrictionCheck 的明确可用性标记；未知时回落
    * @returns {Promise<Object>} 检测结果
@@ -1122,6 +1167,8 @@ const SERVICES = {
   netflix: { title: "Netflix", check: "checkNetflix", url: "https://www.netflix.com", color: "#E50914" },
   disney: { title: "Disney+", check: "checkDisney", url: "https://www.disneyplus.com", color: "#113CCF" },
   hbomax: { title: "HBO Max", check: "checkHBOMax", url: "https://www.hbomax.com", color: "#191919" },
+  primevideo: { title: "Prime Video", check: "checkPrimeVideo", url: "https://www.primevideo.com", color: "#1A98FF" },
+  appletv: { title: "Apple TV", check: "checkAppleTV", url: "https://tv.apple.com", color: "#000000" },
   youtube: { title: "YouTube Premium", label: "YouTube", check: "checkYoutube", url: "https://www.youtube.com/premium", color: "#E62117" },
   spotify: { title: "Spotify", check: "checkSpotify", url: "https://www.spotify.com", color: "#117C39" },
   tiktok: { title: "TikTok", check: "checkTikTok", url: "https://www.tiktok.com/", color: "#191919" },
