@@ -1,15 +1,15 @@
 /**
  * 流媒体与 AI 服务检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 2.3.4 (2026-12-16)
+ * @version 2.3.5 (2026-12-17)
  * @changelog (latest 3 versions)
+ * - 2.3.5 (2026-12-17)
+ *   新增 Prime Video：Stash 提供独立卡片；Surge 为可选（primevideo=true），位于 HBO Max 之后，仅可用时显示。
  * - 2.3.4 (2026-12-16)
  *   Disney+ 的 API 明确时不再等待主页；YouTube、TikTok、Gemini 超时后不再追加请求。
  *   Stash 共享日志改为每次运行写入一次，Netflix 价格缓存只保存地区价格表。
  * - 2.3.3 (2026-12-12)
  *   隔离单项异常，限流时停止重试，收紧重定向和 Meta AI 判据。
  *   地区暂缺时保留通知基线，校验 Netflix 价格表后再更新缓存。
- * - 2.3.2 (2026-12-12)
- *   Stash 的 ChatGPT 和 Claude 地区探针改用 5 秒整数超时，修复 Windows 拒绝小数参数导致的 ER。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/media-check.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://github.com/oneclickvirt/UnlockTests/tree/main/transnation
@@ -17,7 +17,7 @@
  *
  * 参数：
  * - service：Stash 使用 SERVICES 中的服务 ID；空值 / all 汇总，logs 只收集日志，monitor 定时检查变化。
- *   Surge 始终汇总 SERVICES 中的 11 项；viu=true 可附加 Viu，仅可用时显示。
+ *   Surge 始终汇总 SERVICES 中的 11 项常驻服务；primevideo=true、viu=true 可附加 Prime Video、Viu，仅可用时显示。
  * - mode=collapsed：保留 Stash 长按节点上下文，忽略 proxy，关闭变化通知。
  * - proxy：URL 编码的节点或策略组；留空按客户端分流。
  * - nfprice=false：关闭 Netflix 价格显示，默认开启。
@@ -51,7 +51,7 @@ function finishPanel({ backgroundColor, ...panel }) {
 
 // 全局配置常量
 const CONFIG = {
-  VERSION: "2.3.4",
+  VERSION: "2.3.5",
   UA: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   TIMEOUT: 8000,
   // Windows 版 Stash 要求 HTTP 超时为整数秒，Surge 保持原有时限。
@@ -330,7 +330,7 @@ class Utils {
         }
       } catch (_) {} // 旧版客户端未展开表单时使用静态默认参数。
     }
-    ["nfprice", "notify", "viu"].forEach(key => {
+    ["nfprice", "notify", "viu", "primevideo"].forEach(key => {
       if (result[key] !== undefined) result[key] = result[key].trim().toLowerCase();
     });
     return result;
@@ -710,6 +710,26 @@ class ServiceChecker {
     } catch (error) {
       return Utils.errorResult(error);
     }
+  }
+
+  /**
+   * Prime Video 解锁检测；Stash 为独立卡片，Surge 为可选检测
+   * 参考 lmc999/RegionRestrictionCheck 与 UnlockTests：页面的 currentTerritory 为访问地区，
+   * isServiceRestricted 表示该地区未提供服务；Amazon 验证页属于未知，不判为受限。
+   * @returns {Promise<Object>} 检测结果
+   */
+  static async checkPrimeVideo() {
+    try {
+      const res = await Utils.request({ url: "https://www.primevideo.com/" });
+      if (/isServiceRestricted/i.test(res.body)) return Utils.createResult(STATUS.FAIL, "NO");
+      const issue = Utils.responseProblem(res);
+      if (issue) return issue;
+      const region = Utils.country(res.body.match(/"currentTerritory"\s*:\s*"([a-z]{2})"/i)?.[1]);
+      if (!region) return Utils.createResult(STATUS.ERROR, "Error");
+      // UnlockTests 同样把这些受制裁或未开放地区视为不可用。
+      return ["CN", "CU", "IR", "KP", "SY"].includes(region)
+        ? Utils.createResult(STATUS.FAIL, "NO") : Utils.createResult(STATUS.OK, region);
+    } catch (error) { return Utils.errorResult(error); }
   }
 
   /**
@@ -1122,6 +1142,7 @@ const SERVICES = {
   netflix: { title: "Netflix", check: "checkNetflix", url: "https://www.netflix.com", color: "#E50914" },
   disney: { title: "Disney+", check: "checkDisney", url: "https://www.disneyplus.com", color: "#113CCF" },
   hbomax: { title: "HBO Max", check: "checkHBOMax", url: "https://www.hbomax.com", color: "#191919" },
+  primevideo: { title: "Prime Video", check: "checkPrimeVideo", url: "https://www.primevideo.com", color: "#0779FF", surgeOptional: true },
   youtube: { title: "YouTube Premium", label: "YouTube", check: "checkYoutube", url: "https://www.youtube.com/premium", color: "#E62117" },
   spotify: { title: "Spotify", check: "checkSpotify", url: "https://www.spotify.com", color: "#117C39" },
   tiktok: { title: "TikTok", check: "checkTikTok", url: "https://www.tiktok.com/", color: "#191919" },
@@ -1131,6 +1152,13 @@ const SERVICES = {
   metaai: { title: "Meta AI", check: "checkMetaAI", url: "https://www.meta.ai/", color: "#0866FF" },
   reddit: { title: "Reddit", check: "checkReddit", url: "https://www.reddit.com", color: "#D93900" }
 };
+
+// Surge 汇总面板的可选服务：对应参数为 true 时检测，仅可用时显示在 after 指定的服务之后。
+// SERVICES 中标记 surgeOptional 的服务在 Stash 是常驻卡片，在 Surge 只走这里。
+const OPTIONAL_SERVICES = [
+  { id: "primevideo", title: SERVICES.primevideo.title, check: SERVICES.primevideo.check, after: "hbomax" },
+  { id: "viu", title: "Viu", check: "checkViu", after: "youtube" }
+];
 
 // 运行环境在一次运行内不变，汇总时各服务共用同一段描述。
 let runtimeDetails;
@@ -1207,14 +1235,17 @@ async function runServiceTile(service) {
     // Netflix 价格表与各服务检测并行预取（仅在开启价格显示时）
     const pricesPromise = !monitor && args.nfprice !== "false" ? ServiceChecker.fetchNetflixPrices() : null;
     // 汇总与独立卡片共用服务表，顺序和新增服务只维护一次。
-    const definitions = Object.entries(SERVICES);
-    // Viu 也纳入同一批异常隔离，避免单项拒绝导致整个面板丢失。
-    const checks = definitions.map(([, definition]) => checkService(definition));
-    if (!IS_STASH && args.viu === "true") checks.push(checkService({ title: "Viu", check: "checkViu" }));
+    const definitions = Object.entries(SERVICES).filter(([, definition]) => IS_STASH || !definition.surgeOptional);
+    // Surge 可选服务也纳入同一批异常隔离，避免单项拒绝导致整个面板丢失。
+    const optional = IS_STASH ? [] : OPTIONAL_SERVICES.filter(item => args[item.id] === "true");
+    const checks = definitions.map(([, definition]) => checkService(definition))
+      .concat(optional.map(item => checkService(item)));
     const settled = await Promise.allSettled(checks);
     const results = settled.map(item => item.status === "fulfilled" ? item.value : Utils.errorResult(item.reason));
-    const viu = results[definitions.length];
-    // 按服务 ID 查找，SERVICES 调整顺序时价格和 Viu 位置不会错位。
+    const extras = optional.map((item, index) => ({
+      id: item.id, name: item.title, after: item.after, result: results[definitions.length + index]
+    }));
+    // 按服务 ID 查找，SERVICES 调整顺序时价格和可选服务位置不会错位。
     const services = definitions.map(([id, definition], index) => ({
       id, name: definition.label || definition.title, result: results[index]
     }));
@@ -1224,13 +1255,14 @@ async function runServiceTile(service) {
     }
 
     if (args.notify === "true" && args.mode !== "collapsed") {
-      try { notifyUnlockChanges(viu ? services.concat({ name: "Viu", result: viu }) : services); }
+      try { notifyUnlockChanges(services.concat(extras)); }
       catch { MediaLog.log("[media-check] 通知或状态存储失败，继续显示面板。"); }
     }
-    // Surge 的 Viu 紧随 YouTube，保持仅可用时显示的规则。
-    if (viu && viu.status === STATUS.OK) {
-      const youtube = services.findIndex(s => s.id === "youtube");
-      services.splice(youtube < 0 ? services.length : youtube + 1, 0, { id: "viu", name: "Viu", result: viu });
+    // 可选服务紧随各自的锚点服务，保持仅可用时显示的规则。
+    for (const extra of extras) {
+      if (extra.result.status !== STATUS.OK) continue;
+      const anchor = services.findIndex(s => s.id === extra.after);
+      services.splice(anchor < 0 ? services.length : anchor + 1, 0, extra);
     }
 
     if (monitor) {

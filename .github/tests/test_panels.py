@@ -78,7 +78,7 @@ class TileConfigurationTests(unittest.TestCase):
             'ip-security-panel': {'lang': 'en', 'risk_api': 'proxycheck', 'local_geoapi': 'ipsb', 'remote_geoapi': 'ipinfo',
                                   'ipqs_key': 'null', 'maxmind_key': 'account:key+with&equals=', 'mask_ip': '2',
                                   'tw_flag': 'tw', 'notify': 'false', 'event_delay': '30', 'panel_interval': '20'},
-            'media-check-panel': {'nfprice': 'false', 'geminiapikey': 'key+with&equals=', 'notify': 'true', 'viu': 'true'}
+            'media-check-panel': {'nfprice': 'false', 'geminiapikey': 'key+with&equals=', 'notify': 'true', 'viu': 'true', 'primevideo': 'true'}
         }
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -96,7 +96,7 @@ class TileConfigurationTests(unittest.TestCase):
                     config = yaml.safe_load((panels / (stem + '.stoverride')).read_text())
                     for entry in config['tiles'] + config['cron']['script']:
                         args = {k: v[0] for k, v in parse_qs(entry['argument'], keep_blank_values=True).items()}
-                        for key in ('event_delay', 'panel_interval', 'viu'):
+                        for key in ('event_delay', 'panel_interval', 'viu', 'primevideo'):
                             self.assertNotIn(key, args)
                         if args.get('task') == 'logs' or args.get('service') == 'logs':
                             self.assertEqual(args, {'task': 'logs'} if stem == 'ip-security-panel' else {'service': 'logs'})
@@ -263,7 +263,7 @@ class TileConfigurationTests(unittest.TestCase):
 
     def test_media_service_order_and_script_urls(self):
         config = yaml.safe_load((PANELS / 'media-check-panel.stoverride').read_text())
-        expected = ['netflix', 'disney', 'hbomax', 'youtube', 'spotify', 'tiktok', 'chatgpt',
+        expected = ['netflix', 'disney', 'hbomax', 'primevideo', 'youtube', 'spotify', 'tiktok', 'chatgpt',
                     'claude', 'gemini', 'metaai', 'reddit']
         actual = [parse_qs(tile['argument'])['service'][0] for tile in config['tiles']]
         self.assertEqual(actual, expected)

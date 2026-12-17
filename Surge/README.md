@@ -68,7 +68,7 @@ Stash IP 变化通知默认开启，每 10 分钟检查，首次成功检测仅�
 
 ### 流媒体与 AI
 
-默认检测 Netflix、Disney+、HBO Max、YouTube Premium、Spotify、TikTok、ChatGPT、Claude、Gemini、Meta AI、Reddit，共 11 项。Surge 另可启用 Viu；Stash 提供 11 张独立卡片。
+默认检测 Netflix、Disney+、HBO Max、YouTube Premium、Spotify、TikTok、ChatGPT、Claude、Gemini、Meta AI、Reddit，共 11 项。Surge 另可启用 Prime Video、Viu，仅可用时显示；Stash 提供 12 张独立卡片（含 Prime Video）。
 
 结果显示地区或状态：`NO` 为明确受限，`TO` 为超时，`ER` 为响应无法确认或请求错误。实际使用还受账号、订阅及浏览器验证影响。检测参考 [Stash 官方示例](https://github.com/StashNetworks/misc/tree/main/collapsed-tiles) 与 [UnlockTests](https://github.com/oneclickvirt/UnlockTests/tree/main/transnation)。
 
