@@ -59,7 +59,7 @@ tiles:
     title: 'Prime Video'
     content: 'Loading...'
     icon: 'https://cdn.jsdelivr.net/gh/selfhst/icons/png/amazon-prime-video-light.png'
-    backgroundColor: '#1A98FF'
+    backgroundColor: '#0779FF'
     collapsed: true
     url: 'https://www.primevideo.com'
     argument: 'service=primevideo&mode=collapsed&notify=false&log=shared'

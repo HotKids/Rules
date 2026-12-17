@@ -85,7 +85,7 @@ def _stash_panel_argument(argument: str, defaults: dict, stem: str) -> str:
         if args.get("service", "all") in ("all", "netflix"):
             keys.append("nfprice")
         args.pop("geminiapikey", None)
-        # viu 仅供 Surge 汇总面板使用。
+        # viu、primevideo 仅供 Surge 汇总面板使用。
     else:
         return argument
     for key in keys:

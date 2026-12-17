@@ -2203,7 +2203,7 @@ test('Summary price and Viu placement follow service ids when SERVICES is reorde
     o.url.includes('spotify')?{body:spotifyConfig('JP')}:{status:503};
   const options={client:'surge',argument:'nfprice=true&viu=true'};
   const current=(await tile('all',response,options)).output.content.split('\n');
-  assert.deepEqual(current.slice(0,6),['Netflix     ➟ HK | 118 HKD','Disney+     ➟ ER','HBO Max     ➟ ER','Prime Video ➟ ER','YouTube     ➟ SG','Viu         ➟ SG']);
+  assert.deepEqual(current.slice(0,5),['Netflix     ➟ HK | 118 HKD','Disney+     ➟ ER','HBO Max     ➟ ER','YouTube     ➟ SG','Viu         ➟ SG']);
   const moved=(await tile('all',response,{...options,source})).output.content.split('\n');
   assert.deepEqual(moved.slice(0,2),['YouTube     ➟ SG','Viu         ➟ SG']);
   assert.equal(moved[moved.indexOf('Spotify     ➟ JP')+1],'Netflix     ➟ HK | 118 HKD');
@@ -2325,7 +2325,7 @@ test('Prime Video reports the page territory and keeps restricted regions apart 
   for(const [body,content] of [['{"currentTerritory":"SG"}','SG'],['"currentTerritory" : "jp"','JP']]) {
     const r=await tile('primevideo',{body});
     assert.equal(r.output.content,content);
-    assert.equal(r.output.backgroundColor,'#1A98FF');
+    assert.equal(r.output.backgroundColor,'#0779FF');
     assert.equal(r.requests.length,1);
     assert.equal(r.requests[0].url,'https://www.primevideo.com/');
   }
@@ -2539,7 +2539,7 @@ test('TikTok checks fallback status, regions and explicit Hong Kong restriction'
   assert.equal(rejected.output.content,'ER');
   assert.equal((await tile('tiktok',{body:'<title>Just a moment...</title>'})).output.content,'ER');
 });
-test('Surge and Stash summaries include all twelve services in the requested order',async()=>{
+test('Summaries keep the service order; Prime Video is a Stash card and optional on Surge',async()=>{
   const response=o=>{
     const u=o.url;
     if(u.includes('netflix'))return {body:'<title>Watch Example | Netflix</title>'};
@@ -2556,15 +2556,26 @@ test('Surge and Stash summaries include all twelve services in the requested ord
     if(u.includes('viu'))return {body:'/ott/hk/'};
     return {body:'<html>Welcome</html>'};
   };
-  for(const client of ['stash','surge']) {
+  const base=['Netflix','Disney+','HBO Max','YouTube','Spotify','TikTok','ChatGPT','Claude','Gemini','Meta AI','Reddit'];
+  const withPrime=[...base.slice(0,3),'Prime Video',...base.slice(3)];
+  const names=r=>r.output.content.split('\n').map(line=>line.split('➟')[0].trim());
+  for(const [client,expected] of [['stash',withPrime],['surge',base]]) {
     const r=await tile('all',response,{client});
-    const names=r.output.content.split('\n').map(line=>line.split('➟')[0].trim());
-    assert.deepEqual(names,['Netflix','Disney+','HBO Max','Prime Video','YouTube','Spotify','TikTok','ChatGPT','Claude','Gemini','Meta AI','Reddit']);
-    assert.match(r.output.title,/12\/12/);
+    assert.deepEqual(names(r),expected);
+    assert.match(r.output.title,new RegExp(`${expected.length}/${expected.length}`));
     assert.ok(r.output[client==='stash'?'backgroundColor':'icon-color']);
+    assert.equal(r.requests.some(o=>o.url.includes('primevideo')),client==='stash');
   }
   const viu=await tile('all',response,{client:'surge',argument:'viu=true'});
-  assert.match(viu.output.title,/13\/13/);assert.match(viu.output.content.split('\n')[5],/^Viu/);
+  assert.match(viu.output.title,/12\/12/);assert.match(viu.output.content.split('\n')[4],/^Viu/);
+  // Surge 可选项：开启后紧随 HBO Max，与 Viu 可同时启用；不可用时隐藏。
+  const prime=await tile('all',response,{client:'surge',argument:'primevideo=true'});
+  assert.deepEqual(names(prime),withPrime);assert.match(prime.output.title,/12\/12/);
+  const both=await tile('all',response,{client:'surge',argument:'primevideo=true&viu=true'});
+  assert.deepEqual(names(both),[...withPrime.slice(0,5),'Viu',...withPrime.slice(5)]);assert.match(both.output.title,/13\/13/);
+  const hidden=await tile('all',o=>o.url.includes('primevideo')?{body:'{"currentTerritory":"CN"}'}:response(o),
+    {client:'surge',argument:'primevideo=true'});
+  assert.deepEqual(names(hidden),base);assert.match(hidden.output.title,/11\/11/);
 });
 test('IP metadata starts while IPv6 is still pending',async()=>{
   let pending, geoStarted=false;
