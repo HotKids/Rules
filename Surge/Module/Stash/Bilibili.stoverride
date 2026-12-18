@@ -39,7 +39,12 @@ http:
     status-code: 200
     headers:
       content-type: application/json
-  - match: ^https:\/\/ap[ip]\.bilibili\.com\/x\/(?:resource\/(?:top\/activity|patch\/tab(?:\/v2)?)|v2\/search\/square|vip\/ads\/materials)\?
+  - match: ^https:\/\/app\.bilibili\.com\/x\/v2\/search\/square\?
+    text: '{"code":-404,"message":"-404","ttl":1,"data":null}'
+    status-code: 200
+    headers:
+      content-type: application/json
+  - match: ^https:\/\/ap[ip]\.bilibili\.com\/x\/(?:resource\/(?:top\/activity|patch\/tab(?:\/v2)?)|vip\/ads\/materials)\?
     text: '{"code":-404,"message":"-404","ttl":1,"data":null}'
     status-code: 200
     headers:
