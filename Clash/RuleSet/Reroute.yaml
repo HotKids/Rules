@@ -13,3 +13,7 @@ payload:
   # > CASETiFY
   ### 中国官网直连较慢
   - DOMAIN-SUFFIX,casetify.cn
+
+  # > CMHK
+  ### 中国移动香港
+  - DOMAIN-SUFFIX,hk.chinamobile.com

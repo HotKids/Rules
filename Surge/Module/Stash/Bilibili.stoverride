@@ -79,7 +79,7 @@ http:
       grpc-status: '0'
   script:
   - name: Bilibili-bilibili.request
-    match: ^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.(?:app\.viewunite\.v1\.View\/View|main\.community\.reply\.v1\.Reply\/MainList)$
+    match: ^https:\/\/grpc\.biliapi\.net\/bilibili\.(?:app\.viewunite\.v1\.View\/View|main\.community\.reply\.v1\.Reply\/MainList)$
     type: request
     require-body: true
     binary-mode: true

@@ -1,6 +1,5 @@
 ### fork from https://raw.githubusercontent.com/SukkaLab/ruleset.skk.moe/master/List/ip/reject.conf
 # > Bogus
-DOMAIN,7h15.rul353t.1s.m4d3.by.sukk4w.skk.moe
 IP-CIDR,10.72.25.0/24,no-resolve
 IP-CIDR,39.107.15.115/32,no-resolve
 IP-CIDR,47.89.59.182/32,no-resolve
@@ -530,7 +529,6 @@ IP-CIDR,172.255.6.107/32,no-resolve
 IP-CIDR,172.255.6.147/32,no-resolve
 IP-CIDR,172.255.6.219/32,no-resolve
 IP-CIDR,172.255.6.225/32,no-resolve
-IP-CIDR,172.255.6.254/32,no-resolve
 IP-CIDR,173.208.96.42/31,no-resolve
 IP-CIDR,173.208.96.44/31,no-resolve
 IP-CIDR,173.208.96.46/32,no-resolve
@@ -765,20 +763,20 @@ IP-CIDR,222.221.5.204/32,no-resolve
 IP-CIDR,222.221.5.252/31,no-resolve
 IP-CIDR,223.29.226.200/32,no-resolve
 IP-CIDR,223.82.248.117/32,no-resolve
-IP-CIDR6,2001:240:bb5f:1980:0:1:80b:ad00/128,no-resolve
-IP-CIDR6,2001:240:bb46:8267:0:1:dae1:f840/128,no-resolve
-IP-ASN,1012
+IP-CIDR6,2001:240:bb46:8267::1:dae1:f840/128,no-resolve
+IP-CIDR6,2001:240:bb5f:1980::1:80b:ad00/128,no-resolve
 IP-ASN,945
-IP-ASN,401111
-IP-ASN,62853
-IP-ASN,7719
-IP-ASN,54625
-IP-ASN,7257
-IP-ASN,18044
-IP-ASN,62489
+IP-ASN,1012
 IP-ASN,5111
-IP-ASN,14651
+IP-ASN,7257
 IP-ASN,7480
-IP-ASN,61302
+IP-ASN,7719
+IP-ASN,14651
+IP-ASN,18044
+IP-ASN,54625
 IP-ASN,60539
 IP-ASN,60842
+IP-ASN,61302
+IP-ASN,62489
+IP-ASN,62853
+IP-ASN,401111

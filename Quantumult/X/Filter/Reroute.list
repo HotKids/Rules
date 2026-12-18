@@ -12,3 +12,7 @@ DOMAIN-SUFFIX,updf.com,Reroute
 # > CASETiFY
 ### 中国官网直连较慢
 DOMAIN-SUFFIX,casetify.cn,Reroute
+
+# > CMHK
+### 中国移动香港
+DOMAIN-SUFFIX,hk.chinamobile.com,Reroute
