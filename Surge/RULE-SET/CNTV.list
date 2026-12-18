@@ -72,7 +72,6 @@ IP-CIDR,150.109.28.51/32,no-resolve
 DOMAIN,vod-interyk.youku.tv
 // DOMAIN-SUFFIX,youku.tv
 
-# > AppGallery
-# >> HUAWEI AppGallery
+# > HUAWEI AppGallery
 ## 华为应用商店地区判定
 DOMAIN,store-drcn.hispace.dbankcloud.com,extended-matching
