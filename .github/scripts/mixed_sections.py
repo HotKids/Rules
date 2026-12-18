@@ -82,8 +82,16 @@ class MixedSections:
         else:
             self.heading = max((plain, flat), key=score)
         self.members = {}
+        self.wrapped = {}
         for path, title in preferred.items():
-            if title not in names[self.heading] and aliases[path] in names[self.heading]:
+            sole = self._sole_flat_title(sources[path]) if self.heading == flat else None
+            if sole:
+                # A member with a single '# >' section keeps that heading instead of
+                # being wrapped as '# > file' / '# >> section'.
+                if sole != title:
+                    self.wrapped[title] = sole
+                title = sole
+            elif title not in names[self.heading] and aliases[path] in names[self.heading]:
                 title = aliases[path]
             if title in self.members:
                 raise ValueError(f"Multiple sources for {target.name} section {title}")
@@ -105,6 +113,16 @@ class MixedSections:
         positions = {}
         for i in range(1, len(parts), 2):
             title = parts[i][len(self.heading):].strip()
+            if title in self.wrapped and title not in self.members:
+                # Read a section written before single-section members were flattened.
+                body = parts[i + 1].splitlines(keepends=True)
+                first = next((n for n, line in enumerate(body) if line.strip() and not self.is_tag(line)), None)
+                title = self.wrapped[title]
+                ending = parts[i][len(parts[i].rstrip("\r\n")):]
+                parts[i] = self.heading + title + ending
+                if first is not None and body[first].strip() == "# >> " + title:
+                    del body[first]
+                    parts[i + 1] = "".join(body)
             if title in self.members:
                 if title in positions:
                     raise ValueError(f"Repeated section in {self.target}: {title}")
@@ -113,6 +131,13 @@ class MixedSections:
 
     def _metadata(self, line):
         return self.is_tag(line) or line.strip() == self.boundary or line.startswith("### fork from ")
+
+    def _sole_flat_title(self, text):
+        headings = [match for line in text.splitlines()
+                    if not self._metadata(line) and (match := _HEADING.match(line))]
+        if len(headings) == 1 and headings[0][1] == "# > ":
+            return headings[0][2].strip()
+        return None
 
     def _source_title(self, text):
         for line in text.splitlines():

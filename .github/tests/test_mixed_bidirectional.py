@@ -131,6 +131,32 @@ class MixedDirectionTests(unittest.TestCase):
         self.assertEqual(self.read('Gemini'), self.gemini.replace('old.example', 'agreed.example'))
         self.assertEqual(parents, [self.read(name) for name in ('GenAI', 'Tools')])
 
+    def test_single_section_member_keeps_its_heading_without_nesting(self):
+        self.write('Hub', '# > Manual\nDOMAIN,manual.example\n')
+        base = self.commit('Handwritten flat target')
+        self.write('Store', '# > Vendor Store\n### Hub\n## note\nDOMAIN,store.example\n')
+        self.commit('Single-section member joins')
+        self.sync(base)
+        hub = '# > Manual\nDOMAIN,manual.example\n\n# > Vendor Store\n## note\nDOMAIN,store.example\n'
+        self.assertEqual(self.read('Hub'), hub)
+        base = self.commit('Projected')
+        self.edit('Hub', 'store.example', 'edited.example')
+        self.commit('Edit the flat section')
+        self.sync(base)
+        self.assertEqual(self.read('Store'), '# > Vendor Store\n### Hub\n## note\nDOMAIN,edited.example\n')
+        self.assertEqual(self.read('Hub'), hub.replace('store.example', 'edited.example'))
+
+    def test_previously_wrapped_single_section_is_flattened(self):
+        self.write('Store', '# > Vendor Store\n### Hub\nDOMAIN,store.example\n')
+        self.write('Hub', '# > Manual\nDOMAIN,manual.example\n\n'
+                   '# > Store\n# >> Vendor Store\nDOMAIN,store.example\n')
+        base = self.commit('Layout from the older generator')
+        for event in ('push', 'schedule'):
+            self.sync(base, event=event)
+            self.assertEqual(self.read('Hub'), '# > Manual\nDOMAIN,manual.example\n\n'
+                             '# > Vendor Store\nDOMAIN,store.example\n')
+            self.assertEqual(self.read('Store'), '# > Vendor Store\n### Hub\nDOMAIN,store.example\n')
+
     def test_nested_outer_edits_reach_leaf_without_leaking_intermediate_manual_rules(self):
         self.write('Leaf', '# > Leaf\n### Tier\nDOMAIN,leaf.example\n')
         self.write('Tier', '# > Leaf\n### All\nDOMAIN,leaf.example\n\n'
