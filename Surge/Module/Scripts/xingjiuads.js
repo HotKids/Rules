@@ -52,6 +52,223 @@ function ($done) {
 return (function () {
 // BEGIN UPSTREAM SOURCE
 (function () {
+  'use strict';
+  function toBool(v, dflt) {
+    if (v === undefined || v === null) return dflt;
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'number') return v !== 0;
+    var s = String(v).toLowerCase();
+    if (s === 'true' || s === '1' || s === 'yes' || s === 'on') return true;
+    if (s === 'false' || s === '0' || s === 'no' || s === 'off') return false;
+    return dflt;
+  }
+  var enabled = true;
+  if (typeof $argument !== 'undefined' && $argument !== null) {
+    if (Array.isArray($argument)) enabled = toBool($argument[0], true);
+    else if (typeof $argument === 'object') enabled = toBool($argument.home_hide_feed, true);
+    else enabled = toBool($argument, true);
+  }
+  if (!enabled) { $done({}); return; }
+  console.log("DP_FEED start enabled=" + enabled);
+
+  var BODY_B64 =
+  'e7nflApdNgDjuSiEyu0/JpedI7bb9PBxbf1hlhnTAazDpq1knFijwl2VDGDlyRNKqysGu98uXeRTGvj+ac76qyWtINDTS8aq' +
+  '4h5lNPrzSs9Q0/fISeJjkDgHdBX9uJ58kWWhBazXiG4VLYV92BxKvZw0zk04J7gNSgq8xtYHI67mwRC8RsdwYSe8yVvfNTYw' +
+  'YZi1Epr3n/Tc36UhaIRqwZmkcEAN0zgXKl+o3YtUlGNk2QR9/0Pu8seJBgjQYwyIwLLzwT+EKOCnSaDBhoVb2wmMjFJVvUO0' +
+  'jB5xbmn2grGpSmkrDATkiAZ6ILi88mnWgtOA1nnYhD8NM1UaBeSD2rcH04IC3gP9SyZGzcXz4P6KSDldWR9yRMeNcTYKejwa' +
+  'G+gToRcU3Wnw9qACnibbVZqN/SFA9B/+GHnPQFgQf8GKtShOADZP0U2CLm6x3X3FPAUR/MxvRfNF0Lo9vP33GyXLZB3gUY3Z' +
+  'iN9aCvd6D+19FktHDkO+4e7f2bypBtmzjYLPSQI+0xzpiegjBk4GGez4ZOZekth1osF17ghDRe/kQDDoi1TxJeSaFThwlLjN' +
+  'CzpO3XFwosbBp//hVNEHbkegkTmPsU15cIrXJFG0DVmr6hZLCHwbjFWNvYshuN2wpnpqi1U0V8hHWBXz6xlZYyllQY94W0Cr' +
+  'VtLBiH0gEJDyVGfUFCPe7jLj/NgX4CNIl+TgLzjjl/4wV6yRY87KRvE60RA9wFpHmO7Nmsc+k3nG1uwMgsEmP8e0P+xBpCSL' +
+  'YVCi/9e6OnEmFvfGKAMX+G/Kt55QxhP5kJJ398Gl/+OMCxjosV+sHe1zAjQ+0WHUaR7wipH004LimA+YSvd7iZkmRrdC/syp' +
+  '/A5xnSAL5iJUDMNt7UQKtFiGjP/0Y9nNk9PKeeIV5jPIKxqvaaK35KcNLZY1RJK21nfpuc3ndYs9MR1rvigaJgiqAehWZOXf' +
+  'ZyBOgp6Dwn1bVmVlTBsKjBMEcADri+vJN7L4bpwt5rKrDLrkMZ7dXUdyEp9N8aREJ6kBxyHvk1pv/D8CoSJdrBV8PaTjpn+D' +
+  'm/HTOGXuLThZ6IFboMWXRXYoUmKp2fgJX/ka6a5TJepjChb1xStcQlowN+7Va3LOGjnWlzNpZsTNFqWli41shJrJHnFguSQa' +
+  'T5pGErfCICb9FjPZaZRBywdS+xxp7XBjlu3CcdXYOIg/csulGNX+xnoIb4zbg9c4bn0Ra8V0QCncXNnJaGwBJy/cAPwBOXjZ' +
+  'LSKeoZIrQ2iFvjVMZ8xJLTLEYbhne4mdYoCEx8oInhRlxli9rAbYZ1Zf9ADztD/9MyqX20k8C5eawGb/kMb//AixhBP1n3mU' +
+  'BlEF0B9hVS4GHV6tykoMHxqXRtu9O3lJvVRcaIGwPr0NSVNgH1HF45mt30NLRA28sYYuYfT/o+BHdBOGnDz4lRAYyri/R0eo' +
+  'K8uDkGmxmOx4l71gOdph/b1JWcQ/NmHasH2AWYEyOZ/k7rugeXrTjei++4QXcxJ6Ja6TUjc9Q93/4Y62jur3otGh/EbzfYt8' +
+  'NwNV3vqXcp7YbdErHwaRpUxO4VKyITDmtTvTsknuJ1o2/bxtwzKRU15Tr5fzS7Au4e/ldMchxZ/P+LdbMoyWvFLSEY2pgqw4' +
+  'KAiP83seZ0upSmD3EjSO4YTK0k/FC1/nOH9LFtNjMu7dNBX5dn6P3on8ocFNiwlSK+l685Rtgmup3/4UKrcf0x4dJPiZkbX5' +
+  'Yfaojd+o4LOZYvLn3eVX707tJ8bza6PpWfPxVZpWXTE=';
+
+  function b64decode(s) {
+    var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    var out = [], buf = 0, bits = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      if (c === '=') break;
+      var v = chars.indexOf(c);
+      if (v < 0) continue;
+      buf = (buf << 6) | v; bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 0xff); }
+    }
+    return new Uint8Array(out);
+  }
+
+  var headers = {};
+  var src = ($response && $response.headers) || {};
+  Object.keys(src).forEach(function (k) {
+    var lk = k.toLowerCase();
+    if (lk === 'zstd-v' || lk === 'content-length' || lk === 'content-encoding') return;
+    headers[k] = src[k];
+  });
+  
+  Object.keys(headers).forEach(function (k) {
+    var lk = k.toLowerCase();
+    if (lk === 'pragma-compress' || lk === 'pragma-enc' || lk === 'pragma-ser') delete headers[k];
+  });
+  headers['pragma-compress'] = 'gzip';
+  headers['pragma-enc'] = 'aes';
+  headers['pragma-ser'] = 'dpobject';
+
+  console.log("DP_FEED done body=" + b64decode(BODY_B64).length);
+  $done({ status: 200, headers: headers, body: b64decode(BODY_B64) });
+})();
+
+// END UPSTREAM SOURCE
+}).call(this);
+},
+function ($done) {
+return (function () {
+// BEGIN UPSTREAM SOURCE
+(function () {
+  const isRequestPhase = typeof $response === "undefined" || !$response;
+  if (isRequestPhase) {
+    $done({});
+    return;
+  }
+  if (!$response.body) {
+    $done({});
+    return;
+  }
+
+  let root;
+  try {
+    root = JSON.parse($response.body);
+  } catch (e) {
+    $done({});
+    return;
+  }
+  if (!root || typeof root !== "object") {
+    $done({});
+    return;
+  }
+
+  const url = ($request && $request.url) ? $request.url : "";
+  const data = root.data;
+  let changed = false;
+
+  if (url.indexOf("searchTextConf/queryList") >= 0) {
+    if (Array.isArray(data) && data.length > 0) {
+      root.data = [];
+      changed = true;
+    }
+  }
+
+  if (url.indexOf("hotwordsStore/queryList") >= 0) {
+    if (Array.isArray(data) && data.length > 0) {
+      root.data = [];
+      changed = true;
+    }
+  }
+
+  if (url.indexOf("searchRankGroup/getOneGroup") >= 0) {
+    if (data && Array.isArray(data.moduleList) && data.moduleList.length > 0) {
+      data.moduleList = [];
+      changed = true;
+    }
+  }
+
+  if (url.indexOf("getUserGoodsConfiguration") >= 0) {
+    if (data && Array.isArray(data.goodsInfo) && data.goodsInfo.length > 0) {
+      data.goodsInfo = [];
+      changed = true;
+    }
+  }
+
+  if (url.indexOf("batchGetDiscoverModuleData") >= 0) {
+    // 发现页整页模块不要清空，否则发现页会变空白；
+    // 只处理明确的广告模块，保留会员说/晒图等内容。
+    if (data && Array.isArray(data.pageModuleVOList)) {
+      const next = [];
+      for (let i = 0; i < data.pageModuleVOList.length; i++) {
+        const m = data.pageModuleVOList[i] || {};
+        if (m.moduleSign === "imageAdsModule") continue;
+        next.push(m);
+      }
+      if (next.length !== data.pageModuleVOList.length) {
+        data.pageModuleVOList = next;
+        changed = true;
+      }
+    }
+  }
+
+  if (url.indexOf("sams-user/window/get") >= 0) {
+    if (data && typeof data === "object" && Object.keys(data).length > 0) {
+      root.data = null;
+      changed = true;
+    }
+  }
+
+  if (url.indexOf("AdgroupData/queryNonmemberAd") >= 0) {
+    if (data && typeof data === "object" && Object.keys(data).length > 0) {
+      root.data = null;
+      changed = true;
+    }
+  }
+
+  if (url.indexOf("member_guide/pop_up") >= 0 ||
+      url.indexOf("membership/one_card_popup") >= 0 ||
+      url.indexOf("sams-user/membership/one_card_popup") >= 0 ||
+      url.indexOf("get_save_money_pop") >= 0) {
+    if (data && typeof data === "object" && Object.keys(data).length > 0) {
+      root.data = null;
+      changed = true;
+    }
+  }
+
+  if (url.indexOf("getPageModuleData") >= 0 || url.indexOf("homePageRecommendByLocation") >= 0) {
+    if (data && Array.isArray(data.pageModuleVOList)) {
+      const BLACK = {
+        imageAdsModule: 1,
+        rankTopModule: 1
+      };
+      const next = [];
+      for (let i = 0; i < data.pageModuleVOList.length; i++) {
+        const m = data.pageModuleVOList[i] || {};
+        if (BLACK[m.moduleSign]) continue;
+        next.push(m);
+      }
+      if (next.length !== data.pageModuleVOList.length) {
+        data.pageModuleVOList = next;
+        changed = true;
+      }
+      for (let i = 0; i < next.length; i++) {
+        const m = next[i] || {};
+        const cats = m.renderContent && Array.isArray(m.renderContent.categories) ? m.renderContent.categories : null;
+        if (!cats) continue;
+        for (let j = 0; j < cats.length; j++) {
+          const cc = cats[j] && cats[j].categoryContent;
+          if (cc && Array.isArray(cc.originalItemList) && cc.originalItemList.length > 0) {
+            cc.originalItemList = [];
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
+  $done(changed ? { body: JSON.stringify(root) } : {});
+})();
+
+// END UPSTREAM SOURCE
+}).call(this);
+},
+function ($done) {
+return (function () {
+// BEGIN UPSTREAM SOURCE
+(function () {
   "use strict";
 
   const AES_KEY_STR = "53a8ac0c7764b962103226addd259e87";
@@ -647,226 +864,9 @@ return (function () {
 
 // END UPSTREAM SOURCE
 }).call(this);
-},
-function ($done) {
-return (function () {
-// BEGIN UPSTREAM SOURCE
-(function () {
-  'use strict';
-  function toBool(v, dflt) {
-    if (v === undefined || v === null) return dflt;
-    if (typeof v === 'boolean') return v;
-    if (typeof v === 'number') return v !== 0;
-    var s = String(v).toLowerCase();
-    if (s === 'true' || s === '1' || s === 'yes' || s === 'on') return true;
-    if (s === 'false' || s === '0' || s === 'no' || s === 'off') return false;
-    return dflt;
-  }
-  var enabled = true;
-  if (typeof $argument !== 'undefined' && $argument !== null) {
-    if (Array.isArray($argument)) enabled = toBool($argument[0], true);
-    else if (typeof $argument === 'object') enabled = toBool($argument.home_hide_feed, true);
-    else enabled = toBool($argument, true);
-  }
-  if (!enabled) { $done({}); return; }
-  console.log("DP_FEED start enabled=" + enabled);
-
-  var BODY_B64 =
-  'e7nflApdNgDjuSiEyu0/JpedI7bb9PBxbf1hlhnTAazDpq1knFijwl2VDGDlyRNKqysGu98uXeRTGvj+ac76qyWtINDTS8aq' +
-  '4h5lNPrzSs9Q0/fISeJjkDgHdBX9uJ58kWWhBazXiG4VLYV92BxKvZw0zk04J7gNSgq8xtYHI67mwRC8RsdwYSe8yVvfNTYw' +
-  'YZi1Epr3n/Tc36UhaIRqwZmkcEAN0zgXKl+o3YtUlGNk2QR9/0Pu8seJBgjQYwyIwLLzwT+EKOCnSaDBhoVb2wmMjFJVvUO0' +
-  'jB5xbmn2grGpSmkrDATkiAZ6ILi88mnWgtOA1nnYhD8NM1UaBeSD2rcH04IC3gP9SyZGzcXz4P6KSDldWR9yRMeNcTYKejwa' +
-  'G+gToRcU3Wnw9qACnibbVZqN/SFA9B/+GHnPQFgQf8GKtShOADZP0U2CLm6x3X3FPAUR/MxvRfNF0Lo9vP33GyXLZB3gUY3Z' +
-  'iN9aCvd6D+19FktHDkO+4e7f2bypBtmzjYLPSQI+0xzpiegjBk4GGez4ZOZekth1osF17ghDRe/kQDDoi1TxJeSaFThwlLjN' +
-  'CzpO3XFwosbBp//hVNEHbkegkTmPsU15cIrXJFG0DVmr6hZLCHwbjFWNvYshuN2wpnpqi1U0V8hHWBXz6xlZYyllQY94W0Cr' +
-  'VtLBiH0gEJDyVGfUFCPe7jLj/NgX4CNIl+TgLzjjl/4wV6yRY87KRvE60RA9wFpHmO7Nmsc+k3nG1uwMgsEmP8e0P+xBpCSL' +
-  'YVCi/9e6OnEmFvfGKAMX+G/Kt55QxhP5kJJ398Gl/+OMCxjosV+sHe1zAjQ+0WHUaR7wipH004LimA+YSvd7iZkmRrdC/syp' +
-  '/A5xnSAL5iJUDMNt7UQKtFiGjP/0Y9nNk9PKeeIV5jPIKxqvaaK35KcNLZY1RJK21nfpuc3ndYs9MR1rvigaJgiqAehWZOXf' +
-  'ZyBOgp6Dwn1bVmVlTBsKjBMEcADri+vJN7L4bpwt5rKrDLrkMZ7dXUdyEp9N8aREJ6kBxyHvk1pv/D8CoSJdrBV8PaTjpn+D' +
-  'm/HTOGXuLThZ6IFboMWXRXYoUmKp2fgJX/ka6a5TJepjChb1xStcQlowN+7Va3LOGjnWlzNpZsTNFqWli41shJrJHnFguSQa' +
-  'T5pGErfCICb9FjPZaZRBywdS+xxp7XBjlu3CcdXYOIg/csulGNX+xnoIb4zbg9c4bn0Ra8V0QCncXNnJaGwBJy/cAPwBOXjZ' +
-  'LSKeoZIrQ2iFvjVMZ8xJLTLEYbhne4mdYoCEx8oInhRlxli9rAbYZ1Zf9ADztD/9MyqX20k8C5eawGb/kMb//AixhBP1n3mU' +
-  'BlEF0B9hVS4GHV6tykoMHxqXRtu9O3lJvVRcaIGwPr0NSVNgH1HF45mt30NLRA28sYYuYfT/o+BHdBOGnDz4lRAYyri/R0eo' +
-  'K8uDkGmxmOx4l71gOdph/b1JWcQ/NmHasH2AWYEyOZ/k7rugeXrTjei++4QXcxJ6Ja6TUjc9Q93/4Y62jur3otGh/EbzfYt8' +
-  'NwNV3vqXcp7YbdErHwaRpUxO4VKyITDmtTvTsknuJ1o2/bxtwzKRU15Tr5fzS7Au4e/ldMchxZ/P+LdbMoyWvFLSEY2pgqw4' +
-  'KAiP83seZ0upSmD3EjSO4YTK0k/FC1/nOH9LFtNjMu7dNBX5dn6P3on8ocFNiwlSK+l685Rtgmup3/4UKrcf0x4dJPiZkbX5' +
-  'Yfaojd+o4LOZYvLn3eVX707tJ8bza6PpWfPxVZpWXTE=';
-
-  function b64decode(s) {
-    var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-    var out = [], buf = 0, bits = 0;
-    for (var i = 0; i < s.length; i++) {
-      var c = s.charAt(i);
-      if (c === '=') break;
-      var v = chars.indexOf(c);
-      if (v < 0) continue;
-      buf = (buf << 6) | v; bits += 6;
-      if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 0xff); }
-    }
-    return new Uint8Array(out);
-  }
-
-  var headers = {};
-  var src = ($response && $response.headers) || {};
-  Object.keys(src).forEach(function (k) {
-    var lk = k.toLowerCase();
-    if (lk === 'zstd-v' || lk === 'content-length' || lk === 'content-encoding') return;
-    headers[k] = src[k];
-  });
-  
-  Object.keys(headers).forEach(function (k) {
-    var lk = k.toLowerCase();
-    if (lk === 'pragma-compress' || lk === 'pragma-enc' || lk === 'pragma-ser') delete headers[k];
-  });
-  headers['pragma-compress'] = 'gzip';
-  headers['pragma-enc'] = 'aes';
-  headers['pragma-ser'] = 'dpobject';
-
-  console.log("DP_FEED done body=" + b64decode(BODY_B64).length);
-  $done({ status: 200, headers: headers, body: b64decode(BODY_B64) });
-})();
-
-// END UPSTREAM SOURCE
-}).call(this);
-},
-function ($done) {
-return (function () {
-// BEGIN UPSTREAM SOURCE
-(function () {
-  const isRequestPhase = typeof $response === "undefined" || !$response;
-  if (isRequestPhase) {
-    $done({});
-    return;
-  }
-  if (!$response.body) {
-    $done({});
-    return;
-  }
-
-  let root;
-  try {
-    root = JSON.parse($response.body);
-  } catch (e) {
-    $done({});
-    return;
-  }
-  if (!root || typeof root !== "object") {
-    $done({});
-    return;
-  }
-
-  const url = ($request && $request.url) ? $request.url : "";
-  const data = root.data;
-  let changed = false;
-
-  if (url.indexOf("searchTextConf/queryList") >= 0) {
-    if (Array.isArray(data) && data.length > 0) {
-      root.data = [];
-      changed = true;
-    }
-  }
-
-  if (url.indexOf("hotwordsStore/queryList") >= 0) {
-    if (Array.isArray(data) && data.length > 0) {
-      root.data = [];
-      changed = true;
-    }
-  }
-
-  if (url.indexOf("searchRankGroup/getOneGroup") >= 0) {
-    if (data && Array.isArray(data.moduleList) && data.moduleList.length > 0) {
-      data.moduleList = [];
-      changed = true;
-    }
-  }
-
-  if (url.indexOf("getUserGoodsConfiguration") >= 0) {
-    if (data && Array.isArray(data.goodsInfo) && data.goodsInfo.length > 0) {
-      data.goodsInfo = [];
-      changed = true;
-    }
-  }
-
-  if (url.indexOf("batchGetDiscoverModuleData") >= 0) {
-    // 发现页整页模块不要清空，否则发现页会变空白；
-    // 只处理明确的广告模块，保留会员说/晒图等内容。
-    if (data && Array.isArray(data.pageModuleVOList)) {
-      const next = [];
-      for (let i = 0; i < data.pageModuleVOList.length; i++) {
-        const m = data.pageModuleVOList[i] || {};
-        if (m.moduleSign === "imageAdsModule") continue;
-        next.push(m);
-      }
-      if (next.length !== data.pageModuleVOList.length) {
-        data.pageModuleVOList = next;
-        changed = true;
-      }
-    }
-  }
-
-  if (url.indexOf("sams-user/window/get") >= 0) {
-    if (data && typeof data === "object" && Object.keys(data).length > 0) {
-      root.data = null;
-      changed = true;
-    }
-  }
-
-  if (url.indexOf("AdgroupData/queryNonmemberAd") >= 0) {
-    if (data && typeof data === "object" && Object.keys(data).length > 0) {
-      root.data = null;
-      changed = true;
-    }
-  }
-
-  if (url.indexOf("member_guide/pop_up") >= 0 ||
-      url.indexOf("membership/one_card_popup") >= 0 ||
-      url.indexOf("sams-user/membership/one_card_popup") >= 0 ||
-      url.indexOf("get_save_money_pop") >= 0) {
-    if (data && typeof data === "object" && Object.keys(data).length > 0) {
-      root.data = null;
-      changed = true;
-    }
-  }
-
-  if (url.indexOf("getPageModuleData") >= 0 || url.indexOf("homePageRecommendByLocation") >= 0) {
-    if (data && Array.isArray(data.pageModuleVOList)) {
-      const BLACK = {
-        imageAdsModule: 1,
-        rankTopModule: 1
-      };
-      const next = [];
-      for (let i = 0; i < data.pageModuleVOList.length; i++) {
-        const m = data.pageModuleVOList[i] || {};
-        if (BLACK[m.moduleSign]) continue;
-        next.push(m);
-      }
-      if (next.length !== data.pageModuleVOList.length) {
-        data.pageModuleVOList = next;
-        changed = true;
-      }
-      for (let i = 0; i < next.length; i++) {
-        const m = next[i] || {};
-        const cats = m.renderContent && Array.isArray(m.renderContent.categories) ? m.renderContent.categories : null;
-        if (!cats) continue;
-        for (let j = 0; j < cats.length; j++) {
-          const cc = cats[j] && cats[j].categoryContent;
-          if (cc && Array.isArray(cc.originalItemList) && cc.originalItemList.length > 0) {
-            cc.originalItemList = [];
-            changed = true;
-          }
-        }
-      }
-    }
-  }
-
-  $done(changed ? { body: JSON.stringify(root) } : {});
-})();
-
-// END UPSTREAM SOURCE
-}).call(this);
 }
 ];
-const routes = [{"name": "杏九去广告合集_1", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/app-bff-api\\/(auth|default)\\/app-config\\/full(\\?|$)", "mode": "response-body", "source": 0}, {"name": "杏九去广告合集_2", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/app-bff-api\\/(auth|default)\\/event\\/promotion\\/distribution(\\/refresh)?(\\?|$)", "mode": "response-body", "source": 0}, {"name": "杏九去广告合集_3", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/(bff2\\/(api\\/)?home\\/v2|app-bff-api\\/(auth|default)\\/getRecommendStarNews|bff2\\/marketing\\/banners)(\\?|$)", "mode": "response-body", "source": 0}, {"name": "杏九去广告合集_4", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/(bff2\\/user\\/account\\/profile|app-bff-api\\/(auth|default)\\/mine\\/info)(\\?|$)", "mode": "response-body", "source": 0}, {"name": "杏九去广告合集_5", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/bff2\\/merge\\/(mop|mod)\\/store-menu(\\?|$)", "mode": "response-body", "source": 0}, {"name": "杏九去广告合集_21", "type": "http-response", "pattern": "^https?:\\/\\/mapi\\.dianping\\.com\\/mapi\\/guesslike\\/indexfeeds\\.bin", "mode": "response-body", "source": 1}, {"name": "杏九去广告合集_22", "type": "http-response", "pattern": "^https?:\\/\\/mapi\\.dianping\\.com\\/mapi\\/guesslike\\/overseafeeds\\.bin", "mode": "response-body", "source": 1}, {"name": "杏九去广告合集_32", "type": "http-response", "pattern": "^https?:\\/\\/api-sams\\.walmartmobile\\.cn\\/api\\/v\\d+\\/sams\\/", "mode": "response-body", "source": 2}];
+const routes = [{"name": "杏九去广告合集_15", "type": "http-response", "pattern": "^https?:\\/\\/mapi\\.dianping\\.com\\/mapi\\/guesslike\\/indexfeeds\\.bin", "mode": "response-body", "source": 0}, {"name": "杏九去广告合集_16", "type": "http-response", "pattern": "^https?:\\/\\/mapi\\.dianping\\.com\\/mapi\\/guesslike\\/overseafeeds\\.bin", "mode": "response-body", "source": 0}, {"name": "杏九去广告合集_28", "type": "http-response", "pattern": "^https?:\\/\\/api-sams\\.walmartmobile\\.cn\\/api\\/v\\d+\\/sams\\/", "mode": "response-body", "source": 1}, {"name": "杏九去广告合集_29", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/app-bff-api\\/(auth|default)\\/app-config\\/full(\\?|$)", "mode": "response-body", "source": 2}, {"name": "杏九去广告合集_30", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/app-bff-api\\/(auth|default)\\/event\\/promotion\\/distribution(\\/refresh)?(\\?|$)", "mode": "response-body", "source": 2}, {"name": "杏九去广告合集_31", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/(bff2\\/(api\\/)?home\\/v2|app-bff-api\\/(auth|default)\\/getRecommendStarNews|bff2\\/marketing\\/banners)(\\?|$)", "mode": "response-body", "source": 2}, {"name": "杏九去广告合集_32", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/(bff2\\/user\\/account\\/profile|app-bff-api\\/(auth|default)\\/mine\\/info)(\\?|$)", "mode": "response-body", "source": 2}, {"name": "杏九去广告合集_33", "type": "http-response", "pattern": "^https:\\/\\/bff\\.starbucks\\.com\\.cn\\/bff2\\/merge\\/(mop|mod)\\/store-menu(\\?|$)", "mode": "response-body", "source": 2}];
 const label = native.script && native.script.name;
 let matches = typeof label === 'string' ? routes.filter(route => route.name === label) : [];
 if (matches.length === 0) {
