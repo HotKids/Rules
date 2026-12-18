@@ -11,7 +11,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from _common import write_if_changed
 from module_convert import module_targets, parse_module
@@ -334,6 +334,14 @@ def prepare_loon_scripts(entries, original_prefetched, converted_prefetched, roo
                       if (m := re.match(r"\s*#!\s*name\s*=(.*)", line))), "Loon")
         title = first.get("overrides", {}).get("name", title)
         source_routes, routes, native_labels, seen = {}, [], set(), set()
+        # A merged module labels each script by its source file, so entries stay
+        # attributable; a single-source module keeps its title. Ambiguous or
+        # unsafe stems fall back to the title with one shared counter.
+        sources = list(dict.fromkeys(entry["url"] for entry in members if entry["url"] in loon))
+        stems = [PurePosixPath(unquote(urlsplit(url).path)).stem.strip() for url in sources]
+        by_source = (len(sources) > 1 and len(set(stems)) == len(stems)
+                     and all(re.fullmatch(r"[^\s=,#/\\][^=,#/\\]*", stem) for stem in stems))
+        prefixes = dict(zip(sources, stems)) if by_source else {}
         for entry in members:
             url = entry["url"]
             if url in seen:
@@ -365,12 +373,18 @@ def prepare_loon_scripts(entries, original_prefetched, converted_prefetched, roo
                 mode = "cron" if script_type == "cron" else script_type[5:]
                 if mode != "cron" and options.get("requires-body", "false").lower() in {"true", "1"}:
                     mode += "-body"
-                route = {"name": f"{title}_{len(routes) + 1}", "type": script_type,
+                route = {"name": None, "type": script_type,
                          "pattern": options.get("pattern"), "mode": mode, "url": script_url}
                 routes.append(route)
                 current.append(route)
                 references.append(script_url)
             source_routes[url] = current
+        # Number within each source; its lone script needs no suffix. Title
+        # labels keep their counter so existing single-source modules are stable.
+        for scope, prefix in ([(source_routes[url], prefixes[url]) for url in sources] if by_source
+                              else [(routes, title)]):
+            for number, route in enumerate(scope, 1):
+                route["name"] = prefix if by_source and len(scope) == 1 else f"{prefix}_{number}"
         if native_labels.intersection(route["name"] for route in routes):
             raise ValueError("Loon script labels collide with native scripts in the same module")
         plans[target] = source_routes, routes

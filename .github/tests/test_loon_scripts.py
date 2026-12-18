@@ -45,6 +45,23 @@ class LoonScriptsTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         return path
 
+    def test_merged_sources_label_scripts_by_source_file(self):
+        first, second, third = ('https://example.invalid/a/SamsClub.plugin', 'https://example.invalid/b/Starbucks.plugin',
+                                'https://example.invalid/c/Starbucks.plugin')
+        line = converted().split('[Script]\n')[1].split('\n')[0]
+        two = converted().replace(line, line + '\n' + line.replace('Original', 'Other'))
+        entries = [{'url': first, 'name': 'Merged.sgmodule', 'overrides': {'name': '合集'}},
+                   {'url': second, 'name': 'Merged.sgmodule', 'overrides': {}}]
+        plan = self.prepare(entries=entries, original={first: 'x', second: 'x'}, native={first: converted(), second: two})
+        labels = lambda url: [row.split('=', 1)[0].strip()
+                              for row in parse_module(plan.source_text(url, 'Merged.sgmodule', ''))[1]['Script']]
+        self.assertEqual(labels(first), ['SamsClub'])
+        self.assertEqual(labels(second), ['Starbucks_1', 'Starbucks_2'])
+        # Sources sharing a file stem cannot be told apart, so the title counter remains.
+        entries[0]['url'] = third
+        plan = self.prepare(entries=entries, original={third: 'x', second: 'x'}, native={third: converted(), second: two})
+        self.assertEqual(labels(third) + labels(second), ['合集_1', '合集_2', '合集_3'])
+
     def test_status_adapters_keep_source_verbatim_and_native_binary_options(self):
         plan = self.prepare()
         text = plan.source_text(self.url, 'Demo.sgmodule', '')
