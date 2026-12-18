@@ -40,6 +40,19 @@ class SingBoxRulesTests(unittest.TestCase):
         self.assertEqual(items[1]["rules"], [{"ip_cidr": values["123"]},
                                              {"domain_regex": [r"(?i)^.*\.example\.org$"]}])
 
+    def test_clash_omits_surge_only_matching_options(self):
+        payload = sync.convert_clash([
+            'DOMAIN,a.example,extended-matching',
+            'DOMAIN-SUFFIX,b.example,pre-matching,extended-matching',
+            'IP-CIDR,192.0.2.0/24,no-resolve,pre-matching',
+            'AND,((DOMAIN,c.example,extended-matching),(DST-PORT,443))',
+            'DOMAIN-KEYWORD,extended-matching',
+        ])
+        self.assertEqual(payload, 'payload:\n  - DOMAIN,a.example\n  - DOMAIN-SUFFIX,b.example\n'
+                         '  - IP-CIDR,192.0.2.0/24,no-resolve\n'
+                         '  - AND,((DOMAIN,c.example),(DST-PORT,443))\n'
+                         '  - DOMAIN-KEYWORD,extended-matching\n')
+
     def test_nested_cidr_options_and_negated_regex(self):
         raw = r'AND,((IP-CIDR,192.0.2.0/24),(OR,((IP-CIDR6,2001:db8::/32),(NOT,((DOMAIN-REGEX,"^x{1,3}\.test$"))))))'
         payload = sync.convert_clash([sync.ensure_cidr_no_resolve(raw)])

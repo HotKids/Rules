@@ -918,6 +918,9 @@ def convert_qx(lines: list[str], policy: str) -> str:
     return "\n".join(out) + "\n"
 
 
+_SURGE_ONLY_FLAG_RE = re.compile(r"\s*,\s*(?:extended-matching|pre-matching)(?=\s*[,)])", re.I)
+
+
 def convert_clash(lines: list[str]) -> str:
     out: list[str] = ["payload:"]
     ps = PendingSection()
@@ -945,8 +948,13 @@ def convert_clash(lines: list[str]) -> str:
             continue
 
         body, inline = _split_inline_comment(stripped)
+        # Surge-only matching options have no Clash/Mihomo counterpart.
+        rule_type = body.split(",", 1)[0].strip()
+        if rule_type in _LOGICAL:
+            body = _SURGE_ONLY_FLAG_RE.sub("", body)
         parts = [p.strip() for p in body.split(",")]
-        rule_type = parts[0] if parts else ""
+        if rule_type not in _LOGICAL:
+            parts[2:] = [p for p in parts[2:] if p.lower() not in ("extended-matching", "pre-matching")]
         if rule_type in CLASH_SKIP:
             continue
 
