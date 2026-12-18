@@ -69,3 +69,8 @@ IP-CIDR,150.109.28.51/32,CNTV,no-resolve
 # > Youku Intl.
 DOMAIN,vod-interyk.youku.tv,CNTV
 # DOMAIN-SUFFIX,youku.tv
+
+# > AppGallery
+# >> HUAWEI AppGallery
+## 华为应用商店地区判定
+DOMAIN,store-drcn.hispace.dbankcloud.com,CNTV
