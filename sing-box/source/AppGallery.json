@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "rules": [
+    {
+      "domain": [
+        "store-drcn.hispace.dbankcloud.com"
+      ]
+    }
+  ]
+}
