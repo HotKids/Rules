@@ -70,7 +70,7 @@ def _read_gist(gist_id, token):
 
 
 def _push_files(remote, token, expected, changes):
-    """Append one commit to the exact revision used to render both files.
+    """Append one commit to the exact revision used to render all files.
 
     False means a concurrent edit won. The caller must re-read and re-render.
     Keep credentials out of command lines, repository config and diagnostics.
@@ -116,7 +116,7 @@ def _push_files(remote, token, expected, changes):
         raise PublishError('Gist rejected the update. Check GIST_TOKEN write access and retry.')
 
 
-def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, provider_name=None):
+def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, provider_name=None, singbox_base=None):
     gist_id = os.environ.get('MIHOMO_GIST_ID', '').strip()
     token = os.environ.get('GIST_TOKEN', '').strip()
     missing = [name for name, value in (('MIHOMO_GIST_ID', gist_id), ('GIST_TOKEN', token)) if not value]
@@ -133,7 +133,7 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
 
     for _ in range(3):
         gist = _read_gist(gist_id, token)
-        changes = _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base)
+        changes = _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base)
         if not changes:
             return False
         history = gist.get('history')
@@ -176,7 +176,27 @@ def _check_mihomo(content):
         raise PublishError('Mihomo offline node/group validation failed; no changes published.') from None
 
 
-def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base):
+def _check_singbox(content):
+    # Keep the private JSON out of argv, logs, the checkout and CI artifacts.
+    with tempfile.TemporaryDirectory(prefix='private-sing-box-') as directory:
+        subprocess.run(['sing-box', 'check', '-c', 'stdin'], input=content.encode('utf-8'),
+                       check=True, cwd=directory, env={'PATH': os.environ['PATH'], 'HOME': directory},
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+
+
+def _render_singbox(base_path, stash):
+    try:
+        from singbox_gist import render
+        content = render(Path(base_path).read_text(encoding='utf-8'), stash)
+        if content is not None:
+            _check_singbox(content)
+        return content
+    except Exception:
+        raise PublishError('Cannot generate or validate sing-box.json. Check snell.yaml versions, '
+                           'PSKs, obfuscation, QUIC and detours; no changes published.') from None
+
+
+def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base=None):
     if gist.get('public') is not False:
         raise PublishError('Refusing to publish: the target must be a private Gist.')
     files = gist.get('files')
@@ -187,11 +207,23 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
     changes = {}
     if target != content:
         changes['mihomo.yaml'] = content
+    if singbox_base is not None and stash_base is None:
+        raise PublishError('The sing-box profile requires --stash-base.')
     if stash_base is not None:
         stash_target = _file_content(files, 'stash.yaml') if 'stash.yaml' in files else None
         stash_content = _render_stash(stash_base, _file_content(files, 'snell.yaml'))
         if stash_target != stash_content:
             changes['stash.yaml'] = stash_content
+        if singbox_base is not None:
+            name = 'sing-box.json'
+            previous = _file_content(files, name) if name in files else None
+            generated = _render_singbox(singbox_base, stash_content)
+            if generated is None:
+                if previous is not None:
+                    raise PublishError('No local Snell nodes in snell.yaml; refusing to replace sing-box.json.')
+                print('Skipping sing-box.json: no local Snell nodes in snell.yaml.')
+            elif previous != generated:
+                changes[name] = generated
     return changes
 
 
@@ -205,11 +237,14 @@ def main(argv=None):
                         help='Optional target; migration auto-selects a unique existing inline provider')
     parser.add_argument('--stash-base', type=Path,
                         help='Combine this MyStash override with snell.yaml from the same private Gist')
+    parser.add_argument('--sing-box-base', type=Path,
+                        help='Generate sing-box.json from the same local Snell nodes as Stash')
     parser.add_argument('config', help='Path to the generated configuration')
     args = parser.parse_args(argv)
     try:
         changed = publish(args.config, migrate_inline=args.migrate_inline, compact_inline=args.compact_inline,
-                          stash_base=args.stash_base, provider_name=args.provider_name)
+                          stash_base=args.stash_base, provider_name=args.provider_name,
+                          singbox_base=args.sing_box_base)
     except PublishError as error:
         print(str(error), file=sys.stderr)
         return 1

@@ -4,15 +4,35 @@
 
 ## 使用完整配置
 
-使用支持 sing-box 1.12 配置格式的客户端，下载并调整 [config.json](https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/config.json) 后导入。
+使用支持 [Snell 出站](https://sing-box.sagernet.org/configuration/outbound/snell/) 的 sing-box 1.14+ 客户端（本仓库验证版本为 1.14.10），下载并调整 [config.json](https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/config.json) 后导入。
 
 使用要求：
 
-1. 替换 `outbounds` 中的 Shadowsocks 示例节点；示例域名、端口及密码不可直接使用。
+1. 模板使用 Snell v6 占位节点。请替换 `server`、`server_port` 和 `psk`，按服务端要求填写 `userkey` 和 `mode`。
 2. 修改节点 `tag` 时，同步调整 `🇺🇳 Server`、地区组等出站引用。
 3. TUN 须具备系统及客户端权限；亦可使用 `127.0.0.1:7890` 的 HTTP / SOCKS 混合代理入口。
 
 个人配置须另存副本；远程更新会覆盖节点及本地修改。
+
+## 从私密 Gist 同步
+
+[Sync Mihomo Gist](../.github/scripts/README.md#生成私人-mihomo--stash--sing-box-配置) 会把同一 Gist 的 `snell.yaml` 转成 `sing-box.json`。在 `snell.yaml` 的顶层或内联 Provider 中维护节点，例如
+
+```yaml
+proxies:
+  - name: HK01
+    type: snell
+    server: hk.example.invalid
+    port: 443
+    version: 6
+    psk: "REPLACE_WITH_YOUR_PSK"
+    udp: true
+```
+
+- v6 的 PSK 必须为 12–255 字节。升级服务端后再改节点版本，移除旧的 HTTP/TLS 混淆设置。多用户服务端可加 `userkey`，流量整形 `mode` 默认使用 `default`。
+- v4 和普通 v5 节点按 v4 出站处理，支持 HTTP 混淆，不支持 v5 QUIC 模式。只转换本地 Snell 节点，不下载远程 Provider。
+- 地区筛选沿用 MyStash 的节点命名规则，例如 `HK01`、`JP01`、`US01`。全部节点可在 Server 中选择。缺少对应地区的分流规则跟随主代理。
+- 同步后将 `sing-box.json` 的 Raw 地址导入客户端。文件包含节点密钥，任何拿到私密 Gist 链接的人都可能读取它，请勿分享。
 
 ## 单独使用规则集
 

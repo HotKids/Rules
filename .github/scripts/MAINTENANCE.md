@@ -158,8 +158,8 @@ Surge RULE-SET 的 `IP-CIDR`、`IP-CIDR6` 在来源导入时自动补齐缺失�
 | `Quantumult/X/Filter/` | Surge 转换；跳过 QX 不支持的类型 |
 | `Clash/RuleSet/` | Surge 转换或 Clash 段上游；保留各自 behavior |
 | `sing-box/source/` | 转为 sing-box 规则集 JSON |
-| `sing-box/rule-set/*.srs` | 官方 sing-box CLI 编译，版本固定 1.12.0 |
-| `Clash/RuleSet/*.mrs` | 官方 mihomo CLI 编译 domain/ipcidr，版本固定 v1.19.33；classical 不编译为 MRS |
+| `sing-box/rule-set/*.srs` | 官方 sing-box CLI 编译，版本固定 1.14.10 |
+| `Clash/RuleSet/*.mrs` | 官方 mihomo CLI 编译 domain/ipcidr，版本固定 v1.19.35；classical 不编译为 MRS |
 
 仅给 Clash 追加的进程规则在 `sync-rules.txt` 的 `# >> Clash Process` 段维护，每行填写 Surge 源的相对名称、规则类型和进程名，例如 `App,PROCESS-NAME,ExampleApp`。兼容条目也写入 sing-box；进程名中的 `*`、`?` 按路径末段匹配。修改源文件的子目录时，应保留各子集唯一的输出名。
 
@@ -237,13 +237,15 @@ Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动
 
 同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。 独立配置不展开覆写参数：发布器按参数默认值还原规则，默认关闭的可选分流（Telegram、Speedtest）整组移除。
 
-Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，两份配置均停止发布。
+[singbox_gist.py](singbox_gist.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。仅支持引用其他本地 Snell 节点的 `dialer-proxy`。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
 
-两份配置的节点来源均不允许重复的 YAML 键。内联 Provider 必须提供列表类型的 `payload`。在 `snell.yaml` 中可用 `payload: []` 清空节点。Mihomo 不接受空的内联 Provider，停用全部订阅时可填写 `proxy-providers: {}`。没有 Provider 且分组无候选项时，Mihomo 沿用 MyScript 的 `COMPATIBLE` 兜底，选中此项会直连。
+Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，三份配置均停止发布。
 
-渲染 Stash、迁移或整理 Mihomo 节点时，`psk` 和 `password` 等凭据按字符串保留，端口和布尔开关保留原类型。
+三份配置的节点来源均不允许重复的 YAML 键。内联 Provider 必须提供列表类型的 `payload`。在 `snell.yaml` 中可用 `payload: []` 清空节点。Mihomo 不接受空的内联 Provider，停用全部订阅时可填写 `proxy-providers: {}`。没有 Provider 且分组无候选项时，Mihomo 沿用 MyScript 的 `COMPATIBLE` 兜底，选中此项会直连。
 
-`Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步两份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。两个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
+渲染 Stash、sing-box 及整理 Mihomo 节点时，`psk`、`userkey` 和 `password` 等凭据按字符串保留，端口和布尔开关保留原类型。
+
+`Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步三份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。三个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
 
 当前节点复用支持顶层节点、内联 Provider，以及具有 URL 的 HTTP Provider（`header` 转为 Stash `headers`，延迟测试由 MyStash 策略组管理）。无法跨设备读取本地 file Provider；尚未支持的 Provider 筛选或覆盖选项会停止发布，避免静默漏掉节点。Stash 的 `stash.yaml` 是派生产物，请在 `snell.yaml` 维护节点。
 
@@ -251,7 +253,7 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布�
 
 不再依赖 `Manual`、`Snell` 等固定名称：迁移默认识别唯一的 `type: inline` Provider；没有或存在多个内联 Provider 时，用可选 `provider_name` 明确目标，也可显式命名新建一个。目标必须是内联类型。单行排版默认识别所有内联 Provider，节点使用 `- {name: ..., type: ...}`；也可按名称指定一个。后续改名不会影响普通同步或自动识别，节点及 Provider 顺序不会重排。普通同步继续原样保留两个手工区块；临时校验文件在内核检查完成后自动清理。
 
-发布前检查常用协议的节点必填项，并使用固定版本的 Mihomo 校验本地节点、内联订阅及策略组依赖。离线校验用临时节点代替远程和文件订阅，不拉取外部订阅，不输出内核日志。Stash 单独校验节点和分组依赖。任一检查失败时，两份配置均不发布。
+发布前检查常用协议的节点必填项，并使用固定版本的 Mihomo 校验本地节点、内联订阅及策略组依赖。离线校验用临时节点代替远程和文件订阅，不拉取外部订阅，不输出内核日志。Stash 单独校验节点和分组依赖。sing-box 的最终 JSON 通过标准输入交给固定版本的 `sing-box check -c stdin` 检查，内核仅接收 PATH 和临时 HOME。任一检查失败时，三份配置均不发布。
 
 ## 下载、验证与发布
 
@@ -263,7 +265,7 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布�
 | Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / 🐳 成功后；手动 | 生成配置、共享验证、sing-box check |
 | Sync Rules | Surge 规则、来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
 | Sync Modules | BlockAds 元数据、来源清单与聚合器变动；每天 UTC 16:27；手动 | 正式版与 Beta 各自聚合、验证、发布 |
-| Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，同次更新 mihomo.yaml / stash.yaml |
+| Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，同次更新 mihomo.yaml / stash.yaml / sing-box.json |
 
 自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Mihomo Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。
 

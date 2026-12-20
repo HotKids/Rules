@@ -201,10 +201,19 @@ process.stdout.write(JSON.stringify(context.result));'''
             self.assertIn('HK personal', next(g for g in parsed['proxy-groups'] if g['name'] == '🇭🇰 Hong Kong')['proxies'])
         self.assertEqual(renderer.apply_manual_proxies(changed, updated), updated)
 
+    def test_snell_v6_survives_manual_and_inline_sources(self):
+        node = dict(name='HK v6', type='snell', server='example.invalid', port=443,
+                    version=6, psk='test-only-key', mode='default', userkey='000321')
+        for source in ({'proxies': [node]}, {'proxies': [], 'proxy-providers': {'A': {'type': 'inline', 'payload': [node]}}}):
+            text = yaml.safe_dump(source)
+            merged = yaml.safe_load(renderer.apply_manual_proxies(self.rendered, text))
+            for key, value in source.items():
+                self.assertEqual(merged[key], value)
+
     def test_invalid_private_nodes_are_rejected_in_both_source_types(self):
         valid = dict(name='HK', type='snell', server='example.invalid', port=443, psk='private-test')
         for node in ({'name': 'HK'}, {'name': 'HK', 'type': 'snell'}, dict(valid, port=0),
-                     dict(valid, name='DIRECT'), dict(valid, version=6), dict(valid, **{'dialer-proxy': 'Missing'})):
+                     dict(valid, name='DIRECT'), dict(valid, version=7), dict(valid, **{'dialer-proxy': 'Missing'})):
             for source in ({'proxies': [node]}, {'proxies': [], 'proxy-providers': {'A': {'type': 'inline', 'payload': [node]}}}):
                 with self.assertRaises(ValueError):
                     renderer.apply_manual_proxies(self.rendered, yaml.safe_dump(source))

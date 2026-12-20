@@ -25,6 +25,21 @@ SPEC.loader.exec_module(publisher)
 
 
 class CoreCheckTests(unittest.TestCase):
+    def test_singbox_checks_private_json_via_stdin_without_logs_or_tokens(self):
+        source = yaml.safe_dump({'proxies': [dict(name='HK test', type='snell', version=5,
+                                                  server='example.invalid', port=443, psk='test-only')]})
+        stash = publisher._render_stash(SCRIPTS.parents[1] / 'Clash/Script/MyStash.stoverride', source)
+        with patch.object(publisher.subprocess, 'run', side_effect=RuntimeError('private error')) as check:
+            with self.assertRaises(publisher.PublishError) as error:
+                publisher._render_singbox(SCRIPTS.parents[1] / 'sing-box/config.json', stash)
+        self.assertNotIn('private error', str(error.exception))
+        self.assertEqual(check.call_args.args[0], ['sing-box', 'check', '-c', 'stdin'])
+        kwargs = check.call_args.kwargs
+        self.assertEqual(kwargs['stdout'], subprocess.DEVNULL)
+        self.assertEqual(kwargs['stderr'], subprocess.DEVNULL)
+        self.assertNotIn('GIST_TOKEN', kwargs['env'])
+        self.assertIn(b'test-only', kwargs['input'])
+
     def test_offline_validation_omits_remote_sources_secrets_and_core_output(self):
         inputs = []
 
@@ -72,6 +87,7 @@ class PrivateGistTests(unittest.TestCase):
             '    type: http\n'
             '    url: "https://example.invalid/private?token=test-only"\n'
             '    interval: 4321\n')
+        self.singbox_base = SCRIPTS.parents[1] / 'sing-box/config.json'
         self.stash_base = SCRIPTS.parents[1] / 'Clash/Script/MyStash.stoverride'
         self.snell = {'proxies': [{'name': 'Stash only', 'type': 'snell', 'server': 'example.invalid',
                                    'port': 443, 'psk': 'test-only', 'version': 5}]}
@@ -80,6 +96,10 @@ class PrivateGistTests(unittest.TestCase):
         self.addCleanup(environment.stop)
         if not shutil.which('mihomo'):
             core = patch.object(publisher, '_check_mihomo')
+            core.start()
+            self.addCleanup(core.stop)
+        if not shutil.which('sing-box'):
+            core = patch.object(publisher, '_check_singbox')
             core.start()
             self.addCleanup(core.stop)
         self.real_push = publisher._push_files
@@ -139,6 +159,86 @@ class PrivateGistTests(unittest.TestCase):
             with self.assertRaisesRegex(publisher.PublishError, 'changed'):
                 publisher.publish(self.config)
         self.assertEqual(read.call_count, 3)
+
+    def test_three_profiles_share_one_revision_and_repeat_without_changes(self):
+        gist = self.inline_gist()
+        files = gist['files']
+        snell = """proxies:
+  - {name: HK01, type: snell, version: 6, server: example.invalid, port: 443, psk: 000123456789, userkey: 000321, mode: unshaped, tfo: true, udp: false}
+proxy-providers:
+  Local:
+    type: inline
+    payload:
+      - {name: DE01, type: snell, version: 5, server: example.invalid, port: 444, psk: demo, obfs-opts: {mode: http, host: example.invalid}}
+      - {name: JP01, type: snell, version: 4, server: example.invalid, port: 445, psk: demo, dialer-proxy: HK01}
+      - {name: other, type: socks5, server: example.invalid, port: 1080}
+  Remote: {type: http, url: https://example.invalid/private}
+"""
+        files['snell.yaml']['content'] = snell
+        files['mihomo.yaml']['content'] = ('proxies: [{name: HK manual, type: snell, version: 6, '
+                                          'server: example.invalid, port: 443, psk: manual-test-key}]\n')
+        options = dict(stash_base=self.stash_base, singbox_base=self.singbox_base)
+        with patch.object(publisher, '_read_gist', return_value=gist):
+            self.assertTrue(publisher.publish(self.config, **options))
+            self.push.assert_called_once()
+            payload = self.push.call_args.args[-1]
+            self.assertEqual(set(payload), {'mihomo.yaml', 'stash.yaml', 'sing-box.json'})
+            self.assertIn('HK manual', payload['mihomo.yaml'])
+            self.assertNotIn('000123456789', payload['mihomo.yaml'])
+            text = payload['sing-box.json']
+            for value in ('REPLACE_WITH_YOUR_PSK', 'example.invalid/private', 'HK manual', 'manual-test-key'):
+                self.assertNotIn(value, text)
+            config = json.loads(text)
+            groups = {o['tag']: o for o in config['outbounds']}
+            self.assertEqual(groups['HK01'], {
+                'type': 'snell', 'version': 6, 'tag': 'HK01', 'server': 'example.invalid',
+                'server_port': 443, 'psk': '000123456789', 'userkey': '000321', 'mode': 'unshaped',
+                'tcp_fast_open': True, 'network': 'tcp'})
+            self.assertEqual(groups['DE01']['version'], 4)
+            self.assertEqual(groups['DE01']['obfs_mode'], 'http')
+            self.assertEqual(groups['JP01']['detour'], 'HK01')
+            self.assertEqual(groups['🇭🇰 Hong Kong']['outbounds'], ['HK01'])
+            self.assertEqual(groups['🇩🇪 Germany']['outbounds'], ['DE01'])
+            self.assertIn('🇩🇪 Germany', groups['🔰 Proxy']['outbounds'])
+            self.assertNotIn('🇺🇸 America', groups)
+            self.assertEqual(groups['🇺🇳 Server']['outbounds'], ['HK01', 'DE01', 'JP01'])
+            self.assertEqual(groups['⏱️ Speedtest']['outbounds'][-3:], groups['🇺🇳 Server']['outbounds'])
+            for group in groups.values():
+                self.assertTrue(set(group.get('outbounds', [])) <= groups.keys())
+            for rule in config['route']['rules']:
+                if 'outbound' in rule:
+                    self.assertIn(rule['outbound'], groups)
+            files.update({k: {'content': v} for k, v in payload.items()})
+            self.assertFalse(publisher.publish(self.config, **options))
+            self.push.assert_called_once()
+            self.assertEqual(files['snell.yaml']['content'], snell)
+
+    def test_singbox_rejects_invalid_input_without_leaking_credentials(self):
+        for options in ({'version': 6}, {'version': 3}, {'quic': True},
+                        {'obfs-opts': {'mode': 'tls'}}, {'name': '🔘 Direct'}):
+            gist = self.inline_gist()
+            self.snell['proxies'][0]['psk'] = 'sensitive'
+            gist['files']['snell.yaml']['content'] = yaml.safe_dump({
+                'proxies': [dict(self.snell['proxies'][0], **options)]})
+            with self.subTest(options=options), patch.object(publisher, '_read_gist', return_value=gist):
+                with self.assertRaisesRegex(publisher.PublishError, 'sing-box.json') as error:
+                    publisher.publish(self.config, stash_base=self.stash_base, singbox_base=self.singbox_base)
+                self.assertNotIn('sensitive', str(error.exception))
+                self.push.assert_not_called()
+
+    def test_singbox_remote_only_never_publishes_placeholders_or_replaces_existing_file(self):
+        gist = self.inline_gist()
+        files = gist['files']
+        files['snell.yaml']['content'] = 'proxy-providers: {R: {type: http, url: https://example.invalid/list}}'
+        options = dict(stash_base=self.stash_base, singbox_base=self.singbox_base)
+        with patch.object(publisher, '_read_gist', return_value=gist):
+            self.assertTrue(publisher.publish(self.config, **options))
+            self.assertNotIn('sing-box.json', self.push.call_args.args[-1])
+            for truncated in (False, True):
+                files['sing-box.json'] = {'content': '{}', 'truncated': truncated}
+                with self.assertRaisesRegex(publisher.PublishError, 'sing-box.json'):
+                    publisher.publish(self.config, **options)
+            self.push.assert_called_once()
 
     def test_atomic_publication_uses_snell_only_for_stash(self):
         gist = self.inline_gist()
@@ -360,7 +460,7 @@ class PrivateGistTests(unittest.TestCase):
         for sensitive in ('a' * 32, 'https://', 'dummy-test-token', 'private response'):
             self.assertNotIn(sensitive, output.getvalue())
 
-    def test_non_fast_forward_reloads_both_outputs_and_preserves_concurrent_edit(self):
+    def test_non_fast_forward_reloads_all_outputs_and_preserves_concurrent_edit(self):
         # A bare repository is the Gist. Only the metadata GET and transport URL
         # are replaced; both writers commit and push with the actual Git binary.
         root = self.config.parent
@@ -406,15 +506,17 @@ class PrivateGistTests(unittest.TestCase):
 
         with patch.object(publisher, '_read_gist', side_effect=read_snapshot) as read, \
                 patch.object(publisher.subprocess, 'run', side_effect=race):
-            self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base))
+            self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base, singbox_base=self.singbox_base))
             self.assertEqual(read.call_count, 2)
-            self.assertFalse(publisher.publish(self.config, stash_base=self.stash_base))
+            self.assertFalse(publisher.publish(self.config, stash_base=self.stash_base, singbox_base=self.singbox_base))
         self.assertEqual(competing, [git(remote, 'rev-parse', 'HEAD^')])
         self.assertEqual(git(remote, 'rev-list', '--count', 'HEAD'), '3')
         files = read_snapshot(None, None)['files']
         self.assertEqual(files['other.yaml']['content'], initial['other.yaml']['content'])
         self.assertIn('  # manual footer\n\n', files['mihomo.yaml']['content'])
         self.assertIn('newer node', files['mihomo.yaml']['content'])
+        self.assertIn('newer Stash node', files['sing-box.json']['content'])
+        self.assertNotIn('Stash only', files['sing-box.json']['content'])
         self.assertNotIn('HK shared test', files['mihomo.yaml']['content'])
         self.assertEqual(files['snell.yaml']['content'],
                          initial['snell.yaml']['content'].replace('Stash only', 'newer Stash node'))

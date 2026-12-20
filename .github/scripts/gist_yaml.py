@@ -3,7 +3,7 @@ import yaml
 
 
 _TEXT_FIELDS = {
-    'psk', 'password', 'username', 'uuid', 'token', 'auth-str', 'obfs-password',
+    'psk', 'userkey', 'user-key', 'password', 'username', 'uuid', 'token', 'auth-str', 'obfs-password',
     'private-key', 'public-key', 'pre-shared-key', 'short-id',
 }
 
@@ -50,7 +50,7 @@ def validate_node(node, *, mihomo=False):
         if (not text('server') or not port.isascii() or not port.isdecimal()
                 or not 1 <= int(port) <= 65535 or not all(map(text, _REQUIRED[kind]))):
             raise ValueError('Incomplete node definition')
-    if mihomo and kind == 'snell' and str(node.get('version', 1)) not in {'1', '2', '3', '4', '5'}:
+    if mihomo and kind == 'snell' and str(node.get('version', 1)) not in {'1', '2', '3', '4', '5', '6'}:
         raise ValueError('Unsupported Mihomo Snell version')
 
 

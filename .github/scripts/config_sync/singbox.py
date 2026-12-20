@@ -43,28 +43,14 @@ SB_PLACEHOLDER = "🚀 Proxy（请用订阅工具注入节点）"
 SB_SKIP_GROUP_KW = ("Gateway", "Apple TV")
 
 
-# 各地区示例节点（占位用途：sing-box 无订阅机制，先内置一份可直接连通的示例
-# Shadowsocks 节点，便于直接修改 server/password 试用；真实使用请用订阅工具替换）
-# 按地区组 policy-regex-filter 命中的关键词匹配，与本仓库 Profile.conf 的固定 5 个地区一一对应
+# 公开模板只使用保留域名和占位 PSK。私人节点只在 Gist 发布阶段注入。
 SB_EXAMPLE_NODES = {
-    "HK": ("🇭🇰 HK", "hk.hotkids.me"),
-    "TW": ("🇨🇳 TW", "tw.hotkids.me"),
-    "SG": ("🇸🇬 SG", "sg.hotkids.me"),
-    "JP": ("🇯🇵 JP", "jp.hotkids.me"),
-    "US": ("🇺🇸 US", "us.hotkids.me"),
+    "HK": ("🇭🇰 HK", "hk.example.invalid"),
+    "TW": ("🇨🇳 TW", "tw.example.invalid"),
+    "SG": ("🇸🇬 SG", "sg.example.invalid"),
+    "JP": ("🇯🇵 JP", "jp.example.invalid"),
+    "US": ("🇺🇸 US", "us.example.invalid"),
 }
-
-
-_SB_EXAMPLE_METHOD = "2022-blake3-aes-128-gcm"
-
-
-_SB_EXAMPLE_PORT = 12345
-
-
-# 2022-blake3-aes-128-gcm 要求 password 为 base64 编码的 16 字节 PSK，随意字符串
-# （如 "qwerty"）会被 sing-box check 判为非法密钥而报错。此处用一个合法的占位 PSK
-# （base64("HotKidsRulesDemo")），仅为通过校验，正式使用时由订阅工具替换。
-_SB_EXAMPLE_PASSWORD = "SG90S2lkc1J1bGVzRGVtbw=="
 
 
 def _sb_example_node_for(regex_filter: str) -> tuple[str, str] | None:
@@ -73,9 +59,9 @@ def _sb_example_node_for(regex_filter: str) -> tuple[str, str] | None:
 
 def _sb_example_outbound(tag: str, domain: str) -> dict:
     return {
-        "type": "shadowsocks", "tag": tag,
-        "server": domain, "server_port": _SB_EXAMPLE_PORT,
-        "method": _SB_EXAMPLE_METHOD, "password": _SB_EXAMPLE_PASSWORD,
+        "type": "snell", "tag": tag,
+        "server": domain, "server_port": 12345,
+        "version": 6, "psk": "REPLACE_WITH_YOUR_PSK",
         "tcp_fast_open": True,
     }
 
@@ -139,8 +125,7 @@ def _gen_singbox_outbounds(group_lines: list[str], skips: list[str]) -> list[dic
     - policy-path 动作组（🚧 AdGuard）→ 不生成 outbound（规则里用 action:reject）
     - 其余 select → selector，候选里 🔘 DIRECT→🔘 Direct，REJECT 变体丢弃
 
-    地区组（urltest）候选默认填入 SB_EXAMPLE_NODES 对应的示例节点（可直接连通，
-    改 server/password 即用）；Server 组（include-all-proxies）候选为全部示例节点。
+    地区组（urltest）候选默认填入 SB_EXAMPLE_NODES 对应的Snell 占位节点；Server 组（include-all-proxies）候选为全部示例节点。
     未识别的地区组退回占位 tag，需订阅工具注入真实节点。
     """
     selectors, urltests, server = [], [], []

@@ -1,0 +1,112 @@
+"""Build the private sing-box profile from the checked template and normalized Stash nodes."""
+import json
+import re
+
+import yaml
+
+from config_sync.singbox import SB_DIRECT_TAG, SB_PLACEHOLDER
+
+
+def _snell_outbound(node):
+    # Stash has already validated names, endpoints, PSKs and dependency cycles.
+    version = str(node.get('version', ''))
+    if version not in {'4', '5', '6'} or node.get('quic'):
+        raise ValueError('Unsupported Snell version or QUIC mode')
+    out = {
+        'type': 'snell', 'tag': node['name'], 'server': node['server'],
+        'server_port': int(node['port']), 'psk': node['psk'],
+        # The ordinary v5 wire protocol uses the v4 outbound in sing-box.
+        'version': 6 if version == '6' else 4,
+    }
+    for key, target in [('userkey', 'userkey'), ('user-key', 'userkey'), ('reuse', 'reuse'),
+                        ('tfo', 'tcp_fast_open'), ('dialer-proxy', 'detour')]:
+        if key in node:
+            if target in out and out[target] != node[key]:
+                raise ValueError('Conflicting Snell options')
+            out[target] = node[key]
+    if 'udp' in node:
+        if not isinstance(node['udp'], bool):
+            raise ValueError('Invalid UDP switch')
+        if not node['udp']:
+            out['network'] = 'tcp'
+
+    obfs = node.get('obfs-opts', {})
+    if not isinstance(obfs, dict) or set(obfs) - {'mode', 'host'}:
+        raise ValueError('Invalid Snell obfuscation')
+    mode = obfs.get('mode', node.get('obfs', 'none'))
+    host = obfs.get('host', node.get('obfs-host'))
+    if version == '6':
+        if mode != 'none' or host or not 12 <= len(node['psk'].encode()) <= 255:
+            raise ValueError('Invalid Snell v6 settings')
+        if 'mode' in node:
+            out['mode'] = node['mode']
+    elif mode == 'http' and 'mode' not in node:
+        out['obfs_mode'] = mode
+        if host:
+            out['obfs_host'] = host
+    elif mode != 'none' or host or 'mode' in node:
+        raise ValueError('Unsupported Snell obfuscation')
+    return out
+
+
+def render(base_text, stash_text):
+    """Use only local Snell nodes. Never fetch providers or copy other Stash settings."""
+    config = json.loads(base_text)
+    stash = yaml.safe_load(stash_text)
+    nodes = [_snell_outbound(n) for n in stash['proxies'] if n['type'] == 'snell']
+    if not nodes:
+        return None
+    tags = [n['tag'] for n in nodes]
+    node_names = set(tags)
+    if any('detour' in n and n['detour'] not in node_names for n in nodes):
+        raise ValueError('Missing Snell detour')
+
+    # Keep the sing-box service graph. Reuse MyStash's private region filters and
+    # selector order, including UK/DE, without importing its DNS, scripts or CA.
+    groups = {g['name']: g for g in stash['proxy-groups']}
+    base = config['outbounds']
+    examples = {o['tag'] for o in base if o['type'] == 'snell'}
+    if not examples:
+        raise ValueError('Expected Snell template')
+    examples.add(SB_PLACEHOLDER)
+    urltest = next(o for o in base if o['type'] == 'urltest')
+    regions = {o['tag'] for o in base if o['type'] == 'urltest'}
+    pools = {}
+    for name, group in groups.items():
+        if group.get('include-all') and group.get('filter'):
+            pattern = re.compile(group['filter'])
+            pools[name] = [tag for tag in tags if pattern.search(tag)]
+    if not regions.issubset(pools):
+        raise ValueError('Missing region filter')
+    reserved = set(pools) | {o['tag'] for o in base if o['tag'] not in examples}
+    if node_names & reserved or len(node_names) != len(tags):
+        raise ValueError('Conflicting outbound tags')
+
+    outbounds = []
+    for out in base:
+        name = out['tag']
+        if name in examples or name in regions:
+            continue
+        if out['type'] == 'selector':
+            group = groups.get(name, {})
+            members = group.get('proxies', out['outbounds'])
+            selected = []
+            for member in members:
+                if member in examples or (member in pools and not pools[member]):
+                    continue
+                selected.append(SB_DIRECT_TAG if member == '🔘 DIRECT' else member)
+            if group.get('include-all') or examples.intersection(members):
+                selected.extend(tags)
+            out['outbounds'] = list(dict.fromkeys(selected))
+            if not out['outbounds']:
+                raise ValueError('Empty selector')
+        outbounds.append(out)
+    for name, members in pools.items():
+        if members:
+            outbounds.append({**urltest, 'tag': name, 'outbounds': members})
+    config['outbounds'] = outbounds + nodes
+    # A rule targeting an absent region follows the main proxy, never a demo node.
+    for rule in config['route']['rules']:
+        if rule.get('outbound') in regions and not pools[rule['outbound']]:
+            rule['outbound'] = config['route']['final']
+    return json.dumps(config, ensure_ascii=False, indent=2) + '\n'

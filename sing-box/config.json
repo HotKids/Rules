@@ -226,48 +226,48 @@
       "tolerance": 50
     },
     {
-      "type": "shadowsocks",
+      "type": "snell",
       "tag": "🇭🇰 HK",
-      "server": "hk.hotkids.me",
+      "server": "hk.example.invalid",
       "server_port": 12345,
-      "method": "2022-blake3-aes-128-gcm",
-      "password": "SG90S2lkc1J1bGVzRGVtbw==",
+      "version": 6,
+      "psk": "REPLACE_WITH_YOUR_PSK",
       "tcp_fast_open": true
     },
     {
-      "type": "shadowsocks",
+      "type": "snell",
       "tag": "🇨🇳 TW",
-      "server": "tw.hotkids.me",
+      "server": "tw.example.invalid",
       "server_port": 12345,
-      "method": "2022-blake3-aes-128-gcm",
-      "password": "SG90S2lkc1J1bGVzRGVtbw==",
+      "version": 6,
+      "psk": "REPLACE_WITH_YOUR_PSK",
       "tcp_fast_open": true
     },
     {
-      "type": "shadowsocks",
+      "type": "snell",
       "tag": "🇸🇬 SG",
-      "server": "sg.hotkids.me",
+      "server": "sg.example.invalid",
       "server_port": 12345,
-      "method": "2022-blake3-aes-128-gcm",
-      "password": "SG90S2lkc1J1bGVzRGVtbw==",
+      "version": 6,
+      "psk": "REPLACE_WITH_YOUR_PSK",
       "tcp_fast_open": true
     },
     {
-      "type": "shadowsocks",
+      "type": "snell",
       "tag": "🇯🇵 JP",
-      "server": "jp.hotkids.me",
+      "server": "jp.example.invalid",
       "server_port": 12345,
-      "method": "2022-blake3-aes-128-gcm",
-      "password": "SG90S2lkc1J1bGVzRGVtbw==",
+      "version": 6,
+      "psk": "REPLACE_WITH_YOUR_PSK",
       "tcp_fast_open": true
     },
     {
-      "type": "shadowsocks",
+      "type": "snell",
       "tag": "🇺🇸 US",
-      "server": "us.hotkids.me",
+      "server": "us.example.invalid",
       "server_port": 12345,
-      "method": "2022-blake3-aes-128-gcm",
-      "password": "SG90S2lkc1J1bGVzRGVtbw==",
+      "version": 6,
+      "psk": "REPLACE_WITH_YOUR_PSK",
       "tcp_fast_open": true
     },
     {
