@@ -228,7 +228,7 @@ def _gen_singbox_rules(
         if tag not in seen_sets:
             seen_sets.add(tag)
             sets.append({"type": "remote", "tag": tag, "format": fmt,
-                         "url": url, "download_detour": SB_DIRECT_TAG, "update_interval": "1440m"})
+                         "url": url, "http_client": "rules-direct", "update_interval": "1440m"})
 
     for line in rule_lines:
         s = line.strip()
@@ -300,6 +300,9 @@ def _sync_singbox(config: dict, group_lines: list[str], rule_lines: list[str]) -
     rs[rs.index("__RULE_SETS__"):rs.index("__RULE_SETS__") + 1] = gen_sets
 
     # 引用自洽校验（生成期即失败，避免推出坏配置）
+    client_tags = {client["tag"] for client in base["http_clients"]}
+    for remote in gen_sets:
+        assert remote["http_client"] in client_tags, f"rule_set {remote['tag']} 引用不存在的 HTTP 客户端"
     set_tags = {r["tag"] for r in base["route"]["rule_set"]}
     for o in outbounds:
         for ref in o.get("outbounds", []):

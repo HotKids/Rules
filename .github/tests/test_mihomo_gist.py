@@ -248,6 +248,9 @@ proxy-providers:
             for value in ('REPLACE_WITH_YOUR_PSK', 'example.invalid/private', 'HK manual', 'manual-test-key'):
                 self.assertNotIn(value, text)
             config = json.loads(text)
+            template = json.loads(self.singbox_base.read_text())
+            self.assertEqual(config['http_clients'], template['http_clients'])
+            self.assertEqual(config['route']['rule_set'], template['route']['rule_set'])
             groups = {o['tag']: o for o in config['outbounds']}
             self.assertEqual(groups['HK01'], {
                 'type': 'snell', 'version': 6, 'tag': 'HK01', 'server': 'example.invalid',

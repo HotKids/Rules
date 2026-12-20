@@ -618,6 +618,19 @@ class PlatformCompatibilityTests(unittest.TestCase):
         ])
         self.assertNotIn('block-quic = adaptive', text)
 
+    def test_singbox_remote_rules_share_direct_http_client(self):
+        config = json.loads((SCRIPTS.parents[1] / 'sing-box/config.json').read_text())
+        clients = [c for c in config['http_clients'] if c['tag'] == 'rules-direct']
+        self.assertEqual(len(clients), 1)
+        self.assertNotIn('detour', clients[0])
+        remote = [r for r in config['route']['rule_set'] if r['type'] == 'remote']
+        self.assertTrue(remote)
+        for rule_set in remote:
+            with self.subTest(tag=rule_set['tag']):
+                self.assertNotIn('download_detour', rule_set)
+                self.assertEqual(rule_set['http_client'], clients[0]['tag'])
+                self.assertEqual(rule_set['update_interval'], '1440m')
+
     def test_singbox_bogus_blocks_before_private_and_lan_exempts_quic(self):
         config = json.loads((SCRIPTS.parents[1] / 'sing-box/config.json').read_text())
         rules = config['route']['rules']

@@ -273,6 +273,11 @@
       "tag": "🔘 Direct"
     }
   ],
+  "http_clients": [
+    {
+      "tag": "rules-direct"
+    }
+  ],
   "route": {
     "rules": [
       {
@@ -417,7 +422,7 @@
         "tag": "Bypass",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Bypass.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -425,7 +430,7 @@
         "tag": "Reroute",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Reroute.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -433,7 +438,7 @@
         "tag": "Phishing",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Phishing.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -441,7 +446,7 @@
         "tag": "Reject",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Reject.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -449,7 +454,7 @@
         "tag": "Block",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Block.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -457,7 +462,7 @@
         "tag": "Bogus",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Bogus.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -465,7 +470,7 @@
         "tag": "Streaming_TW",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Streaming_TW.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -473,7 +478,7 @@
         "tag": "Streaming_JP",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Streaming_JP.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -481,7 +486,7 @@
         "tag": "Streaming_US",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Streaming_US.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -489,7 +494,7 @@
         "tag": "Streaming",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Streaming.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -497,7 +502,7 @@
         "tag": "CNTV",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/CNTV.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -505,7 +510,7 @@
         "tag": "Gemini",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Gemini.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -513,7 +518,7 @@
         "tag": "GenAI",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/GenAI.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -521,7 +526,7 @@
         "tag": "Apple CN",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Apple%20CN.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -529,7 +534,7 @@
         "tag": "Apple",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Apple.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -537,7 +542,7 @@
         "tag": "Google",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Google.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -545,7 +550,7 @@
         "tag": "Telegram",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Telegram.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -553,7 +558,7 @@
         "tag": "Crypto",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Crypto.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -561,7 +566,7 @@
         "tag": "Finance",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Finance.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -569,7 +574,7 @@
         "tag": "Spark",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Spark.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -577,7 +582,7 @@
         "tag": "Speedtest",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/Speedtest.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -585,7 +590,7 @@
         "tag": "geolocation-!cn",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-geolocation-!cn.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -593,7 +598,7 @@
         "tag": "geosite-cn",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -601,7 +606,7 @@
         "tag": "geoip-cn",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       },
       {
@@ -609,7 +614,7 @@
         "tag": "LAN",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/LAN.srs",
-        "download_detour": "🔘 Direct",
+        "http_client": "rules-direct",
         "update_interval": "1440m"
       }
     ],

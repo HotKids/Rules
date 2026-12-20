@@ -41,19 +41,29 @@ proxies:
 | [source/](source/) | `source` | JSON 文本，规则集版本为 2 |
 | [rule-set/](rule-set/) | `binary` | 同名 `.srs` 二进制文件 |
 
-在 `route.rule_set` 数组中添加 AI 服务规则集：
+sing-box 1.14+ 可用共享 HTTP 客户端直连下载规则集。以下示例展示了顶层 `http_clients` 和 `route.rule_set` 的对应关系。已有配置请合并数组，保留原有路由。
 
 ```json
 {
-  "tag": "genai",
-  "type": "remote",
-  "format": "binary",
-  "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/GenAI.srs",
-  "download_detour": "direct"
+  "http_clients": [
+    { "tag": "rules-direct" }
+  ],
+  "route": {
+    "rule_set": [
+      {
+        "tag": "genai",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/rule-set/GenAI.srs",
+        "http_client": "rules-direct",
+        "update_interval": "1440m"
+      }
+    ]
+  }
 }
 ```
 
-`download_detour` 须引用已有出站 tag；本目录模板使用 `🔘 Direct`。随后以 `rule_set: "genai"` 匹配并指定出站。
+`http_client` 引用共享客户端的 tag。模板中的 `rules-direct` 使用默认直连拨号，无需再设置 `detour`。迁移已有规则集时，移除[已弃用的 `download_detour`](https://sing-box.sagernet.org/configuration/rule-set/#download_detour)，两个字段不能并用。下载路径与流量分流相互独立，在路由规则中用 `"rule_set": "genai"` 匹配并指定出站。
 
 使用文本格式时，将 `format` 改为 `source`，URL 改为 [source/GenAI.json](https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/source/GenAI.json)。
 
