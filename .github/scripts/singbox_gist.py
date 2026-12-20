@@ -7,11 +7,17 @@ import yaml
 from config_sync.singbox import SB_DIRECT_TAG, SB_PLACEHOLDER
 
 
+class ProfileError(ValueError):
+    """Only fixed diagnostics, never include node fields or parser exceptions."""
+
+
 def _snell_outbound(node):
     # Stash has already validated names, endpoints, PSKs and dependency cycles.
     version = str(node.get('version', ''))
-    if version not in {'4', '5', '6'} or node.get('quic'):
-        raise ValueError('Unsupported Snell version or QUIC mode')
+    if version not in {'4', '5', '6'}:
+        raise ProfileError('Expected an explicit Snell version of 4, 5 or 6')
+    if node.get('quic'):
+        raise ProfileError('QUIC mode is unsupported')
     out = {
         'type': 'snell', 'tag': node['name'], 'server': node['server'],
         'server_port': int(node['port']), 'psk': node['psk'],
@@ -22,22 +28,22 @@ def _snell_outbound(node):
                         ('tfo', 'tcp_fast_open'), ('dialer-proxy', 'detour')]:
         if key in node:
             if target in out and out[target] != node[key]:
-                raise ValueError('Conflicting Snell options')
+                raise ProfileError('Conflicting Snell options')
             out[target] = node[key]
     if 'udp' in node:
         if not isinstance(node['udp'], bool):
-            raise ValueError('Invalid UDP switch')
+            raise ProfileError('Invalid UDP switch')
         if not node['udp']:
             out['network'] = 'tcp'
 
     obfs = node.get('obfs-opts', {})
     if not isinstance(obfs, dict) or set(obfs) - {'mode', 'host'}:
-        raise ValueError('Invalid Snell obfuscation')
+        raise ProfileError('Invalid Snell obfuscation')
     mode = obfs.get('mode', node.get('obfs', 'none'))
     host = obfs.get('host', node.get('obfs-host'))
     if version == '6':
         if mode != 'none' or host or not 12 <= len(node['psk'].encode()) <= 255:
-            raise ValueError('Invalid Snell v6 settings')
+            raise ProfileError('Invalid Snell v6 settings')
         if 'mode' in node:
             out['mode'] = node['mode']
     elif mode == 'http' and 'mode' not in node:
@@ -45,7 +51,7 @@ def _snell_outbound(node):
         if host:
             out['obfs_host'] = host
     elif mode != 'none' or host or 'mode' in node:
-        raise ValueError('Unsupported Snell obfuscation')
+        raise ProfileError('Unsupported Snell obfuscation')
     return out
 
 
@@ -59,7 +65,7 @@ def render(base_text, stash_text):
     tags = [n['tag'] for n in nodes]
     node_names = set(tags)
     if any('detour' in n and n['detour'] not in node_names for n in nodes):
-        raise ValueError('Missing Snell detour')
+        raise ProfileError('Missing Snell detour')
 
     # Keep the sing-box service graph. Reuse MyStash's private region filters and
     # selector order, including UK/DE, without importing its DNS, scripts or CA.
@@ -67,7 +73,7 @@ def render(base_text, stash_text):
     base = config['outbounds']
     examples = {o['tag'] for o in base if o['type'] == 'snell'}
     if not examples:
-        raise ValueError('Expected Snell template')
+        raise ProfileError('Expected Snell template')
     examples.add(SB_PLACEHOLDER)
     urltest = next(o for o in base if o['type'] == 'urltest')
     regions = {o['tag'] for o in base if o['type'] == 'urltest'}
@@ -77,10 +83,10 @@ def render(base_text, stash_text):
             pattern = re.compile(group['filter'])
             pools[name] = [tag for tag in tags if pattern.search(tag)]
     if not regions.issubset(pools):
-        raise ValueError('Missing region filter')
+        raise ProfileError('Missing region filter')
     reserved = set(pools) | {o['tag'] for o in base if o['tag'] not in examples}
     if node_names & reserved or len(node_names) != len(tags):
-        raise ValueError('Conflicting outbound tags')
+        raise ProfileError('Conflicting outbound tags')
 
     outbounds = []
     for out in base:
@@ -99,7 +105,7 @@ def render(base_text, stash_text):
                 selected.extend(tags)
             out['outbounds'] = list(dict.fromkeys(selected))
             if not out['outbounds']:
-                raise ValueError('Empty selector')
+                raise ProfileError('Empty selector')
         outbounds.append(out)
     for name, members in pools.items():
         if members:

@@ -13,6 +13,8 @@ import tempfile
 import urllib.error
 import urllib.request
 
+from singbox_gist import ProfileError, render as render_singbox
+
 
 class PublishError(Exception):
     """A message safe to display in public workflow logs."""
@@ -134,6 +136,11 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
     for _ in range(3):
         gist = _read_gist(gist_id, token)
         changes = _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base)
+        if singbox_base and os.environ.get('GITHUB_ACTIONS') == 'true':
+            if 'sing-box.json' in changes:
+                print('::notice::sing-box.json validated and queued for publication.')
+            elif 'sing-box.json' in gist['files']:
+                print('::notice::sing-box.json validated and already up to date.')
         if not changes:
             return False
         history = gist.get('history')
@@ -186,14 +193,17 @@ def _check_singbox(content):
 
 def _render_singbox(base_path, stash):
     try:
-        from singbox_gist import render
-        content = render(Path(base_path).read_text(encoding='utf-8'), stash)
-        if content is not None:
-            _check_singbox(content)
-        return content
+        content = render_singbox(Path(base_path).read_text(encoding='utf-8'), stash)
+    except ProfileError as error:
+        raise PublishError(f'Cannot generate sing-box.json: {error}. No changes published.') from None
     except Exception:
-        raise PublishError('Cannot generate or validate sing-box.json. Check snell.yaml versions, '
-                           'PSKs, obfuscation, QUIC and detours; no changes published.') from None
+        raise PublishError('Cannot read the sing-box.json template or node list. No changes published.') from None
+    if content is not None:
+        try:
+            _check_singbox(content)
+        except Exception:
+            raise PublishError('Core validation of sing-box.json failed. No changes published.') from None
+    return content
 
 
 def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base=None):
@@ -221,7 +231,7 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
             if generated is None:
                 if previous is not None:
                     raise PublishError('No local Snell nodes in snell.yaml; refusing to replace sing-box.json.')
-                print('Skipping sing-box.json: no local Snell nodes in snell.yaml.')
+                print('::warning::Skipping sing-box.json: no local Snell nodes in snell.yaml.')
             elif previous != generated:
                 changes[name] = generated
     return changes
@@ -246,7 +256,8 @@ def main(argv=None):
                           stash_base=args.stash_base, provider_name=args.provider_name,
                           singbox_base=args.sing_box_base)
     except PublishError as error:
-        print(str(error), file=sys.stderr)
+        prefix = '::error::' if os.environ.get('GITHUB_ACTIONS') == 'true' else ''
+        print(prefix + str(error), file=sys.stderr)
         return 1
     print('Private Gist updated.' if changed else 'Private Gist already up to date.')
     return 0
