@@ -14,8 +14,7 @@
       {
         "type": "https",
         "tag": "dns-direct",
-        "server": "223.5.5.5",
-        "detour": "🔘 Direct"
+        "server": "223.5.5.5"
       }
     ],
     "rules": [
@@ -31,8 +30,7 @@
     "enabled": true,
     "server": "time.apple.com",
     "server_port": 123,
-    "interval": "30m",
-    "detour": "🔘 Direct"
+    "interval": "30m"
   },
   "inbounds": [
     {
