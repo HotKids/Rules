@@ -160,6 +160,61 @@ class PrivateGistTests(unittest.TestCase):
                 publisher.publish(self.config)
         self.assertEqual(read.call_count, 3)
 
+    def test_only_snell_yaml_required_for_create_upgrade_delete_and_repeat(self):
+        old = dict(self.snell['proxies'][0], name='HK01')
+        deleted = dict(old, name='US02')
+        files = {'snell.yaml': {'content': yaml.safe_dump({'proxies': [old, deleted]})}}
+        options = dict(stash_base=self.stash_base, singbox_base=self.singbox_base)
+        with patch.object(publisher, '_read_gist', return_value=self.gist(files=files)):
+            for version in (5, 6):
+                if version == 6:
+                    updated = dict(old, version=6, psk='updated-test-key', mode='default')
+                    files['snell.yaml']['content'] = yaml.safe_dump({
+                        'proxy-providers': {'local': {'type': 'inline', 'payload': [updated]}}})
+                self.assertTrue(publisher.publish(self.config, **options))
+                payload = self.push.call_args.args[-1]
+                self.assertEqual(set(payload), {'mihomo.yaml', 'stash.yaml', 'sing-box.json'})
+                files.update({name: {'content': text} for name, text in payload.items()})
+                self.assertFalse(publisher.publish(self.config, **options))
+        for name in ('mihomo.yaml', 'stash.yaml'):
+            self.assertEqual(yaml.safe_load(payload[name])['proxies'], [updated])
+        self.assertTrue(all('US02' not in text and 'test-only' not in text for text in payload.values()))
+        out = [o for o in json.loads(payload['sing-box.json'])['outbounds'] if o['type'] == 'snell']
+        self.assertEqual([(n['tag'], n['version'], n['psk']) for n in out], [('HK01', 6, updated['psk'])])
+
+    def test_independent_sources_survive_once_and_do_not_return_when_removed(self):
+        gist = self.inline_gist()
+        files = gist['files']
+        files['mihomo.yaml']['content'] = self.manual + self.providers
+        source = '# preserve this comment\n' + files['snell.yaml']['content']
+        files['snell.yaml']['content'] = source
+        with patch.object(publisher, '_read_gist', return_value=gist):
+            publisher.publish(self.config, stash_base=self.stash_base)
+            changes = self.push.call_args.args[-1]
+            self.assertTrue(changes['snell.yaml'].startswith(source))
+            self.assertEqual(yaml.safe_load(changes['snell.yaml'])['mihomo-only'],
+                             yaml.safe_load(self.manual + self.providers))
+            for text in ('Manual test node', 'example.invalid/private'):
+                self.assertIn(text, changes['mihomo.yaml'])
+                self.assertNotIn(text, changes['stash.yaml'])
+            files.update({name: {'content': text} for name, text in changes.items()})
+            self.assertFalse(publisher.publish(self.config, stash_base=self.stash_base))
+            files['snell.yaml']['content'] = source
+            self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base))
+            update = self.push.call_args.args[-1]
+            self.assertEqual(set(update), {'mihomo.yaml'})
+            self.assertNotIn('Manual test node', update['mihomo.yaml'])
+            self.assertNotIn('example.invalid/private', update['mihomo.yaml'])
+
+    def test_migration_conflicts_are_atomic_and_redacted(self):
+        gist = self.inline_gist()
+        gist['files']['mihomo.yaml']['content'] = self.manual.replace('Manual test node', 'Stash only')
+        with patch.object(publisher, '_read_gist', return_value=gist):
+            with self.assertRaises(publisher.PublishError) as error:
+                publisher.publish(self.config, stash_base=self.stash_base)
+            self.assertNotIn('Stash only', str(error.exception))
+            self.push.assert_not_called()
+
     def test_three_profiles_share_one_revision_and_repeat_without_changes(self):
         gist = self.inline_gist()
         files = gist['files']
@@ -183,8 +238,12 @@ proxy-providers:
             self.push.assert_called_once()
             payload = self.push.call_args.args[-1]
             self.assertEqual(set(payload), {'mihomo.yaml', 'stash.yaml', 'sing-box.json'})
-            self.assertIn('HK manual', payload['mihomo.yaml'])
-            self.assertNotIn('000123456789', payload['mihomo.yaml'])
+            mihomo = yaml.safe_load(payload['mihomo.yaml'])
+            self.assertNotIn('HK manual', payload['mihomo.yaml'])
+            self.assertEqual(mihomo['proxies'], yaml.safe_load(payload['stash.yaml'])['proxies'])
+            self.assertEqual(mihomo['proxies'][0]['psk'], '000123456789')
+            self.assertEqual(mihomo['proxies'][0]['userkey'], '000321')
+            self.assertEqual(list(mihomo['proxy-providers']), ['Remote'])
             text = payload['sing-box.json']
             for value in ('REPLACE_WITH_YOUR_PSK', 'example.invalid/private', 'HK manual', 'manual-test-key'):
                 self.assertNotIn(value, text)
@@ -257,7 +316,7 @@ proxy-providers:
                     publisher.publish(self.config, **options)
             self.push.assert_called_once()
 
-    def test_atomic_publication_uses_snell_only_for_stash(self):
+    def test_atomic_publication_imports_independent_inline_provider_once(self):
         gist = self.inline_gist()
         with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
             self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base))
@@ -265,18 +324,21 @@ proxy-providers:
         self.push.assert_called_once()
         _, _, version, payload = self.push.call_args.args
         self.assertEqual(version, '1' * 40)
-        self.assertEqual(set(payload), {'mihomo.yaml', 'stash.yaml'})
+        self.assertEqual(set(payload), {'mihomo.yaml', 'stash.yaml', 'snell.yaml'})
         mihomo = yaml.safe_load(payload['mihomo.yaml'])
         stash = yaml.safe_load(payload['stash.yaml'])
         original = yaml.safe_load(gist['files']['mihomo.yaml']['content'])
         self.assertEqual(mihomo['proxy-providers'], original['proxy-providers'])
         self.assertEqual(stash['proxies'], self.snell['proxies'])
         self.assertNotIn('HK shared test', payload['stash.yaml'])
-        self.assertNotIn('Stash only', payload['mihomo.yaml'])
+        self.assertEqual(mihomo['proxies'], self.snell['proxies'])
+        self.assertTrue(payload['snell.yaml'].startswith(gist['files']['snell.yaml']['content']))
+        migrated = yaml.safe_load(payload['snell.yaml'])
+        self.assertEqual(migrated['mihomo-only']['proxy-providers'], original['proxy-providers'])
         expected_groups = yaml.safe_load(stash_sync.stash_resolve_arguments(self.stash_base.read_text()))['proxy-groups']
         self.assertEqual(stash['proxy-groups'], expected_groups)
 
-    def test_only_snell_changes_update_stash_without_writing_the_source(self):
+    def test_snell_rename_updates_both_yaml_outputs_without_rewriting_source(self):
         gist = self.inline_gist()
         files = gist['files']
         with patch.object(publisher, '_read_gist', return_value=gist):
@@ -286,8 +348,11 @@ proxy-providers:
             files['snell.yaml']['content'] = files['snell.yaml']['content'].replace('Stash only', 'Renamed')
             self.assertTrue(publisher.publish(self.config, stash_base=self.stash_base))
             update = self.push.call_args.args[3]
-            self.assertEqual(set(update), {'stash.yaml'})
-            self.assertNotIn('Stash only', update['stash.yaml'])
+            self.assertEqual(set(update), {'stash.yaml', 'mihomo.yaml'})
+            for name in update:
+                self.assertNotIn('Stash only', update[name])
+                self.assertIn('Renamed', update[name])
+            self.assertIn('HK shared test', update['mihomo.yaml'])
             stash = yaml.safe_load(update['stash.yaml'])
             self.assertEqual(stash['proxies'], yaml.safe_load(files['snell.yaml']['content'])['proxies'])
             self.assertEqual(stash['proxy-groups'], yaml.safe_load(files['stash.yaml']['content'])['proxy-groups'])
@@ -313,8 +378,11 @@ proxy-providers:
         for existing in (None, {'content': 'proxies: []\n', 'truncated': False}):
             with self.subTest(existing=existing):
                 gist = self.inline_gist()
-                gist['files']['mihomo.yaml']['content'] = publisher._apply_manual_proxies(
-                    self.config.read_text(), gist['files']['mihomo.yaml']['content'])
+                with patch.object(publisher, '_read_gist', return_value=gist):
+                    publisher.publish(self.config, stash_base=self.stash_base)
+                for name, content in self.push.call_args.args[-1].items():
+                    if name != 'stash.yaml':
+                        gist['files'][name] = {'content': content}
                 if existing is not None:
                     gist['files']['stash.yaml'] = existing
                 with patch.object(publisher.urllib.request, 'urlopen', return_value=self.response(gist)) as request:
@@ -512,10 +580,10 @@ proxy-providers:
         def race(command, *args, **kwargs):
             if 'push' in command and not competing:
                 path = editor / 'mihomo.yaml'
-                path.write_text(path.read_text().replace('HK shared test', 'newer node') +
-                                '  # manual footer\n\n')
+                path.write_text(path.read_text().replace('HK shared test', 'newer node'))
                 snell = editor / 'snell.yaml'
-                snell.write_text(snell.read_text().replace('Stash only', 'newer Stash node'))
+                snell.write_text(snell.read_text().replace('Stash only', 'newer Stash node') +
+                                 '  # manual footer\n\n')
                 git(editor, 'commit', '-am', 'manual node edit')
                 git(editor, 'push', 'origin', 'HEAD')
                 competing.append(git(editor, 'rev-parse', 'HEAD'))
@@ -530,13 +598,15 @@ proxy-providers:
         self.assertEqual(git(remote, 'rev-list', '--count', 'HEAD'), '3')
         files = read_snapshot(None, None)['files']
         self.assertEqual(files['other.yaml']['content'], initial['other.yaml']['content'])
-        self.assertIn('  # manual footer\n\n', files['mihomo.yaml']['content'])
+        self.assertIn('  # manual footer\n\n', files['snell.yaml']['content'])
+        self.assertIn('newer Stash node', files['mihomo.yaml']['content'])
         self.assertIn('newer node', files['mihomo.yaml']['content'])
         self.assertIn('newer Stash node', files['sing-box.json']['content'])
         self.assertNotIn('Stash only', files['sing-box.json']['content'])
         self.assertNotIn('HK shared test', files['mihomo.yaml']['content'])
-        self.assertEqual(files['snell.yaml']['content'],
-                         initial['snell.yaml']['content'].replace('Stash only', 'newer Stash node'))
+        self.assertTrue(files['snell.yaml']['content'].startswith(
+            initial['snell.yaml']['content'].replace('Stash only', 'newer Stash node')))
+        self.assertIn('newer node', files['snell.yaml']['content'])
         self.assertEqual(yaml.safe_load(files['stash.yaml']['content'])['proxies'],
                          yaml.safe_load(files['snell.yaml']['content'])['proxies'])
 

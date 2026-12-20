@@ -21,15 +21,12 @@ Fork 本仓库并启用 GitHub Actions，按需调整订阅、策略及模块。
 
 ## 生成私人 Mihomo / Stash / sing-box 配置
 
-`Sync Mihomo Gist` 在同一私密 Gist 中生成 `mihomo.yaml`、`stash.yaml` 和 `sing-box.json`。Stash 和 sing-box 共用该 Gist 的 `snell.yaml`。
+只需在同一私密 Gist 维护 **`snell.yaml`**。[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 自动生成 `mihomo.yaml`、`stash.yaml` 和 `sing-box.json`。更新节点时请修改源文件，直接修改生成文件会在下次同步时被覆盖。
 
-1. 创建私密 Gist，添加 `mihomo.yaml`，至少保留 `proxies: []`，并填写节点或 `proxy-providers`。其余配置使用本仓库 Mihomo 基座与 [MyScript 定制设置](sync-config/Enhanced/myscript.overlay.json)，使用前须核对。
-2. 在同一 Gist 添加 `snell.yaml`，用顶层 `proxies` 列表或内联 Provider 填写节点，参见 [Snell v6 示例](../../sing-box/README.md#从私密-gist-同步)。
-3. 在仓库 **Settings → Secrets and variables → Actions** 添加 `MIHOMO_GIST_ID`（Gist ID）与 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。
-4. 运行 **Sync Mihomo Gist**，将生成文件的 Raw 地址分别导入相应客户端。
+1. 在私密 Gist 的 `snell.yaml` 中填写顶层 `proxies` 或内联 Provider，参见 [Snell v6 示例](../../sing-box/README.md#从私密-gist-同步)。
+2. 在仓库 **Settings → Secrets and variables → Actions** 添加 `MIHOMO_GIST_ID`（Gist ID）与 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。已配置的仓库沿用原值。
+3. 运行 **Sync Mihomo Gist**，将生成文件的 Raw 地址分别导入客户端。编辑 Gist 不触发同步，可手动运行或等待每日北京时间 12:00 的定时任务。
 
-普通同步保留 `mihomo.yaml` 的 `proxies`、`proxy-providers`、Provider 名称及节点顺序，其余设置随基座更新。Stash 从 `snell.yaml` 读取顶层节点、内联及 HTTP Provider，策略组沿用 MyStash 的 `include-all` 设置。
+Mihomo 和 Stash 使用共享的本地节点及 HTTP Provider。sing-box 只转换本地 Snell 节点。若没有本地 Snell 节点，首次同步跳过 `sing-box.json`，已有该文件时停止发布，避免覆盖现有配置。
 
-sing-box 只转换本地 Snell 节点，沿用 [sing-box 模板](../../sing-box/config.json) 的 DNS、入站和分流。若没有本地 Snell 节点，首次同步跳过 `sing-box.json`，已有该文件时停止发布，避免覆盖现有配置。
-
-Gist 编辑不触发即时同步，可手动运行或等待每日北京时间 12:00 更新。节点迁移及单行排版选项默认关闭，按需启用；详见[Gist 维护说明](MAINTENANCE.md#私人-mihomo-gist)。
+首次切换时，旧 `mihomo.yaml` 的独立订阅和非 Snell 节点自动迁入 `snell.yaml` 的 `mihomo-only` 区域（如有）。原有 Snell 节点以共享列表为准。详见 [同步和迁移说明](MAINTENANCE.md#私人-mihomo-gist)。

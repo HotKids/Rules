@@ -2,19 +2,6 @@ name: Sync Mihomo Gist
 
 on:
   workflow_dispatch:
-    inputs:
-      migrate_inline:
-        description: Move existing top-level proxies into an inline provider
-        type: boolean
-        default: false
-      compact_inline:
-        description: Format inline payload nodes as single-line mappings
-        type: boolean
-        default: false
-      provider_name:
-        description: Optional target inline provider name for migration
-        type: string
-        default: ''
   # Gist edits do not emit repository events; 04:00 UTC = 12:00 Asia/Shanghai daily.
   schedule:
     - cron: '0 4 * * *'
@@ -24,6 +11,7 @@ on:
       - 'Clash/Mihomo.yaml'
       - 'sing-box/config.json'
       - '.github/scripts/singbox_gist.py'
+      - '.github/scripts/mihomo_gist.py'
       - 'Clash/Script/MyStash.stoverride'
       - '.github/scripts/render-mihomo-overlay.py'
       - '.github/scripts/render-stash-gist.py'
@@ -97,16 +85,11 @@ jobs:
         env:
           MIHOMO_GIST_ID: ${{ secrets.MIHOMO_GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
-          MIGRATE_INLINE: ${{ inputs.migrate_inline }}
-          COMPACT_INLINE: ${{ inputs.compact_inline }}
-          PROVIDER_NAME: ${{ inputs.provider_name }}
-        run: |
-          set -euo pipefail
-          options=()
-          if [ "$MIGRATE_INLINE" = true ]; then options+=(--migrate-inline); fi
-          if [ "$COMPACT_INLINE" = true ]; then options+=(--compact-inline); fi
-          if [ -n "$PROVIDER_NAME" ]; then options+=(--provider-name "$PROVIDER_NAME"); fi
-          python3 .github/scripts/publish-mihomo-gist.py "${options[@]}" --stash-base Clash/Script/MyStash.stoverride --sing-box-base sing-box/config.json "$RUNNER_TEMP/mihomo.yaml"
+        run: >-
+          python3 .github/scripts/publish-mihomo-gist.py
+          --stash-base Clash/Script/MyStash.stoverride
+          --sing-box-base sing-box/config.json
+          "$RUNNER_TEMP/mihomo.yaml"
       - name: Remove temporary configuration
         if: always()
         run: rm -f "$RUNNER_TEMP/mihomo.yaml"

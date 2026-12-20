@@ -231,7 +231,11 @@ Beta 使用固定提交及 SHA-256 校验的官方 [Script-Hub Beta](https://git
 
 在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；节点在内存中合并，在运行器的临时目录中离线校验，通过临时 Git 仓库发布。日志仅记录发布状态，临时仓库在本轮操作结束后清理。遇到 HTTP 401，更新 GIST_TOKEN 后手动补跑；令牌须能读写目标 Gist。
 
-Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动维护，初始可为 `proxies: []`、`proxy-providers: {}`。每次同步原样保留这两个块，按现有筛选规则把节点加入对应分组。主动清空或删除 `proxy-providers` 后不会重新填入基座默认订阅。编辑节点后手动运行此 Action 即可刷新分组候选。手动块无效或 `proxies` 缺失时停止发布，避免用默认值覆盖手写内容。其余配置随基座和 overlay 更新，其中 `disabled_by_default` 在静态 YAML 中会实际移除对应分组和规则。
+私密 Gist 只需预先创建 `snell.yaml`。三份生成文件均可从零创建。共享节点写入其顶层 `proxies` 和内联 Provider。编辑 Gist 后手动运行工作流即可同步，生成文件中的手动修改会被覆盖。Mihomo 的其他配置来自基座和 overlay，其中 `disabled_by_default` 在静态 YAML 中会移除对应分组和规则。
+
+[mihomo_gist.py](mihomo_gist.py) 复用 Stash 已解析、去重的本地节点，写入 Mihomo 顶层 `proxies`，支持节点及地区组间的 `dialer-proxy` 引用。共享 HTTP Provider 沿用源文件中的选项，`headers` 转为 Mihomo 的 `header`。只有 Mihomo 使用的非 Snell 节点及订阅放在源文件的 `mihomo-only.proxies` 和 `mihomo-only.proxy-providers`，不会写入 Stash 或 sing-box。
+
+首次切换时，若原 Mihomo 文件尚无生成标记且源文件没有 `mihomo-only`，发布器提取旧文件中的独立订阅和非 Snell 节点，在 `snell.yaml` 末尾追加该区域（如有），保留原文、注释和锚点。仅保留共享列表中的 Snell 节点，不从旧文件恢复已删除的 Snell。迁移与配置发布使用同一提交。若出现名称冲突、源文件截断或无法安全追加，整批停止。切换后可直接编辑或删除该区域，后续同步不会从带有生成标记的 Mihomo 文件导入节点。
 
 `extra_pool_groups` 的 `insert_after` 控制分组位置，`tag` 控制该组前的分节注释。例如 Relay 首项使用 `"insert_after": "🇺🇳 Server", "tag": "Relay"`，派生 YAML/Stash 写入 `# Relay`，JS 写入 `// Relay`。修改或删除 `tag` 后注释跟随更新；它不作为代理组配置字段输出。
 
@@ -239,19 +243,15 @@ Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动
 
 [singbox_gist.py](singbox_gist.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。`dialer-proxy` 可以引用其他本地 Snell 节点、直连或已生成的策略组（含 Relay）。中转组无可用节点、引用缺失或出现循环时停止发布。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
 
-Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，三份配置均停止发布。
+Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成首次迁移后发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，三份配置均停止发布。
 
-三份配置的节点来源均不允许重复的 YAML 键。内联 Provider 必须提供列表类型的 `payload`。在 `snell.yaml` 中可用 `payload: []` 清空节点。Mihomo 不接受空的内联 Provider，停用全部订阅时可填写 `proxy-providers: {}`。没有 Provider 且分组无候选项时，Mihomo 沿用 MyScript 的 `COMPATIBLE` 兜底，选中此项会直连。
+三份配置的节点来源均不允许重复的 YAML 键。内联 Provider 必须提供列表类型的 `payload`。在 `snell.yaml` 中可用 `payload: []` 清空节点。Mihomo 专属的内联 Provider 不可为空。没有 Provider 且分组无候选项时使用 `REJECT`。
 
 渲染 Stash、sing-box 及整理 Mihomo 节点时，`psk`、`userkey` 和 `password` 等凭据按字符串保留，端口和布尔开关保留原类型。
 
 `Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步三份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。三个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
 
 当前节点复用支持顶层节点、内联 Provider，以及具有 URL 的 HTTP Provider（`header` 转为 Stash `headers`，延迟测试由 MyStash 策略组管理）。无法跨设备读取本地 file Provider；尚未支持的 Provider 筛选或覆盖选项会停止发布，避免静默漏掉节点。Stash 的 `stash.yaml` 是派生产物，请在 `snell.yaml` 维护节点。
-
-原一次性迁移工作流已合并进 `Sync Mihomo Gist` 的手动选项，`migrate_inline` 和 `compact_inline` 默认均关闭。迁移会将顶层 `proxies` 追加到已有内联 Provider 的 `payload`，原参数、顺序和其他 Provider 保持不变，顶层变为 `proxies: []`。相同节点只保留一次，同名但参数冲突时停止发布。
-
-不再依赖 `Manual`、`Snell` 等固定名称：迁移默认识别唯一的 `type: inline` Provider；没有或存在多个内联 Provider 时，用可选 `provider_name` 明确目标，也可显式命名新建一个。目标必须是内联类型。单行排版默认识别所有内联 Provider，节点使用 `- {name: ..., type: ...}`；也可按名称指定一个。后续改名不会影响普通同步或自动识别，节点及 Provider 顺序不会重排。普通同步继续原样保留两个手工区块；临时校验文件在内核检查完成后自动清理。
 
 发布前检查常用协议的节点必填项，并使用固定版本的 Mihomo 校验本地节点、内联订阅及策略组依赖。离线校验用临时节点代替远程和文件订阅，不拉取外部订阅，不输出内核日志。Stash 单独校验节点和分组依赖。sing-box 的最终 JSON 通过标准输入交给固定版本的 `sing-box check -c stdin` 检查，内核仅接收 PATH 和临时 HOME。任一检查失败时，三份配置均不发布。
 
@@ -265,7 +265,7 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布�
 | Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / 🐳 成功后；手动 | 生成配置、共享验证、sing-box check |
 | Sync Rules | Surge 规则、来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
 | Sync Modules | BlockAds 元数据、来源清单与聚合器变动；每天 UTC 16:27；手动 | 正式版与 Beta 各自聚合、验证、发布 |
-| Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，同次更新 mihomo.yaml / stash.yaml / sing-box.json |
+| Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，从 snell.yaml 同次生成 mihomo.yaml / stash.yaml / sing-box.json |
 
 自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Mihomo Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。
 

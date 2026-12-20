@@ -13,6 +13,7 @@ import tempfile
 import urllib.error
 import urllib.request
 
+import mihomo_gist
 from singbox_gist import ProfileError, render as render_singbox
 
 
@@ -142,6 +143,8 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
             elif 'sing-box.json' in gist['files']:
                 print('::notice::sing-box.json validated and already up to date.')
         if not changes:
+            if stash_base and os.environ.get('GITHUB_ACTIONS') == 'true':
+                print('::notice::All generated profiles match snell.yaml. No changes needed.')
             return False
         history = gist.get('history')
         version = history[0].get('version') if isinstance(history, list) and history and isinstance(history[0], dict) else None
@@ -210,18 +213,31 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
     if gist.get('public') is not False:
         raise PublishError('Refusing to publish: the target must be a private Gist.')
     files = gist.get('files')
-    target = _file_content(files, 'mihomo.yaml')
-    content = _apply_manual_proxies(content, target, migrate_inline=migrate_inline,
-                                   compact_inline=compact_inline, provider_name=provider_name)
-    _check_mihomo(content)
     changes = {}
-    if target != content:
-        changes['mihomo.yaml'] = content
-    if singbox_base is not None and stash_base is None:
-        raise PublishError('The sing-box profile requires --stash-base.')
-    if stash_base is not None:
+    target = _file_content(files, 'mihomo.yaml') if 'mihomo.yaml' in files else None
+    if stash_base is None:
+        # Standalone CLI compatibility for older Mihomo-only Gists.
+        if singbox_base is not None:
+            raise PublishError('The sing-box profile requires --stash-base.')
+        if target is None:
+            raise PublishError('Missing mihomo.yaml.')
+        content = _apply_manual_proxies(content, target, migrate_inline=migrate_inline,
+                                       compact_inline=compact_inline, provider_name=provider_name)
+    else:
+        if migrate_inline or compact_inline or provider_name:
+            raise PublishError('Manage shared nodes in snell.yaml instead of migrating generated files.')
+        source = _file_content(files, 'snell.yaml')
         stash_target = _file_content(files, 'stash.yaml') if 'stash.yaml' in files else None
-        stash_content = _render_stash(stash_base, _file_content(files, 'snell.yaml'))
+        stash_content = _render_stash(stash_base, source)
+        try:
+            blocks, migrated = mihomo_gist.node_blocks(source, stash_content, target)
+        except Exception:
+            raise PublishError('Cannot merge snell.yaml and independent Mihomo sources. '
+                               'Check node and provider conflicts. No changes published.') from None
+        if migrated != source:
+            changes['snell.yaml'] = migrated
+        content = content.replace('（手动维护，同步保留）', '（来源：snell.yaml）')
+        content = mihomo_gist.BANNER + _apply_manual_proxies(content, blocks)
         if stash_target != stash_content:
             changes['stash.yaml'] = stash_content
         if singbox_base is not None:
@@ -235,6 +251,9 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
                     print('::warning::Skipping sing-box.json: no local Snell nodes in snell.yaml.')
             elif previous != generated:
                 changes[name] = generated
+    _check_mihomo(content)
+    if target != content:
+        changes['mihomo.yaml'] = content
     return changes
 
 

@@ -16,7 +16,7 @@
 
 ## 从私密 Gist 同步
 
-[Sync Mihomo Gist](../.github/scripts/README.md#生成私人-mihomo--stash--sing-box-配置) 会把同一 Gist 的 `snell.yaml` 转成 `sing-box.json`。在 `snell.yaml` 的顶层或内联 Provider 中维护节点，例如
+[Sync Mihomo Gist](../.github/scripts/README.md#生成私人-mihomo--stash--sing-box-配置) 会从同一份 `snell.yaml` 生成 `sing-box.json`、`mihomo.yaml` 和 `stash.yaml`。在 `snell.yaml` 的顶层或内联 Provider 中维护节点，例如
 
 ```yaml
 proxies:
