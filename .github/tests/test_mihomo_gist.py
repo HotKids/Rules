@@ -19,9 +19,44 @@ import yaml
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from config_sync import stash as stash_sync
+import singbox_gist
 SPEC = importlib.util.spec_from_file_location('publish_mihomo_gist', SCRIPTS / 'publish-mihomo-gist.py')
 publisher = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(publisher)
+
+
+class SubscriptionProbeTests(unittest.TestCase):
+    def test_only_reviewed_probe_fields_change_after_filtering(self):
+        root = SCRIPTS.parents[1]
+        names = ['HK01', 'TW01', 'JP01', 'US01', 'UK01', 'SG01', 'HK02',
+                 'HK Pro', 'TW Neburst', 'JP Pro', 'US Pro', 'DE Pro', 'US02']
+        nodes = [dict(name=name, type='snell', version=4, server='example.invalid',
+                      port=443, psk='test-only') for name in names]
+        nodes[0]['dialer-proxy'] = '🇭🇰 HK Relay'
+        stash = publisher._render_stash(root / 'Clash/Script/MyStash.stoverride',
+                                        yaml.safe_dump({'proxies': nodes}))
+        template = (root / 'sing-box/config.json').read_text()
+        with patch.object(singbox_gist, '_tune_urltest'):
+            expected = json.loads(singbox_gist.render(template, stash))
+        actual = json.loads(singbox_gist.render(template, stash))
+        groups = {o['tag']: o for o in expected['outbounds'] if o['type'] == 'urltest'}
+        self.assertEqual(len(groups), 13)
+        self.assertEqual(sum(len(g['outbounds']) == 1 for g in groups.values()), 9)
+        self.assertEqual(groups['🇺🇸 America']['outbounds'], ['US01', 'US02'])
+        for tag, group in groups.items():
+            group.update(interval='900s' if len(group['outbounds']) == 1 else '180s',
+                         tolerance=80 if tag in {'🇸🇱 Relay', '🇭🇰 Hong Kong', '🇨🇳 Taiwan'} else 50,
+                         interrupt_exist_connections=False)
+        self.assertEqual(actual, expected)
+
+    def test_unreviewed_shapes_keep_template_settings(self):
+        for kind, tag, size in [('selector', '🇯🇵 Japan', 1), ('urltest', 'Other', 1),
+                                ('urltest', '🇭🇰 Hong Kong', 1), ('urltest', '🇯🇵 Japan', 2),
+                                ('urltest', '🇺🇸 America', 3)]:
+            group = dict(type=kind, tag=tag, outbounds=list(range(size)), interval='180s')
+            previous = group.copy()
+            singbox_gist._tune_urltest(group)
+            self.assertEqual(group, previous)
 
 
 class CoreCheckTests(unittest.TestCase):

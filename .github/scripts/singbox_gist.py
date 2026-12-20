@@ -12,6 +12,29 @@ class ProfileError(ValueError):
     """Only fixed diagnostics, never include node fields or parser exceptions."""
 
 
+_SINGLE_PROBES = {
+    '🇭🇰 HK Relay', '🇨🇳 TW Relay', '🇯🇵 JP Relay', '🇺🇸 US Relay', '🇪🇺 EU Relay',
+    '🇸🇬 Singapore', '🇯🇵 Japan', '🇬🇧 England', '🇩🇪 Germany',
+}
+_MULTI_PROBES = {'🇸🇱 Relay', '🇭🇰 Hong Kong', '🇨🇳 Taiwan'}
+
+
+def _tune_urltest(group):
+    """Only tune reviewed pools. New or reshaped groups inherit the template."""
+    if group['type'] != 'urltest':
+        return
+    tag, size = group['tag'], len(group['outbounds'])
+    if tag in _SINGLE_PROBES and size == 1:
+        group['interval'] = '900s'
+    elif tag in _MULTI_PROBES and size > 1:
+        group.update(interval='180s', tolerance=80)
+    elif tag == '🇺🇸 America' and size == 2:
+        group.update(interval='180s', tolerance=50)
+    else:
+        return
+    group['interrupt_exist_connections'] = False
+
+
 def _snell_outbound(node):
     # Stash has already validated names, endpoints, PSKs and dependency cycles.
     version = str(node.get('version', ''))
@@ -136,7 +159,9 @@ def render(base_text, stash_text):
         outbounds.append(out)
     for name, members in pools.items():
         if members:
-            outbounds.append({**urltest, 'tag': name, 'outbounds': members})
+            group = {**urltest, 'tag': name, 'outbounds': members}
+            _tune_urltest(group)
+            outbounds.append(group)
     config['outbounds'] = outbounds + nodes
     _validate_paths(config['outbounds'], pools, {n['name'] for n in stash['proxies']})
     # A rule targeting an absent region follows the main proxy, never a demo node.
