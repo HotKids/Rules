@@ -8,6 +8,8 @@
 
 地区组按港、台、新、日、美等名称标记筛选。分组为空时，须检查订阅下载状态及节点命名。DNS、规则与重写可按需调整；定制配置应另存副本，避免远程更新覆盖。
 
+地区组保留手动选择。按 [QX 1.9.0 官方样例](https://github.com/crossutility/Quantumult-X/blob/093faf010a/sample.conf) 使用 `udp_drop_list=QUIC`，在白名单内按协议拦截，允许非 QUIC 的 UDP 443。该设置也会拦截其他已放行端口上的 QUIC，不区分国内外。如果需要恢复原有端口限制，请移除 `udp_drop_list` 并改回 `udp_whitelist=53, 80-427, 444-65535`。
+
 启用 MITM 前，须安装并信任自有证书。
 
 ## 单独使用分流规则
