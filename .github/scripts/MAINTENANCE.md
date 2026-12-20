@@ -237,7 +237,7 @@ Gist 中 `mihomo.yaml` 的顶层 `proxies` 和 `proxy-providers` 均由你手动
 
 同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。 独立配置不展开覆写参数：发布器按参数默认值还原规则，默认关闭的可选分流（Telegram、Speedtest）整组移除。
 
-[singbox_gist.py](singbox_gist.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。仅支持引用其他本地 Snell 节点的 `dialer-proxy`。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
+[singbox_gist.py](singbox_gist.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。`dialer-proxy` 可以引用其他本地 Snell 节点、直连或已生成的策略组（含 Relay）。中转组无可用节点、引用缺失或出现循环时停止发布。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
 
 Stash 策略组沿用模板的 `include-all: true` 和固定候选项。发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，三份配置均停止发布。
 

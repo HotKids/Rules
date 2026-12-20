@@ -1,4 +1,5 @@
 """Build the private sing-box profile from the checked template and normalized Stash nodes."""
+from graphlib import CycleError, TopologicalSorter
 import json
 import re
 
@@ -55,6 +56,34 @@ def _snell_outbound(node):
     return out
 
 
+def _validate_paths(outbounds, pools, source_nodes):
+    # Resolve detours only after all selectors and filtered Relay groups exist.
+    known = {out['tag'] for out in outbounds}
+    if len(known) != len(outbounds):
+        raise ProfileError('Duplicate outbound tag')
+    graph = TopologicalSorter()
+    for out in outbounds:
+        target = out.get('detour')
+        if target in {'DIRECT', '🔘 DIRECT'}:
+            out['detour'] = target = SB_DIRECT_TAG
+        if target and target not in known:
+            if target in pools:
+                raise ProfileError('Snell detour group has no matching local Snell nodes')
+            if target in source_nodes:
+                raise ProfileError('Snell detour references a non-Snell proxy')
+            raise ProfileError('Snell detour requires a policy absent from the sing-box profile')
+        members = out.get('outbounds', [])
+        if not known.issuperset(members):
+            raise ProfileError('Unresolved selector member')
+        graph.add(out['tag'], *members)
+        if target:
+            graph.add(out['tag'], target)
+    try:
+        graph.prepare()
+    except CycleError:
+        raise ProfileError('Cyclic sing-box outbound dependency') from None
+
+
 def render(base_text, stash_text):
     """Use only local Snell nodes. Never fetch providers or copy other Stash settings."""
     config = json.loads(base_text)
@@ -64,8 +93,6 @@ def render(base_text, stash_text):
         return None
     tags = [n['tag'] for n in nodes]
     node_names = set(tags)
-    if any('detour' in n and n['detour'] not in node_names for n in nodes):
-        raise ProfileError('Missing Snell detour')
 
     # Keep the sing-box service graph. Reuse MyStash's private region filters and
     # selector order, including UK/DE, without importing its DNS, scripts or CA.
@@ -111,6 +138,7 @@ def render(base_text, stash_text):
         if members:
             outbounds.append({**urltest, 'tag': name, 'outbounds': members})
     config['outbounds'] = outbounds + nodes
+    _validate_paths(config['outbounds'], pools, {n['name'] for n in stash['proxies']})
     # A rule targeting an absent region follows the main proxy, never a demo node.
     for rule in config['route']['rules']:
         if rule.get('outbound') in regions and not pools[rule['outbound']]:

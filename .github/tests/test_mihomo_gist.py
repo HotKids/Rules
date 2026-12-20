@@ -91,7 +91,7 @@ class PrivateGistTests(unittest.TestCase):
         self.stash_base = SCRIPTS.parents[1] / 'Clash/Script/MyStash.stoverride'
         self.snell = {'proxies': [{'name': 'Stash only', 'type': 'snell', 'server': 'example.invalid',
                                    'port': 443, 'psk': 'test-only', 'version': 5}]}
-        environment = patch.dict(os.environ, {'MIHOMO_GIST_ID': 'a' * 32, 'GIST_TOKEN': 'dummy-test-token'})
+        environment = patch.dict(os.environ, {'MIHOMO_GIST_ID': 'a' * 32, 'GIST_TOKEN': 'dummy-test-token', 'GITHUB_ACTIONS': 'false'})
         environment.start()
         self.addCleanup(environment.stop)
         if not shutil.which('mihomo'):
@@ -212,6 +212,23 @@ proxy-providers:
             self.assertFalse(publisher.publish(self.config, **options))
             self.push.assert_called_once()
             self.assertEqual(files['snell.yaml']['content'], snell)
+
+    def test_singbox_resolves_filtered_relay_detours_after_building_pools(self):
+        node = dict(self.snell['proxies'][0], version=6, psk='local-test-key')
+        source = yaml.safe_dump({'proxies': [
+            dict(node, name='HK Pro 01'),
+            dict(node, name='US01', **{'dialer-proxy': '🇭🇰 HK Relay'}),
+            dict(node, name='TW01', **{'dialer-proxy': 'DIRECT'}),
+        ]})
+        stash = publisher._render_stash(self.stash_base, source)
+        config = json.loads(publisher._render_singbox(self.singbox_base, stash))
+        groups = {o['tag']: o for o in config['outbounds']}
+        self.assertEqual(groups['US01']['detour'], '🇭🇰 HK Relay')
+        self.assertEqual(groups['🇭🇰 HK Relay']['outbounds'], ['HK Pro 01'])
+        self.assertEqual(groups['TW01']['detour'], '🔘 Direct')
+        stash = publisher._render_stash(self.stash_base, source.replace('HK Pro 01', 'HK01'))
+        with self.assertRaisesRegex(publisher.PublishError, 'no matching'):
+            publisher._render_singbox(self.singbox_base, stash)
 
     def test_singbox_rejects_invalid_input_without_leaking_credentials(self):
         for options in ({'version': 6}, {'version': 3}, {'quic': True},

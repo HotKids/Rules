@@ -231,7 +231,8 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
             if generated is None:
                 if previous is not None:
                     raise PublishError('No local Snell nodes in snell.yaml; refusing to replace sing-box.json.')
-                print('::warning::Skipping sing-box.json: no local Snell nodes in snell.yaml.')
+                if os.environ.get('GITHUB_ACTIONS') == 'true':
+                    print('::warning::Skipping sing-box.json: no local Snell nodes in snell.yaml.')
             elif previous != generated:
                 changes[name] = generated
     return changes
