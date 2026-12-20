@@ -22,6 +22,17 @@ Surge 示例通过 `#!include` 引用主配置，订阅可独立保存。启用 
 
 Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 6.10 或更新版本。QUIC 遵循节点的 `block-quic` 设置；新内核的 `auto` 支持自适应回落 TCP，DIRECT 不拦截。Loon、Surfboard 须使用对应配置。
 
+### Surfboard 的 DNS 和分段更新
+
+模板沿用原有两条 DoH 地址，使用 [Surfboard Mobile 2.36.0+ 的加密 DNS 设置](https://github.com/getsurfboard/manual/blob/main/docs/profile-format/general/encrypted_dns_server.md)。加密 DNS 走直连。旧客户端若只支持 `doh-server`，请在本地副本中改回该字段并只使用 HTTPS 地址。
+
+Mobile 2.37.0+ 可在本地保留节点和策略组，用 [分段引用](https://github.com/getsurfboard/manual/blob/main/docs/profile-format/include.md) 更新规则。确认本地策略名称与模板一致，再将原有 `[Rule]` 段替换为以下内容。自定义优先规则放在引用之前。远端已含兜底规则，请勿重复添加。
+
+```ini
+[Rule]
+#!include https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Surfboard.conf
+```
+
 ## 去广告
 
 > **去广告规则及脚本由对应上游项目维护，本仓库仅作收录、同步及格式适配。去广告效果或脚本逻辑问题，请向对应上游仓库反馈，来源见模块注释。**

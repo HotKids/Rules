@@ -595,10 +595,15 @@ class PlatformCompatibilityTests(unittest.TestCase):
         self.assertIn('test-url="http://probe.example.invalid/204?check=1"', text)
         self.assertIn('url=http://probe.example.invalid/group', text)
         self.assertIn('url=http://probe.example.invalid/backup', text)
-        self.assertIn('doh-server = https://resolver.example.invalid/dns-query', text)
+        self.assertIn('encrypted-dns-server = https://resolver.example.invalid/dns-query', text)
         self.assertIn('policy-path=https://subscription.example.invalid/nodes', text)
         self.assertIn('Node = https, proxy.example.invalid, 443', text)
         self.assertNotIn('block-quic =', text)
+
+    def test_surfboard_passes_modern_and_legacy_dns_keys_without_rewriting(self):
+        for line in ['encrypted-dns-server = h3://example.invalid/dns-query, tls://example.invalid',
+                     'doh-server = https://example.invalid/dns-query']:
+            self.assertEqual(surfboard._gen_surfboard_general([line]), line)
 
     def test_surfboard_keeps_native_static_quic_rules_when_surge_uses_adaptive(self):
         with tempfile.TemporaryDirectory() as directory:

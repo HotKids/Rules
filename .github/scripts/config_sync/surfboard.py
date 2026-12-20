@@ -28,12 +28,8 @@ _SURFBOARD_SUPPORTED_ACTIONS = frozenset({"direct", "reject"})
 
 # Surfboard [General] 白名单：仅保留这些 key
 _SURFBOARD_KEEP_GENERAL_KEYS = frozenset({
-    "dns-server", "doh-server", "skip-proxy", "proxy-test-url", "always-real-ip",
+    "dns-server", "encrypted-dns-server", "doh-server", "skip-proxy", "proxy-test-url", "always-real-ip",
 })
-
-
-# Surge key → Surfboard 等价 key（重命名）
-_SURFBOARD_GENERAL_KEY_RENAMES = {"encrypted-dns-server": "doh-server"}
 
 
 def _surfboard_test_url(value: str) -> str:
@@ -54,7 +50,7 @@ def _surfboard_proxy_test_url(line: str) -> str:
 # ---------------------------------------------------------------------------
 
 def _gen_surfboard_general(lines: list[str]) -> str:
-    """白名单过滤，仅输出 Surfboard 支持的 [General] key，并重命名 Surge 专属 key。"""
+    """保留 Surfboard 支持的通用设置，原样传递加密 DNS 的协议。"""
     out = []
     for line in lines:
         s = line.strip()
@@ -62,12 +58,11 @@ def _gen_surfboard_general(lines: list[str]) -> str:
             continue
         key, _, val = s.partition("=")
         key = key.strip()
-        renamed = _SURFBOARD_GENERAL_KEY_RENAMES.get(key, key)
-        if renamed in _SURFBOARD_KEEP_GENERAL_KEYS:
+        if key in _SURFBOARD_KEEP_GENERAL_KEYS:
             value = val.strip()
-            if renamed in {"internet-test-url", "proxy-test-url"}:
+            if key == "proxy-test-url":
                 value = _surfboard_test_url(value)
-            out.append(f"{renamed} = {value}")
+            out.append(f"{key} = {value}")
     return "\n".join(out)
 
 
