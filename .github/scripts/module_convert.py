@@ -92,28 +92,145 @@ def _arguments(value):
     return result
 
 
+# arguments-desc 顶部的总说明，始终输出
+APP_SWITCH_DESC = (
+    "各 App 默认启用。将对应的域名关键字改为大写 NO，可停用该 App 的规则、重写及脚本。"
+    "完整停用需 Surge iOS 5.11 或 Mac 5.7 及以上版本。"
+)
+
+_LINE_REQUIREMENT = (
+    r'(?P<marker>\#|//)!(?:REQUIREMENT[ \t]+(?:"(?P<quoted>[^"]+)"|(?P<bare>[^\s"]+))'
+    r'|(?P<platform>IOS|MACOS|TVOS)-ONLY)(?=\s|$)'
+)
+LEADING_REQUIREMENT = re.compile("^" + _LINE_REQUIREMENT, re.I)
+_TRAILING_REQUIREMENT = re.compile(r"(?<!\S)" + _LINE_REQUIREMENT + r"\s*$", re.I)
+
+
+def app_controlled_line(line: str, display: str) -> str:
+    """Combine the app switch with Surge's native line requirement, retaining its position."""
+    requirement = LEADING_REQUIREMENT.match(line)
+    if not requirement and line.startswith(("#", ";", "//")):
+        return line
+    condition = "'{{{" + display + "}}}' != 'NO'"
+    requirement = requirement or _TRAILING_REQUIREMENT.search(line)
+    if not requirement:
+        # Older clients read an end-of-line requirement as a comment.
+        return f'{line} //!REQUIREMENT "{condition}"'
+    platform = requirement["platform"]
+    if platform:
+        system = {"IOS": "iOS", "MACOS": "macOS", "TVOS": "tvOS"}[platform.upper()]
+        previous = f"SYSTEM == '{system}'"
+    else:
+        previous = requirement["quoted"] or requirement["bare"]
+    # Parentheses preserve the precedence of upstream OR expressions.
+    combined = f'{requirement["marker"]}!REQUIREMENT "({previous}) AND ({condition})"'
+    return line[:requirement.start()] + combined + line[requirement.end():]
+
+
+def rename_app_arguments(text: str, renames: dict[str, str]) -> str:
+    """将 text 中 {{{old_key}}} 占位符替换为 {{{new_key}}}（upstream args 前缀重命名）。"""
+    for old_key, new_key in renames.items():
+        text = text.replace("{{{" + old_key + "}}}", "{{{" + new_key + "}}}")
+    return text
+
+
+def substitute_app_alias(text: str, keyword: str, display: str) -> str:
+    """将 text 中作为域名标签出现的 keyword 替换为占位符 {{{display}}}。
+
+    keyword 为域名关键字（如 ithome），display 为参数键名（如 IT之家）。
+    替换条件（任一即可）：
+      - 紧跟在点号后（`.` 或转义的 `\\.`），命中域名前/中段标签；
+      - 紧邻竖线/右括号前（`|` `)`），命中 `\\.(mgtv|hunantv)\\.` 这类域名
+        候选组里作为标签后缀的关键字。
+    由此命中域名部分（napi.ithome.com → napi.{{{IT之家}}}.com），而不会误伤
+    脚本名（移除12306开屏广告）、script-path 路径（.../12306/12306_remove.js）
+    或路径候选组（(caixinapp|...) 里的 caixin 因前面是 `(` 而不会被替换）。
+    """
+    esc = re.escape(keyword)
+    repl = "{{{" + display + "}}}"
+    return re.compile(rf"(?<=\.){esc}|{esc}(?=\\?\.|[|)])").sub(lambda _m: repl, text)
+
+
+def _optional_app(meta, parsed, spec, original):
+    """Scope one converted Surge source before deduplication and MITM merging."""
+    match = re.fullmatch(r"([\w -]+):([\w-]+)", spec)
+    if not match or match[2] == "NO":
+        raise ValueError("Expected #!app=display:domain-keyword")
+    display, alias = match.groups()
+    renames = {key: f"{display}-{key}" for key in original}
+    defaults = {display: alias, **{renames[k]: v for k, v in original.items()}}
+    desc = meta.get("arguments-desc", "")
+    if desc:
+        parts = [f"【{display}】"]
+        for line in desc.split(r"\n"):
+            key, sep, detail = line.partition(":")
+            parts.append(renames[key] + sep + detail if sep and key in renames else line)
+        desc = r"\n".join(parts)
+
+    for section, lines in parsed.items():
+        if not section:
+            continue
+        if section not in {"Rule", "Map Local", "URL Rewrite", "Header Rewrite",
+                           "Body Rewrite", "Script", "MITM"}:
+            raise ValueError(f"Unsupported optional section for {display}: {section}")
+        for i, raw in enumerate(lines):
+            line = raw.strip()
+            if not line or (line.startswith(("#", ";", "//")) and not LEADING_REQUIREMENT.match(line)):
+                continue
+            line = rename_app_arguments(line, renames)
+            if section == "MITM":
+                if line.partition("=")[0].strip() != "hostname":
+                    raise ValueError(f"Unsupported optional MITM setting for {display}")
+                hosts = substitute_app_alias(line, alias, display)
+                if any("{{{" + display + "}}}" not in h for h in _hosts(hosts.partition("=")[2])):
+                    raise ValueError(f"Uncontrolled MITM hostname for {display}")
+                lines[i] = hosts
+            else:
+                # Never substitute a keyword in an upstream .js filename or its URL.
+                pattern, sep, script = line.partition("script-path=")
+                line = substitute_app_alias(pattern, alias, display) + sep + script
+                lines[i] = app_controlled_line(line, display)
+    return display, defaults, desc
+
+
 def merge_modules(sources):
     """sources = [(url, text, overrides)]; first source owns descriptive metadata."""
     metadata, sections, urls = {}, {}, []
     arguments = {}
+    app_descriptions = []
+    sources = list(sources)
+    optional = any("app" in overrides for _, _, overrides in sources)
     for index, (url, text, overrides) in enumerate(sources):
         meta, parsed = parse_module(text)
-        meta.update(overrides)
+        meta.update({k: v for k, v in overrides.items() if k != "app"})
         if index == 0:
             metadata = meta.copy()
+        defaults = _arguments(meta.get("arguments", ""))
+        if optional:
+            display, defaults, desc = _optional_app(meta, parsed, overrides.get("app", ""), defaults)
+            if arguments.keys() & defaults.keys():
+                raise ValueError(f"Duplicate optional module argument for {display}")
+            if desc:
+                app_descriptions.append(desc)
         # Arguments are executable defaults, not descriptive metadata. Keep later
         # unique defaults so their placeholders work; duplicate keys use the first.
-        for key, value in _arguments(meta.get("arguments", "")).items():
+        for key, value in defaults.items():
             arguments.setdefault(key, value)
         if url not in urls:
             urls.append(url)
         for section, lines in parsed.items():
             target = sections.setdefault(section, [])
+            if optional and section and section != "MITM" and any(line.strip() for line in lines):
+                if target:
+                    target.append("")
+                target.append(f"# > {display}去广告")
             for line in lines:
                 if line.strip() and line not in target:
                     target.append(line)
     if arguments:
         metadata["arguments"] = ",".join(f"{k}:{v}" for k, v in arguments.items())
+    if optional:
+        metadata["arguments-desc"] = r"\n\n".join([APP_SWITCH_DESC, *app_descriptions])
 
     # Repeated hostname assignments would override earlier modules. Merge lists
     # explicitly; scalar settings follow the first declaration.

@@ -46,6 +46,8 @@ Mobile 2.37.0+ 可在本地保留节点和策略组，用 [分段引用](https:/
 
 合集默认启用全部收录 App。在 Surge iOS 5.11、Mac 5.7 或更新版本中，将某个 App 的域名关键字改为大写 `NO`，即可停用该 App 的去广告规则、重写和脚本，包括固定域名及 IP 规则。旧版仅替换域名关键字，部分规则仍会执行。其他参数见模块说明；部分 App 需清除缓存或重新安装。
 
+[杏九去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/XingjiuAds.sgmodule) 可单独按 App 开关。大众点评、飞猪、盒马、麦当劳、山姆、星巴克和航旅纵横默认开启。将对应 App 的参数改为大写 `NO` 即可停用，恢复默认值即可重新开启。大众点评和盒马的细项以应用名为前缀，升级后请按新名称核对原有选择。完整开关需 Surge iOS 5.11 或 Mac 5.7 及以上版本。
+
 [Module/](Module/) 提供单独的 App 模块。按说明启用脚本、重写及 MITM，避免重复加载相同功能。
 
 ## 面板与 Stash 卡片

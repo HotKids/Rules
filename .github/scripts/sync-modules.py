@@ -14,6 +14,10 @@ from collections import defaultdict
 from pypinyin import lazy_pinyin
 
 from _common import prefetch_urls, write_if_changed
+from module_convert import (
+    APP_SWITCH_DESC, LEADING_REQUIREMENT, app_controlled_line,
+    rename_app_arguments, substitute_app_alias,
+)
 
 _UA = "sync-modules/1.0"
 
@@ -45,41 +49,6 @@ _SECTION_ORDER = [
     "Body Rewrite",
     "Script",
 ]
-
-# arguments-desc 顶部的总说明，始终输出
-_ARGS_DESC_GENERAL = (
-    "各 App 默认启用。将对应的域名关键字改为大写 NO，可停用该 App 的规则、重写及脚本。"
-    "完整停用需 Surge iOS 5.11 或 Mac 5.7 及以上版本。"
-)
-
-_LINE_REQUIREMENT = (
-    r'(?P<marker>\#|//)!(?:REQUIREMENT[ \t]+(?:"(?P<quoted>[^"]+)"|(?P<bare>[^\s"]+))'
-    r'|(?P<platform>IOS|MACOS|TVOS)-ONLY)(?=\s|$)'
-)
-_LEADING_REQUIREMENT = re.compile("^" + _LINE_REQUIREMENT, re.I)
-_TRAILING_REQUIREMENT = re.compile(r"(?<!\S)" + _LINE_REQUIREMENT + r"\s*$", re.I)
-
-
-def app_controlled_line(line: str, display: str) -> str:
-    """Combine the app switch with Surge's native line requirement, retaining its position."""
-    requirement = _LEADING_REQUIREMENT.match(line)
-    if not requirement and line.startswith(("#", ";", "//")):
-        return line
-    condition = "'{{{" + display + "}}}' != 'NO'"
-    requirement = requirement or _TRAILING_REQUIREMENT.search(line)
-    if not requirement:
-        # Older clients read an end-of-line requirement as a comment.
-        return f'{line} //!REQUIREMENT "{condition}"'
-    platform = requirement["platform"]
-    if platform:
-        system = {"IOS": "iOS", "MACOS": "macOS", "TVOS": "tvOS"}[platform.upper()]
-        previous = f"SYSTEM == '{system}'"
-    else:
-        previous = requirement["quoted"] or requirement["bare"]
-    # Parentheses preserve the precedence of upstream OR expressions.
-    combined = f'{requirement["marker"]}!REQUIREMENT "({previous}) AND ({condition})"'
-    return line[:requirement.start()] + combined + line[requirement.end():]
-
 
 def _sort_key(name: str) -> str:
     """数字 → 英文字母 → 汉字拼音 排序键。"""
@@ -117,30 +86,6 @@ def parse_sgmodule(text: str) -> dict:
     return {"meta": meta, "sections": sections}
 
 
-def _apply_key_renames(text: str, renames: dict[str, str]) -> str:
-    """将 text 中 {{{old_key}}} 占位符替换为 {{{new_key}}}（upstream args 前缀重命名）。"""
-    for old_key, new_key in renames.items():
-        text = text.replace("{{{" + old_key + "}}}", "{{{" + new_key + "}}}")
-    return text
-
-
-def _sub_alias(text: str, keyword: str, display: str) -> str:
-    """将 text 中作为域名标签出现的 keyword 替换为占位符 {{{display}}}。
-
-    keyword 为域名关键字（如 ithome），display 为参数键名（如 IT之家）。
-    替换条件（任一即可）：
-      - 紧跟在点号后（`.` 或转义的 `\\.`），命中域名前/中段标签；
-      - 紧邻竖线/右括号前（`|` `)`），命中 `\\.(mgtv|hunantv)\\.` 这类域名
-        候选组里作为标签后缀的关键字。
-    由此命中域名部分（napi.ithome.com → napi.{{{IT之家}}}.com），而不会误伤
-    脚本名（移除12306开屏广告）、script-path 路径（.../12306/12306_remove.js）
-    或路径候选组（(caixinapp|...) 里的 caixin 因前面是 `(` 而不会被替换）。
-    """
-    esc = re.escape(keyword)
-    repl = "{{{" + display + "}}}"
-    return re.compile(rf"(?<=\.){esc}|{esc}(?=\\?\.|[|)])").sub(lambda _m: repl, text)
-
-
 def _merge_mitm(
     entries: list[tuple[str, list[str]]],
     name_to_alias: dict[str, str],
@@ -172,7 +117,7 @@ def _merge_mitm(
                 for h in val.split(","):
                     h = h.strip()
                     if h and h not in host_map:
-                        host_map[h] = _sub_alias(h, alias, display) if alias else h
+                        host_map[h] = substitute_app_alias(h, alias, display) if alias else h
             elif key in _MITM_BOOL_KEYS:
                 if bool_flags.get(key) != "true":
                     bool_flags[key] = val
@@ -268,7 +213,7 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
         if not text:
             raise ValueError(f"模块来源为空，中止聚合: {url}")
         parsed = parse_sgmodule(text)
-        if not any(line and (not line.startswith(("#", ";", "//")) or _LEADING_REQUIREMENT.match(line))
+        if not any(line and (not line.startswith(("#", ";", "//")) or LEADING_REQUIREMENT.match(line))
                    for lines in parsed["sections"].values() for line in lines):
             raise ValueError(f"模块缺少有效内容，中止聚合: {url}")
         name = parsed["meta"].get("name", url)
@@ -367,7 +312,7 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
                 all_args.setdefault(key, entry)
         if all_args:
             out.append(f"#!arguments={','.join(all_args.values())}")
-        desc_parts = [_ARGS_DESC_GENERAL, *merged_args_desc.values()]
+        desc_parts = [APP_SWITCH_DESC, *merged_args_desc.values()]
         out.append("#!arguments-desc=" + "\\n".join(desc_parts))
     out.append(f"#!date={now}")
     out.append("")
@@ -395,14 +340,14 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
                 if sec == "Script" and name in module_hostnames:
                     hint = module_hostnames[name]
                     if alias:
-                        hint = _sub_alias(hint, alias, display)
+                        hint = substitute_app_alias(hint, alias, display)
                     out.append(f"# hostname = {hint}")
                 renames = module_arg_key_renames.get(name, {})
                 for line in lines:
                     if alias:
-                        line = _sub_alias(line, alias, display)
+                        line = substitute_app_alias(line, alias, display)
                     if renames:
-                        line = _apply_key_renames(line, renames)
+                        line = rename_app_arguments(line, renames)
                     if alias:
                         line = app_controlled_line(line, display)
                     out.append(line)

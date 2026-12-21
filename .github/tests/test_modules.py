@@ -94,6 +94,41 @@ DOMAIN,ads.example.invalid,REJECT
                 for path, content in others.items():
                     self.assertEqual(path.read_bytes(), content)
 
+    def test_optional_app_titles_controls_and_script_arguments(self):
+        def source(app, alias):
+            return (alias, f'''#!name=Upstream
+#!arguments=hide:true
+#!arguments-desc=hide: Hide feed
+[Rule]
+DOMAIN,fixed.example,REJECT
+[Script]
+Test = type=http-response,pattern=^https://api.{alias}.example/,script-path=https://example.org/{alias}.js,argument=hide={{{{{{hide}}}}}}
+[MITM]
+hostname = %APPEND% api.{alias}.example
+''', {'app': app + ':' + alias})
+
+        module = merge_modules([source('甲', 'aaa'), source('乙', 'bbb')])
+        meta, sections, _ = module
+        self.assertNotIn('app', meta)
+        self.assertEqual(meta['arguments'], '甲:aaa,甲-hide:true,乙:bbb,乙-hide:true')
+        self.assertEqual(sections['MITM'], ['hostname = %APPEND% api.{{{甲}}}.example, api.{{{乙}}}.example'])
+        for app, alias in [('甲', 'aaa'), ('乙', 'bbb')]:
+            self.assertIn(app + '-hide: Hide feed', meta['arguments-desc'])
+            guard = " //!REQUIREMENT \"'{{{" + app + "}}}' != 'NO'\""
+            for section in ('Rule', 'Script'):
+                lines = sections[section]
+                entry = lines[lines.index('# > ' + app + '去广告') + 1]
+                self.assertTrue(entry.endswith(guard))
+            self.assertIn('script-path=https://example.org/' + alias + '.js', entry)
+            self.assertIn('argument=hide={{{' + app + '-hide}}}', entry)
+
+    def test_optional_apps_reject_ambiguous_or_uncontrolled_sources(self):
+        text = '[MITM]\nhostname = %APPEND% api.aaa.example'
+        first = ('one', text, {'app': '甲:aaa'})
+        for spec in ({}, {'app': '甲:aaa'}, {'app': '乙:bbb'}, {'app': '乙'}):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                merge_modules([first, ('two', text, spec)])
+
     def test_merge_first_metadata_and_order_without_losing_scripts_or_hosts(self):
         first = '''#!name=First
 #!desc=Upstream first

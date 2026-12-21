@@ -1251,6 +1251,8 @@ def parse_sync_rules() -> dict:
                 if "=" in part:
                     k, v = part.split("=", 1)
                     overrides[k.strip()] = v.strip()
+            if "app" in overrides and (section != "module" or not name.endswith(".sgmodule")):
+                raise ValueError("#!app requires a Surge-only .sgmodule target")
             entry = {"url": url.strip(), "name": name, "overrides": overrides}
             if section == "clash":
                 entry["domainset"] = is_domainset
