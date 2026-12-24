@@ -193,6 +193,15 @@ def _optional_app(meta, parsed, spec, original):
     return display, defaults, desc
 
 
+def shorten_raw_urls(text: str) -> str:
+    """Shorten branch URLs in imported modules without rewriting tags or file paths."""
+    return re.sub(
+        r"(https?://raw\.githubusercontent\.com/[\w.-]+/[\w.-]+/)refs/(\w+)/",
+        lambda m: m[1] if m[2] == "heads" else m[0],
+        text,
+    )
+
+
 def merge_modules(sources):
     """sources = [(url, text, overrides)]; first source owns descriptive metadata."""
     metadata, sections, urls = {}, {}, []
@@ -201,7 +210,8 @@ def merge_modules(sources):
     sources = list(sources)
     optional = any("app" in overrides for _, _, overrides in sources)
     for index, (url, text, overrides) in enumerate(sources):
-        meta, parsed = parse_module(text)
+        url = shorten_raw_urls(url)
+        meta, parsed = parse_module(shorten_raw_urls(text))
         meta.update({k: v for k, v in overrides.items() if k != "app"})
         if index == 0:
             metadata = meta.copy()

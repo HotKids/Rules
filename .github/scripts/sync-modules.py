@@ -16,7 +16,7 @@ from pypinyin import lazy_pinyin
 from _common import prefetch_urls, write_if_changed
 from module_convert import (
     APP_SWITCH_DESC, LEADING_REQUIREMENT, app_controlled_line,
-    rename_app_arguments, substitute_app_alias,
+    rename_app_arguments, shorten_raw_urls, substitute_app_alias,
 )
 
 _UA = "sync-modules/1.0"
@@ -212,7 +212,7 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
         text = results.get(url)
         if not text:
             raise ValueError(f"模块来源为空，中止聚合: {url}")
-        parsed = parse_sgmodule(text)
+        parsed = parse_sgmodule(shorten_raw_urls(text))
         if not any(line and (not line.startswith(("#", ";", "//")) or LEADING_REQUIREMENT.match(line))
                    for lines in parsed["sections"].values() for line in lines):
             raise ValueError(f"模块缺少有效内容，中止聚合: {url}")

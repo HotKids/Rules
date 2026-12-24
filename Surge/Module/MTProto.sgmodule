@@ -10,7 +10,7 @@ port = {{{port}}}
 secret = {{{secret}}}
 ipv6 = {{{ipv6}}}
 dc-config-url = {{{dc-config-url}}}
-// dc-config-url = https://raw.githubusercontent.com/surge-networks/MTProtoDCConfigGenerator/refs/heads/main/mtproto-dc-config.json
+// dc-config-url = https://raw.githubusercontent.com/surge-networks/MTProtoDCConfigGenerator/main/mtproto-dc-config.json
 
 [Rule]
 IP-ASN, 44907, {{{dc5-policy}}}, no-resolve

@@ -65,7 +65,7 @@ URL-REGEX,^https??:\/\/gw\.aihuishou\.com\/app-portal\/home\/getadvertisement,RE
 
 [Script]
 # > 美团小程序去广告 by ZenmoFeiShi
-Meituan.js = type=http-response,requires-body=1,max-size=0,pattern=^https?:\/\/web\.meituan\.com\/api\/miniprogram\/(tabbar\/all\/query|index\/aggregate),script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MeiTuanNoAd.js
+Meituan.js = type=http-response,requires-body=1,max-size=0,pattern=^https?:\/\/web\.meituan\.com\/api\/miniprogram\/(tabbar\/all\/query|index\/aggregate),script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/MeiTuanNoAd.js
 
 # > 微信读书去广告 by Maasea
 ### fork from https://raw.githubusercontent.com/Maasea/sgmodule/master/WeRead.sgmodule

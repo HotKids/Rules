@@ -105,12 +105,19 @@ def publish(state: Path, message: str, branch: str = "master", attempts: int = 3
         print("No generated changes to publish.")
         return
     git("check-ref-format", "--branch", branch)
+    # Match the exact branch, even when a tag or nested branch shares its name.
+    listing = git("ls-remote", "--heads", "origin", branch).stdout.decode()
+    targets = [ref for _, ref in (line.split("\t", 1) for line in listing.splitlines())
+               if ref.split("/", 2)[-1] == branch]
+    if len(targets) != 1:
+        raise PublishError("Expected a single matching remote branch.")
+    target = targets[0]
     git("config", "user.name", "github-actions[bot]")
     git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
     git("add", "-A", "--", *paths)
     git("commit", "-m", message)
     for attempt in range(1, attempts + 1):
-        git("fetch", "--no-tags", "origin", f"refs/heads/{branch}")
+        git("fetch", "--no-tags", "origin", target)
         remote = git("rev-parse", "FETCH_HEAD").stdout.decode().strip()
         if git("merge-base", "--is-ancestor", base, remote, check=False).returncode:
             raise PublishError("Remote history changed; regenerate from a fresh checkout.")
@@ -130,8 +137,8 @@ def publish(state: Path, message: str, branch: str = "master", attempts: int = 3
             raise PublishError("Publication must append to the validated remote history.")
         # The ancestry check permits only an append. An exact lease also rejects
         # branch advances or rewinds between validation and push.
-        if git("push", f"--force-with-lease=refs/heads/{branch}:{remote}",
-               "origin", f"HEAD:refs/heads/{branch}", check=False).returncode == 0:
+        if git("push", f"--force-with-lease={target}:{remote}",
+               "origin", f"HEAD:{target}", check=False).returncode == 0:
             print("Published validated files by appending to the checked remote SHA.")
             return
         if attempt < attempts:

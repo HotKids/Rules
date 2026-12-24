@@ -75,6 +75,20 @@ class PublishPipelineTests(unittest.TestCase):
         self.assertEqual(self.remote_text(OUTPUT), 'new output')
         self.assertEqual(self.remote_text('README.md'), 'new readme')
 
+    def test_publication_ignores_tag_and_nested_branch_with_same_name(self):
+        self.git(self.writer, 'tag', 'master')
+        self.git(self.writer, 'push', 'origin', 'tag', 'master')
+        self.git(self.writer, 'push', 'origin', 'HEAD:other/master')
+        self.capture()
+        self.write(self.local, OUTPUT, 'new output\n')
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git(self.writer, 'ls-remote', '--heads', 'origin', 'master').count('\n'), 1)
+        self.git(self.writer, 'fetch', 'origin')
+        self.assertEqual(self.git(self.writer, 'show', f'origin/master:{OUTPUT}'), 'new output')
+        for ref in ('origin/other/master', 'tags/master'):
+            self.assertEqual(self.git(self.writer, 'show', f'{ref}:{OUTPUT}'), 'old output')
+
     def test_changed_input_blocks_stale_output(self):
         self.capture()
         self.write(self.local, OUTPUT, 'stale output\n')
@@ -217,11 +231,22 @@ os.execv(real_git, [real_git, *sys.argv[1:]])
                            env=env, check=True, capture_output=True, timeout=30)
             return values
 
-        self.assertEqual(rewrite_history()['boundary'], '')
+        first = rewrite_history()
+        self.assertEqual(first['boundary'], '')
+        publish = steps[-1]['run']
+        env = {**os.environ, 'TARGET': first['target'], 'ORIGINAL_SHA': first['original']}
+        subprocess.run(['bash', '-c', publish], cwd=self.local, env=env, check=True, capture_output=True)
+        self.assertEqual(self.git(self.writer, 'ls-remote', 'origin', 'master').split()[0],
+                         self.git(self.local, 'rev-parse', 'HEAD'))
+        self.git(self.local, 'switch', '-C', 'master')
         completed = self.git(self.local, 'rev-parse', 'HEAD')
         self.write(self.local, 'README.md', 'new change after cleanup\n')
         self.commit(self.local, 'a new message')
-        self.assertEqual(rewrite_history()['boundary'], completed)
+        second = rewrite_history()
+        self.assertEqual(second['boundary'], completed)
+        stale = subprocess.run(['bash', '-c', publish], cwd=self.local, env=env, capture_output=True)
+        self.assertNotEqual(stale.returncode, 0)
+        self.assertEqual(self.git(self.writer, 'ls-remote', 'origin', 'master').split()[0], completed)
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD^'), completed)
         self.assertEqual(self.git(self.local, 'log', '--format=%s').splitlines(), ['🐳', '🐳'])
 

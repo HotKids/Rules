@@ -44,6 +44,9 @@ jobs:
           import os, subprocess
           def git(*args):
               return subprocess.check_output(['git', *args], text=True).strip()
+          if git('branch', '--show-current') != os.environ['BRANCH']:
+              raise SystemExit('Checkout does not match the requested branch.')
+          target = git('symbolic-ref', 'HEAD')
           original = git('rev-parse', 'HEAD')
           records = git('log', '--format=%H%x00%B%x00', 'HEAD').split('\0')
           commits = [(records[i].strip(), records[i + 1].strip())
@@ -57,6 +60,7 @@ jobs:
                       boundary = sha
                       break
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f'target={target}\n')
               output.write(f'original={original}\n')
               output.write(f'boundary={boundary}\n')
           print('Preserving completed history prefix.' if boundary else 'No completed prefix; rewriting full history.')
@@ -82,8 +86,8 @@ jobs:
 
       - name: Publish only if target branch has not moved
         env:
-          BRANCH: ${{ inputs.branch }}
+          TARGET: ${{ steps.history.outputs.target }}
           ORIGINAL_SHA: ${{ steps.history.outputs.original }}
         run: |
           set -euo pipefail
-          git push --force-with-lease="refs/heads/${BRANCH}:${ORIGINAL_SHA}" origin "HEAD:refs/heads/${BRANCH}"
+          git push --force-with-lease="${TARGET}:${ORIGINAL_SHA}" origin "HEAD:${TARGET}"

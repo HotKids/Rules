@@ -20,6 +20,22 @@ class ModuleTests(unittest.TestCase):
         output, warnings = render_stash(merge_modules([('https://example.invalid/a', text, {})]), 'Example.stoverride')
         return yaml.safe_load(output), warnings
 
+    def test_shorten_only_raw_github_branch_urls_in_module_outputs(self):
+        root = 'https://raw.githubusercontent.com/example/repo/'
+        prefix = root + 'refs/' + 'heads/'
+        path = 'main/a.js?v=4'
+        tag = root + 'refs/tags/v1/file'
+        other = prefix.replace('raw.githubusercontent.com', 'example.org')
+        module = merge_modules([(prefix + 'main/a.sgmodule',
+                                 f'#!desc={tag} {other}\n[Script]\ntest = type=http-response,'
+                                 f'pattern=^https://example.org/,script-path={prefix}{path}', {})])
+        surge = render_surge(module)
+        self.assertIn(root + 'main/a.sgmodule', surge)
+        self.assertIn(tag + ' ' + other, surge)
+        for output in (surge, render_stash(module, 'test.stoverride')[0]):
+            self.assertIn(root + path, output)
+            self.assertNotIn(prefix, output)
+
     def test_extensions_and_invalid_paths(self):
         self.assertEqual(module_targets('BlockAdsBase'), ['BlockAdsBase.sgmodule', 'BlockAdsBase.stoverride'])
         for suffix in ('.sgmodule', '.stoverride'):
