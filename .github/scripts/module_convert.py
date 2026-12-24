@@ -151,7 +151,7 @@ def substitute_app_alias(text: str, keyword: str, display: str) -> str:
     return re.compile(rf"(?<=\.){esc}|{esc}(?=\\?\.|[|)])").sub(lambda _m: repl, text)
 
 
-def _optional_app(meta, parsed, spec, original):
+def _optional_app(meta, parsed, spec, original, *, switch_query=False):
     """Scope one converted Surge source before deduplication and MITM merging."""
     match = re.fullmatch(r"([\w -]+):([\w-]+)", spec)
     if not match or match[2] == "NO":
@@ -163,9 +163,20 @@ def _optional_app(meta, parsed, spec, original):
     if desc:
         parts = [f"【{display}】"]
         for line in desc.split(r"\n"):
-            key, sep, detail = line.partition(":")
-            parts.append(renames[key] + sep + detail if sep and key in renames else line)
+            # Native modules may list their switches as "• key：description".
+            match = re.match(r"([•\s]*)([\w-]+)(?=[:：])", line)
+            if match and match[2] in renames:
+                line = match[1] + renames[match[2]] + line[match.end():]
+            parts.append(line)
         desc = r"\n".join(parts)
+
+    if switch_query:
+        # Some Loon scripts decode each query value literally, including quotes.
+        # Keep the original keys, quoting the whole Surge argument instead.
+        if not original or any(v not in {"true", "false"} for v in original.values()):
+            raise ValueError(f"Expected boolean switches for {display}")
+        quoted = "&".join(k + '="{{{' + k + '}}}"' for k in original)
+        query = 'argument="' + quoted.replace('"', '') + '"'
 
     for section, lines in parsed.items():
         if not section:
@@ -177,6 +188,10 @@ def _optional_app(meta, parsed, spec, original):
             line = raw.strip()
             if not line or (line.startswith(("#", ";", "//")) and not LEADING_REQUIREMENT.match(line)):
                 continue
+            if switch_query and section == "Script" and "argument=" in line:
+                if not line.endswith("argument=" + quoted):
+                    raise ValueError(f"Unexpected switch query for {display}")
+                line = line[:-len("argument=" + quoted)] + query
             line = rename_app_arguments(line, renames)
             if section == "MITM":
                 if line.partition("=")[0].strip() != "hostname":
@@ -212,12 +227,15 @@ def merge_modules(sources):
     for index, (url, text, overrides) in enumerate(sources):
         url = shorten_raw_urls(url)
         meta, parsed = parse_module(shorten_raw_urls(text))
-        meta.update({k: v for k, v in overrides.items() if k != "app"})
+        meta.update({k: v for k, v in overrides.items() if k not in {"app", "switch-query"}})
         if index == 0:
             metadata = meta.copy()
         defaults = _arguments(meta.get("arguments", ""))
         if optional:
-            display, defaults, desc = _optional_app(meta, parsed, overrides.get("app", ""), defaults)
+            display, defaults, desc = _optional_app(
+                meta, parsed, overrides.get("app", ""), defaults,
+                switch_query=overrides.get("switch-query") == "true",
+            )
             if arguments.keys() & defaults.keys():
                 raise ValueError(f"Duplicate optional module argument for {display}")
             if desc:
@@ -241,6 +259,8 @@ def merge_modules(sources):
         metadata["arguments"] = ",".join(f"{k}:{v}" for k, v in arguments.items())
     if optional:
         metadata["arguments-desc"] = r"\n\n".join([APP_SWITCH_DESC, *app_descriptions])
+        if "" in sections:
+            sections = {"": sections.pop(""), **sections}
 
     # Repeated hostname assignments would override earlier modules. Merge lists
     # explicitly; scalar settings follow the first declaration.

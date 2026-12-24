@@ -138,6 +138,21 @@ hostname = %APPEND% api.{alias}.example
             self.assertIn('script-path=https://example.org/' + alias + '.js', entry)
             self.assertIn('argument=hide={{{' + app + '-hide}}}', entry)
 
+    def test_optional_switch_query_preserves_boolean_values_and_labels(self):
+        text = '''#!arguments=one:true,two:false
+#!arguments-desc=• one：隐藏\\n• two：保留
+[Script]
+Test = type=http-response, argument=one="{{{one}}}"&two="{{{two}}}"
+'''
+        options = {'app': '甲:aaa', 'switch-query': 'true'}
+        meta, sections, _ = merge_modules([('test.plugin', text, options)])
+        self.assertNotIn('switch-query', meta)
+        self.assertIn('• 甲-one：隐藏', meta['arguments-desc'])
+        self.assertIn('• 甲-two：保留', meta['arguments-desc'])
+        self.assertIn('argument="one={{{甲-one}}}&two={{{甲-two}}}"', sections['Script'][1])
+        with self.assertRaisesRegex(ValueError, 'Unexpected switch query'):
+            merge_modules([('test.plugin', text.replace('&two=', '&other='), options)])
+
     def test_optional_apps_reject_ambiguous_or_uncontrolled_sources(self):
         text = '[MITM]\nhostname = %APPEND% api.aaa.example'
         first = ('one', text, {'app': '甲:aaa'})

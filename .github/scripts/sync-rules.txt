@@ -12,6 +12,7 @@
 #   Module 文件名无后缀 → 同时生成 .sgmodule / .stoverride；指定后缀 → 只生成该格式
 #   同名输出按清单顺序合并；name/desc/author/category 等元信息取首条（含行内覆盖）
 #   仅 .sgmodule 合集可为每个来源指定 #!app=应用名:域名关键字，生成独立开关与分节标题
+#   需要纯布尔查询字符串的 Loon 来源可加 #!switch-query=true，统一对整个 argument 加引号
 #   Module 改名或移除后，成功同步会清理带本生成器标记的旧文件；手工模块保留
 #   URL,名称 #!key=value 行内覆盖：Module 段 name/desc/author/category/icon/arguments；
 #                       Surge/Clash 段 #!remove=a.com,b.com 剔除来源里的指定域名
@@ -48,7 +49,7 @@ https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/pa
 https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/partW/WeiBo.sgmodule,Weibo #!name=微博去广告 #!desc=微博去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=fmz200 #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Weibo.png #!category=去广告
 https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/MT.snippet,Meituan.sgmodule #!name=美团去广告 #!desc=美团去广告，部分 App 需清除缓存或重新安装后才会生效。⚠️ 私有协议接口可能导致部分用户无法联网，遇此情况请禁用本模块。 #!category=去广告
 https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/helloobike.snippet,HelloBike.sgmodule #!name=哈啰出行去广告 #!category=去广告
-https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.plugin,XingjiuAds.sgmodule #!name=杏九去广告合集 #!desc=大众点评、飞猪、盒马、麦当劳、山姆、星巴克、航旅纵横、优酷、猫眼、瑞幸咖啡去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=杏九 #!category=去广告 #!app=大众点评:dianping
+https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.plugin,XingjiuAds.sgmodule #!name=杏九去广告合集 #!desc=大众点评、飞猪、盒马、麦当劳、山姆、星巴克、航旅纵横、优酷、猫眼、瑞幸咖啡、大麦、亚朵、希尔顿、得物、海底捞去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=杏九 #!category=去广告 #!app=大众点评:dianping
 https://raw.githubusercontent.com/xingjiu29/Fliggy/main/Fliggy.plugin,XingjiuAds.sgmodule #!app=飞猪:taobao
 https://raw.githubusercontent.com/xingjiu29/Freshippo/main/Freshippo.sgmodule,XingjiuAds.sgmodule #!app=盒马:freshippo
 https://raw.githubusercontent.com/xingjiu29/McDonalds/main/McDonalds.plugin,XingjiuAds.sgmodule #!app=麦当劳:mcd
@@ -58,6 +59,11 @@ https://raw.githubusercontent.com/xingjiu29/Umetrip/main/umetrip.plugin,XingjiuA
 https://raw.githubusercontent.com/xingjiu29/Youku/main/Youku.sgmodule,XingjiuAds.sgmodule #!app=优酷:com
 https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.sgmodule,XingjiuAds.sgmodule #!app=猫眼:com
 https://raw.githubusercontent.com/xingjiu29/LuckinCoffee/main/LuckinCoffee.sgmodule,XingjiuAds.sgmodule #!app=瑞幸咖啡:lkcoffee
+https://raw.githubusercontent.com/xingjiu29/Damai/main/Damai.plugin,XingjiuAds.sgmodule #!app=大麦:com #!switch-query=true
+https://raw.githubusercontent.com/xingjiu29/Atour/main/Atour.sgmodule,XingjiuAds.sgmodule #!app=亚朵:yaduo
+https://raw.githubusercontent.com/xingjiu29/Hilton/main/Hilton.sgmodule,XingjiuAds.sgmodule #!app=希尔顿:com
+https://raw.githubusercontent.com/xingjiu29/Poizon/main/Poizon.plugin,XingjiuAds.sgmodule #!app=得物:dewu
+https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.plugin,XingjiuAds.sgmodule #!app=海底捞:kiwa-tech
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/高德地图去广告.sgmodule,Amap.stoverride #!category=去广告
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/百度网盘去广告.sgmodule,BaiduNetdisk.stoverride #!category=去广告
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/菜鸟去广告.sgmodule,Cainiao.stoverride #!category=去广告
