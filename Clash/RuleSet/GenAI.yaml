@@ -52,6 +52,7 @@ payload:
 
   # 实时语音
   - DOMAIN-SUFFIX,livekit.cloud
+  - IP-CIDR,34.186.249.240/32,no-resolve
 
   # 监控和遥测
   - DOMAIN-SUFFIX,segment.com

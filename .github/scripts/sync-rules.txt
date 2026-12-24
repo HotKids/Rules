@@ -50,7 +50,7 @@ https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/MT.snippet,Meituan.sgmodul
 https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/helloobike.snippet,HelloBike.sgmodule #!name=哈啰出行去广告 #!category=去广告
 https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.plugin,XingjiuAds.sgmodule #!name=杏九去广告合集 #!desc=大众点评、飞猪、盒马、麦当劳、山姆、星巴克、航旅纵横去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=杏九 #!category=去广告 #!app=大众点评:dianping
 https://raw.githubusercontent.com/xingjiu29/Fliggy/main/Fliggy.plugin,XingjiuAds.sgmodule #!app=飞猪:taobao
-https://raw.githubusercontent.com/xingjiu29/Freshippo/main/Freshippo.plugin,XingjiuAds.sgmodule #!app=盒马:freshippo
+https://raw.githubusercontent.com/xingjiu29/Freshippo/main/Freshippo.sgmodule,XingjiuAds.sgmodule #!app=盒马:freshippo
 https://raw.githubusercontent.com/xingjiu29/McDonalds/main/McDonalds.plugin,XingjiuAds.sgmodule #!app=麦当劳:mcd
 https://raw.githubusercontent.com/xingjiu29/SamsClub/main/SamsClub.plugin,XingjiuAds.sgmodule #!app=山姆:walmartmobile
 https://raw.githubusercontent.com/xingjiu29/Starbucks/main/Starbucks.plugin,XingjiuAds.sgmodule #!app=星巴克:starbucks

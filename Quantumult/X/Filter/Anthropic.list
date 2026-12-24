@@ -32,6 +32,7 @@ DOMAIN,anthropic-com.ghost.io,Anthropic
 
 # 实时语音
 DOMAIN-SUFFIX,livekit.cloud,Anthropic
+IP-CIDR,34.186.249.240/32,Anthropic,no-resolve
 
 # 监控和遥测
 DOMAIN-SUFFIX,segment.com,Anthropic
