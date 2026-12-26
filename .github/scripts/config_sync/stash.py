@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, quote, urlencode
 
 import yaml
 
-from module_convert import _rule_parts
+from module_sync.convert import _rule_parts
 
 from .clash import _overlay_tag, _yaml_flow
 from .common import (
@@ -594,7 +594,7 @@ def _sync_stash(config: dict, general_lines=()) -> None:
     out[insert_at:insert_at] = [
         "",
         f"name: {Path(out_path).stem}",
-        "desc: 自动生成（sync-config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf。",
+        "desc: 自动生成（sync_config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf。",
         "author: '@HotKids'",
         "category: HotKids",
         'icon: "https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Quantumult/X/Images/Want.png"',
@@ -764,7 +764,7 @@ def stash_resolve_arguments(text: str, label: str = "Stash") -> str:
     return result
 
 
-# ── Enhanced/*.overlay.json → Stash 私人定制版 ────────────────────────────
+# ── overlays/*.overlay.json → Stash 私人定制版 ────────────────────────────
 #
 # overlay 声明的是「相对基座的私人差异」，本身与输出格式无关（_apply_overlay 面向
 # 解析后的 groups/rules 结构，供 Script.js 使用）。Stash 侧为文本级转译（需保留
@@ -953,7 +953,7 @@ def _stash_apply_overlay(lines: list[str], overlay: dict, label: str) -> list[st
         if l.startswith("name: "):
             lines[i] = f"name: {Path(overlay['stash_output']).stem}"
         elif l.startswith("desc: "):
-            lines[i] = (f"desc: 自动生成（sync-config.py 从 Clash/Sample.yaml 转译，"
+            lines[i] = (f"desc: 自动生成（sync_config.py 从 Clash/Sample.yaml 转译，"
                         f"叠加 {label}），请勿手动修改；通用设置请修改 Clash/General.yaml，"
                         f"策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf，私人差异请修改 {label}。")
 
@@ -1059,7 +1059,7 @@ def _stash_apply_overlay(lines: list[str], overlay: dict, label: str) -> list[st
 
 def _sync_stash_overlays(base_lines: list[str]) -> None:
     """为声明了 stash_output 的 overlay 各产出一份 Stash 定制版覆写。"""
-    enhanced = REPO_ROOT / ".github" / "scripts" / "sync-config" / "Enhanced"
+    enhanced = REPO_ROOT / ".github" / "scripts" / "templates" / "overlays"
     for path in sorted(enhanced.glob("*.overlay.json")):
         overlay = json.loads(path.read_text(encoding="utf-8"))
         target = overlay.get("stash_output")

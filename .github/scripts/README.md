@@ -2,6 +2,14 @@
 
 配置、规则及模块通过 Raw 地址导入，无需运行本目录脚本。各平台入口见[仓库首页](../../README.md)。
 
+## 常用入口
+
+| 要修改的内容 | 维护位置 |
+|---|---|
+| 客户端生成设置 | [sync_config.txt](sync_config.txt) 和 [templates/](templates/) |
+| 规则来源、去广告合集和独立模块 | [sync_rules.txt](sync_rules.txt) |
+| 工作流、测试和本地命令 | [维护指南](MAINTENANCE.md#目录约定) |
+
 ## 自动更新
 
 | 内容 | 更新时间（北京时间） |

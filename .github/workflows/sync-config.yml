@@ -9,16 +9,16 @@ on:
       - 'Surge/Module/MTProto.sgmodule' # Stash MTProto 的兼容参数默认值
       # clash.ini 通过 << 内嵌 General.yaml，改它同样要重新生成
       - 'Clash/General.yaml'
-      - '.github/scripts/sync-config.py'
+      - '.github/scripts/sync_config.py'
       - '.github/scripts/config_sync/**'
       - '.github/scripts/_common.py'
       - '.github/workflows/sync-config.yml'
-      - '.github/scripts/sync-config.txt'
-      - '.github/scripts/sync-config/**'
+      - '.github/scripts/sync_config.txt'
+      - '.github/scripts/templates/**'
       - '.github/scripts/validate.py'
       - '.github/scripts/requirements.txt'
-      - '.github/scripts/publish-generated.py'
-      - '.github/scripts/install-cores.py'
+      - '.github/scripts/publish_generated.py'
+      - '.github/scripts/install_cores.py'
       - '.github/scripts/toolchain.json'
       - '.github/actions/**'
   workflow_dispatch:
@@ -64,17 +64,15 @@ jobs:
           lookup-only: true
       - uses: ./.github/actions/setup-runtime
         if: steps.previous.outputs.cache-hit != 'true'
-      - uses: ./.github/actions/install-cores
-        if: steps.previous.outputs.cache-hit != 'true'
         with:
           tools: sing-box
       - name: Capture generation inputs
         if: steps.previous.outputs.cache-hit != 'true'
-        run: python3 .github/scripts/publish-generated.py capture --kind config --state "$RUNNER_TEMP/config-publish.json"
+        run: python3 .github/scripts/publish_generated.py capture --kind config --state "$RUNNER_TEMP/config-publish.json"
 
       - name: Run sync script
         if: steps.previous.outputs.cache-hit != 'true'
-        run: python3 .github/scripts/sync-config.py
+        run: python3 .github/scripts/sync_config.py
 
       - name: Validate before publishing
         if: steps.previous.outputs.cache-hit != 'true'
@@ -87,6 +85,6 @@ jobs:
       - name: Publish validated configurations
         if: steps.previous.outputs.cache-hit != 'true'
         run: >-
-          python3 .github/scripts/publish-generated.py publish
+          python3 .github/scripts/publish_generated.py publish
           --state "$RUNNER_TEMP/config-publish.json"
           --message "chore: sync configurations and Stash panel metadata [auto]"

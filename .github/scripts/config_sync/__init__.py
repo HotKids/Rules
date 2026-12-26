@@ -1,1 +1,1 @@
-"""Profile configuration parsers and platform emitters. CLI: sync-config.py."""
+"""Profile configuration parsers and platform emitters. CLI: sync_config.py."""

@@ -2,18 +2,36 @@
 
 本目录将配置、规则和模块生成到各客户端目录。生成提交前执行统一验证；上游下载不完整时停止发布，保留 GitHub 上的上一份完整产物。
 
+## 目录约定
+
+工作流沿用既有文件名和显示名称。Python、JavaScript、模板和状态文件使用小写下划线命名。外部客户端的文件名和 URL 按各自协议保留。
+
+| 目录 | 维护内容 |
+|---|---|
+| [workflows/](../workflows/) | 触发条件、权限、并发和发布顺序 |
+| [actions/setup-runtime/](../actions/setup-runtime/action.yml) | Python、Node.js 与可选的 sing-box、Mihomo 内核 |
+| [scripts/](./) | 命令入口、来源清单、依赖及版本锁定 |
+| [templates/](templates/) | 平台静态模板及 [overlays/](templates/overlays/) 差异文件 |
+| [config_sync/](config_sync/) | 解析 Surge 配置并生成各客户端配置 |
+| [rule_sync/](rule_sync/) | 规则分节、历史比对、ASN 展开 |
+| [module_sync/](module_sync/) | 模块合并、格式转换、QX 和 Loon 脚本适配 |
+| [gist_sync/](gist_sync/) | 节点校验及 Mihomo、Stash、sing-box 渲染 |
+| [state/](state/) | 自动更新的规则、脚本归属记录和 ASN 快照，随对应产物一起提交 |
+| [tests/](../tests/) | 按 ci、config、rules、modules、gist 分组的离线测试，样本集中在 fixtures |
+| [dependabot.yml](../dependabot.yml) | 每周检查 GitHub Actions 依赖 |
+
 ## 维护入口
 
 | 需要调整的内容 | 源文件 |
 |---|---|
 | 通用策略组、路由及 Surge 设置 | [Surge/Profile.conf](../../Surge/Profile.conf) |
 | Mihomo 与 Stash 共用的通用设置（模式、日志、Hosts、DNS 等） | [Clash/General.yaml](../../Clash/General.yaml) |
-| 平台输出路径、排除项、URL 映射、重命名 | [sync-config.txt](sync-config.txt) |
-| 各平台静态基座 | [sync-config/](sync-config/) 的 ini 文件 |
-| Profile 增强模块的元数据、参数与合并操作符 | [profile-module.ini](sync-config/profile-module.ini) |
-| `My*` 私人差异 | [sync-config/Enhanced/](sync-config/Enhanced/) 的 overlay JSON |
+| 平台输出路径、排除项、URL 映射、重命名 | [sync_config.txt](sync_config.txt) |
+| 各平台静态基座 | [templates/](templates/) 的 INI 模板及 [singbox.json](templates/singbox.json) |
+| Profile 增强模块的元数据、参数与合并操作符 | [profile_module.ini](templates/profile_module.ini) |
+| `My*` 私人差异 | [templates/overlays/](templates/overlays/) 的 overlay JSON |
 | 手工规则与 Streaming 成员 | [Surge/RULE-SET/](../../Surge/RULE-SET/) |
-| 上游规则、模块及去广告合集的来源与参数 | [sync-rules.txt](sync-rules.txt) |
+| 上游规则、模块及去广告合集的来源与参数 | [sync_rules.txt](sync_rules.txt) |
 | 面板及检测实现 | [Pannel/](../../Surge/Module/Pannel/) 与 [Scripts/](../../Surge/Module/Scripts/) |
 
 ## 本地命令
@@ -35,15 +53,18 @@ python3 .github/scripts/validate.py --artifacts-only
 python3 .github/scripts/validate.py --regenerate
 
 # 分别执行生成器，会修改工作区
-python3 .github/scripts/sync-config.py
-python3 .github/scripts/sync-rules.py
+python3 .github/scripts/sync_config.py
+python3 .github/scripts/sync_rules.py
+
+# 用固定版本的 sing-box 和 Mihomo 编译规则，完成后清理失去来源的二进制文件
+python3 .github/scripts/compile_rules.py
 ```
 
 Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验证。SRS/MRS 编译与 sing-box 完整配置检查由工作流调用官方内核执行。JavaScript 测试使用模拟响应。
 
 ## 配置生成
 
-[sync-config.py](sync-config.py) 保留命令入口，实际实现按职责拆分：
+[sync_config.py](sync_config.py) 调用各平台生成器，具体分工如下。
 
 | 模块 | 职责 |
 |---|---|
@@ -57,7 +78,7 @@ Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验�
 
 产物包括 `Surge/Module/Profile.sgmodule`、`Clash/Sample.yaml`、`Mihomo.yaml`、`Clash/Script/` 的 JS/Stash 覆写、`Surge/Balloon.lcf`、`Surge/Surfboard.conf`、`Quantumult/Sample.conf` 和 `sing-box/config.json`。没有实质变化时保留原时间戳，避免空提交。
 
-`Profile.sgmodule` 从 `Surge/Profile.conf` 同步 `[General]`、`[Host]`，以及 `[Rule]` 开头至 `Bogus`（含）的一整段规则，仅排除标准 SSH 端口规则。Bypass、Reroute、Private 和 HTTPDNS 等内容保留源中的启用状态、顺序及附加选项；Ponte、节点、策略组、脚本、MITM 和 `Bogus` 后续规则不生成。[profile-module.ini](sync-config/profile-module.ini) 单独维护元数据、参数、`[Rule Selection]` 的结束边界和 `[General]` 的 `%APPEND%` / `%INSERT%` 操作符。参数声明为 `PROXY:🔰 Proxy,DIRECT:🔘 DIRECT,REJECT:⛔️ REJECT`；`[Rule Policy]` 将对应策略映射到参数，`Bogus` 同样使用 `REJECT` 参数。域名列表默认追加，DNS、开关和端口等普通设置覆盖。主配置、生成器及模板都已处于 `Sync Config` 的触发范围内；工作流会提交生成后的模块，修改产物本身不会反向修改主配置或模板。
+`Profile.sgmodule` 从 `Surge/Profile.conf` 同步 `[General]`、`[Host]`，以及 `[Rule]` 开头至 `Bogus`（含）的一整段规则，仅排除标准 SSH 端口规则。Bypass、Reroute、Private 和 HTTPDNS 等内容保留源中的启用状态、顺序及附加选项；Ponte、节点、策略组、脚本、MITM 和 `Bogus` 后续规则不生成。[profile_module.ini](templates/profile_module.ini) 单独维护元数据、参数、`[Rule Selection]` 的结束边界和 `[General]` 的 `%APPEND%` / `%INSERT%` 操作符。参数声明为 `PROXY:🔰 Proxy,DIRECT:🔘 DIRECT,REJECT:⛔️ REJECT`；`[Rule Policy]` 将对应策略映射到参数，`Bogus` 同样使用 `REJECT` 参数。域名列表默认追加，DNS、开关和端口等普通设置覆盖。主配置、生成器及模板都已处于 `Sync Config` 的触发范围内；工作流会提交生成后的模块，修改产物本身不会反向修改主配置或模板。
 
 `Pannel/` 内已有同名 `.stoverride` 的面板，其顶层 `category`、`icon` 由 `.sgmodule` 的 `#!category`、`#!icon` 同步。分类及一般图标在 Surge 源文件维护，修改会触发 `Sync Config`；源中删除或留空也会移除 Stash 对应字段。IP 面板的 Stash 图标单独固定为 IPPure。卡片内部的图标、名称、描述及布局仍由 Stash 面板维护。
 
@@ -65,7 +86,7 @@ Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验�
 
 ### 平台清单
 
-`sync-config.txt` 按平台分块：
+`sync_config.txt` 按平台分块：
 
 | 写法 | 含义 |
 |---|---|
@@ -82,7 +103,7 @@ Builtin 中的 `# 说明 // 关键词` 以段落注释为插入锚点；规则�
 
 ### 私人 overlay
 
-通用脚本为 `Clash/Script/Script.js`。`Enhanced/*.overlay.json` 通过 `output` 声明定制 JS 路径，支持继承、改名、图标、分组覆盖/插入、额外节点池、规则插入和默认关闭项。以当前 overlay 文件为可用字段示例，不直接修改生成后的 `My*` 文件。
+通用脚本为 `Clash/Script/Script.js`。`templates/overlays/*.overlay.json` 通过 `output` 声明定制 JS 路径，支持继承、改名、图标、分组覆盖/插入、额外节点池、规则插入和默认关闭项。以当前 overlay 文件为可用字段示例，不直接修改生成后的 `My*` 文件。
 
 声明 `stash_output` 的 overlay 还生成定制 Stash 覆写。Stash 没有 JS 运行时开关，两份 Stash 覆写把 `ruleOptionsEnable` 对应的可选分流做成覆写参数（`arguments-version: 1`），关闭时规则不再命中并隐藏策略组。参数名取策略组名中的小写字母数字（如 `microsoft`、`onedrive`、`telegram`）。Stash 覆写参数只能在带引号的字符串中引用、没有条件块，一个参数也只能替换成一种内容，因此参数值取 `hidden` 的 `true` / `false`：策略组写 `hidden: '${args.<参数>}'`，规则写 `'RULE-SET,<规则集>-${args.<参数>},<策略组>'`，`<规则集>-false` 是原规则集，`<规则集>-true` 指向不会命中的占位规则集 `Clash/Disabled.yaml`（关闭后流量按后续规则处理）。只有全部规则都是单一 `RULE-SET` 的可选组才会成为参数。默认全部开启，`⏱️ Speedtest` 在两份覆写中默认关闭；`disabled_by_default` 中属于可选分流的组改为该参数默认关闭，其余组仍会移除对应组、路由和候选引用，并清理失去引用的规则集。遇到 Stash 尚未支持的 overlay 字段会报错，避免静默遗漏。
 
@@ -100,15 +121,15 @@ Stash 基座转换保留可沿用的源内容、注释与排版：境外 QUIC �
 
 两份 Stash 配置覆写的 MITM 证书由同一 `Sync Config` 工作流同步：`Surge/Profile.conf` 的 `[MITM] ca-p12` → `http.ca`，`ca-passphrase` → `http.ca-passphrase`。`MyStash.stoverride` 从基座继承同一证书，不另维护副本。`http` 按子键合并，保留基础配置及其他覆写中的 MITM 域名、重写和脚本；按官方示例放在通用设置之后、Hosts/DNS/代理与规则之前，内部采用 force-http-engine、ca、ca-passphrase、mitm 的顺序；同时将模板 `[General]` 实际声明的 `force-http-engine-hosts` 同步为 `http.force-http-engine`，域名和端口表达式保持原值并去重，参照 [Stash 强制 HTTP 引擎文档](https://stash.wiki/http-engine/force-http-engine)。只转换模板已有的受支持字段；没写的设置不补入，不转译模块域名或 `h2`、`skip-server-cert-verify`。字段依据 [Stash MITM 文档](https://stash.wiki/http-engine/mitm)，设备仍须安装并信任对应 CA。修改或删除源字段后重新生成，两份产物都会跟随更新；同步日志不输出证书和密码。
 
-自有 LAN 的下载地址由 `sync-config.txt` 的 Builtin Mapping 声明。生成器将 Fastly 的 LAN 分支地址固定为对应规则产物最后一次提交的版本，避免 CDN 分支缓存继续返回旧地址段；工作区产物未提交或无法取得 Git 历史时停止生成，不发布旧版本。Sync Rules 成功发布编译产物后会触发 Sync Config，未来上游修改会同步到新的不可变地址。其本地缓存文件名包含 `Surge/RULE-SET/LAN.list` 有效规则的摘要：地址段变化会生成新缓存路径，避免客户端继续载入旧 LAN 规则；仅修改注释或空行不会换版本。Mihomo、JS 和 Stash 继承同一地址与缓存路径。生成配置需要完整提交历史（`fetch-depth: 0`），工作流使用 `filter: blob:none`，历史文件内容按需读取。
+自有 LAN 的下载地址由 `sync_config.txt` 的 Builtin Mapping 声明。生成器将 Fastly 的 LAN 分支地址固定为对应规则产物最后一次提交的版本，避免 CDN 分支缓存继续返回旧地址段；工作区产物未提交或无法取得 Git 历史时停止生成，不发布旧版本。Sync Rules 成功发布编译产物后会触发 Sync Config，未来上游修改会同步到新的不可变地址。其本地缓存文件名包含 `Surge/RULE-SET/LAN.list` 有效规则的摘要：地址段变化会生成新缓存路径，避免客户端继续载入旧 LAN 规则；仅修改注释或空行不会换版本。Mihomo、JS 和 Stash 继承同一地址与缓存路径。生成配置需要完整提交历史（`fetch-depth: 0`），工作流使用 `filter: blob:none`，历史文件内容按需读取。
 
 ## 规则同步
 
-[sync-rules.py](sync-rules.py) 批量下载外部规则与镜像模块，双向同步带标签的成员与合集，然后生成 QX、Clash 和 sing-box 规则并清理过期产物。
+[sync_rules.py](sync_rules.py) 批量下载外部规则与镜像模块，双向同步带标签的成员与合集，然后生成 QX、Clash 和 sing-box 规则并清理过期产物。
 
 ### 上游清单
 
-`sync-rules.txt` 支持 Surge、Clash、Module 段：
+`sync_rules.txt` 支持 Surge、Clash、Module 段：
 
 ```text
 URL,名称
@@ -147,7 +168,7 @@ Surge RULE-SET 的 `IP-CIDR`、`IP-CIDR6` 在来源导入时自动补齐缺失�
 - 总表/地区表与对应成员同时修改且内容不一致时中止。先对齐两侧，或只保留一处编辑，再重新运行。
 - push 的基准提交已经存在未完成的合集/成员差异时中止，防止上次失败留下的编辑被后续无关 push 或成员修改覆盖；先处理那次未完成的同步。
 - 定时/手动 CI 不重新解释最后一次提交。如果下载前发现合集与成员已不一致，会停止，给对应 push 任务保留待处理编辑。
-- 本地默认使用 HEAD 和工作区差异；多提交场景可显式运行 `SYNC_BASE_SHA=<基准提交> python3 .github/scripts/sync-rules.py`。
+- 本地默认使用 HEAD 和工作区差异；多提交场景可显式运行 `SYNC_BASE_SHA=<基准提交> python3 .github/scripts/sync_rules.py`。
 
 ### 格式与二进制
 
@@ -159,23 +180,23 @@ Surge RULE-SET 的 `IP-CIDR`、`IP-CIDR6` 在来源导入时自动补齐缺失�
 | `sing-box/rule-set/*.srs` | 官方 sing-box CLI 编译，版本固定 1.14.10 |
 | `Clash/RuleSet/*.mrs` | 官方 mihomo CLI 编译 domain/ipcidr，版本固定 v1.19.35；classical 不编译为 MRS |
 
-仅给 Clash 追加的进程规则在 `sync-rules.txt` 的 `# >> Clash Process` 段维护，每行填写 Surge 源的相对名称、规则类型和进程名，例如 `App,PROCESS-NAME,ExampleApp`。兼容条目也写入 sing-box；进程名中的 `*`、`?` 按路径末段匹配。修改源文件的子目录时，应保留各子集唯一的输出名。
+仅给 Clash 追加的进程规则在 `sync_rules.txt` 的 `# >> Clash Process` 段维护，每行填写 Surge 源的相对名称、规则类型和进程名，例如 `App,PROCESS-NAME,ExampleApp`。兼容条目也写入 sing-box；进程名中的 `*`、`?` 按路径末段匹配。修改源文件的子目录时，应保留各子集唯一的输出名。
 
-每个上游须至少包含一条符合声明格式的规则。已发布或仍被配置引用的 sing-box 集合若转换为空，任务会停止并保留上一次发布。下架时需同步撤掉配置引用。二进制编译任一失败也会停止发布；对应源码删除后，工作流清理孤立二进制文件。编译器版本、下载地址和 SHA-256 集中维护在 [toolchain.json](toolchain.json)，由 [install-cores](../actions/install-cores/action.yml) 校验后安装；升级时一并更新官方校验值。Sync Config 和 Lint 都使用同一安装器执行 `sing-box check`，校验失败不能发布配置。
+每个上游须至少包含一条符合声明格式的规则。已发布或仍被配置引用的 sing-box 集合若转换为空，任务会停止并保留上一次发布。下架时需同步撤掉配置引用。二进制编译任一失败也会停止发布；对应源码删除后，工作流清理孤立二进制文件。编译器版本、下载地址和 SHA-256 集中维护在 [toolchain.json](toolchain.json)，由 [setup-runtime](../actions/setup-runtime/action.yml) 调用 [install_cores.py](install_cores.py) 校验后安装；升级时一并更新官方校验值。Sync Config 和 Lint 都使用同一安装器执行 `sing-box check`，校验失败不能发布配置。
 
-[sync-rules-owned.json](sync-rules-owned.json) 记录同步器实际管理的规则文件，清理只针对注册产物，包含 CIDR 的 `.txt` 伴生文件；手工文件仅有 `### fork from` 注释不会被认领或删除。
+[state/rules_owned.json](state/rules_owned.json) 记录同步器实际管理的规则文件，清理只针对注册产物，包含 CIDR 的 `.txt` 伴生文件；手工文件仅有 `### fork from` 注释不会被认领或删除。
 
 sing-box 的 `DOMAIN-WILDCARD` 按 [Surge 域名规则](https://manual.nssurge.com/rules/domain.html) 转为全域名匹配的 `domain_regex`，忽略大小写。`*` 可跨越点号，`?` 代表单个字符，也支持简单字符组。
 
 同步器通过 [RIPEstat 宣告前缀](https://stat.ripe.net/docs/data-api/api-endpoints/announced-prefixes.html) 将 `IP-ASN` 转为 `ip_cidr`。每轮只查询一次各 ASN 的宣告，按[路由状态](https://stat.ripe.net/docs/data-api/api-endpoints/routing-status.html)排除其他 ASN 的更具体路由和多源宣告，再合并网段。BGP 快照与实时 ASN 数据库可能有差异。此转换仅影响 sing-box。
 
-[singbox-asn.json](singbox-asn.json) 保存最近一次校验通过的网段，`_status` 记录最近成功校验的 UTC 日期和连续失败次数。RIPEstat 查询最多并发 3 个请求，每次同步累计限时 5 分钟。连续失败 3 次起在 Actions 标记警告。查询失败、快照时间不一致或子网列表达到接口的 50 条上限时，沿用该 ASN 的上次结果并告警。没有可用快照时停止发布。确认已撤销的宣告会从快照移除。离线转换仅读取快照。
+[state/singbox_asn.json](state/singbox_asn.json) 保存最近一次校验通过的网段，`_status` 记录最近成功校验的 UTC 日期和连续失败次数。RIPEstat 查询最多并发 3 个请求，每次同步累计限时 5 分钟。连续失败 3 次起在 Actions 标记警告。查询失败、快照时间不一致或子网列表达到接口的 50 条上限时，沿用该 ASN 的上次结果并告警。没有可用快照时停止发布。确认已撤销的宣告会从快照移除。离线转换仅读取快照。
 
 ## Surge / Stash 模块同步
 
 Stash 转换器将省略 `extended-matching` 和嵌套条件中的 Surge 专有匹配选项记录为 `INFO`，保留原有逻辑结构。无法转换的规则或未知参数仍记录为 `WARN`。
 
-`sync-rules.txt` 的 `# >> Module` 段由 `Sync Rules` 每日及变更时同步；转换在 Action 内完成，不依赖在线转换服务。格式映射参考 [Script-Hub](https://github.com/Script-Hub-Org/Script-Hub)，按 [Stash 官方 HTTP 重写](https://stash.wiki/http-engine/rewrite) 和 [脚本配置](https://stash.wiki/script/rewrite-requests)生成原生字段。
+`sync_rules.txt` 的 `# >> Module` 段由 `Sync Rules` 每日及变更时同步；转换在 Action 内完成，不依赖在线转换服务。格式映射参考 [Script-Hub](https://github.com/Script-Hub-Org/Script-Hub)，按 [Stash 官方 HTTP 重写](https://stash.wiki/http-engine/rewrite) 和 [脚本配置](https://stash.wiki/script/rewrite-requests)生成原生字段。
 
 | 清单文件名 | 生成到 `Surge/Module/` |
 |---|---|
@@ -185,23 +206,23 @@ Stash 转换器将省略 `extended-matching` 和嵌套条件中的 Surge 专有�
 
 Stash 转换模块统一存放在 `Surge/Module/Stash/`；两份面板覆写继续放在 `Pannel/`。
 
-[去广告合集](../../Surge/README.md#去广告) 由 Sync Rules 与其他模块一同生成。在 `sync-rules.txt` 的 Module 段中，每行指向 `BlockAds.sgmodule`，首行设置标题、描述、作者等元数据。每个来源都要写 `#!app=应用名:域名关键字`，应用名决定开关、子参数前缀和各段小标题。关键字须覆盖该来源的全部 MITM 主机名。没有共同关键字的来源可用 `#!app=应用名:.`，仅参数化 MITM 主机名的最后一个点，保留原始请求正则。应用名重复、缺少开关或主机名未覆盖时停止生成。
+[去广告合集](../../Surge/README.md#去广告) 由 Sync Rules 与其他模块一同生成。在 `sync_rules.txt` 的 Module 段中，每行指向 `BlockAds.sgmodule`，首行设置标题、描述、作者等元数据。每个来源都要写 `#!app=应用名:域名关键字`，应用名决定开关、子参数前缀和各段小标题。关键字须覆盖该来源的全部 MITM 主机名。没有共同关键字的来源可用 `#!app=应用名:.`，仅参数化 MITM 主机名的最后一个点，保留原始请求正则。应用名重复、缺少开关或主机名未覆盖时停止生成。
 
 规则、映射、重写和脚本通过[行级条件](https://manual.nssurge.com/profile/requirement.html)判断对应开关是否为大写 `NO`。来源已有条件时取交集并保留其前置或后置写法。保留脚本接收的原参数名。
 
-Module 来源也支持 QX `.snippet`：先经 [qx_convert.py](qx_convert.py) 转成 Surge 配置，再复用现有输出器。清单格式仍为 `URL,输出名 #!name=标题 #!category=分类`；例如 `BlockAds.sgmodule` 只生成 Surge 模块，不指定后缀仍同时生成两种格式。转换保留规则值、正则和顺序；四类域名规则的内置 REJECT 系列统一补上 `extended-matching`，增加 TLS SNI / HTTP Host 匹配。IPv4/IPv6 CIDR 的内置 REJECT 系列统一补上 `no-resolve`，不为未解析域名主动触发 DNS。已有标记不重复添加，DIRECT、代理、自定义策略以及 GEOIP/IP-ASN 保持来源设置，不额外添加 `pre-matching`。原生 Surge 模块继续保留上游参数。HTTP 200 拦截使用空响应映射，echo 脚本使用请求脚本返回模拟响应；只有能确认源码不读取请求正文（`$request` 仅以 `body`/`bodyBytes` 之外的固定属性出现）时，echo 路由才省略 `requires-body`，无法确认一律保留。未知可执行项中止同步，避免发布缺项配置。
+Module 来源也支持 QX `.snippet`：先经 [qx_convert.py](module_sync/qx_convert.py) 转成 Surge 配置，再复用现有输出器。清单格式仍为 `URL,输出名 #!name=标题 #!category=分类`；例如 `BlockAds.sgmodule` 只生成 Surge 模块，不指定后缀仍同时生成两种格式。转换保留规则值、正则和顺序；四类域名规则的内置 REJECT 系列统一补上 `extended-matching`，增加 TLS SNI / HTTP Host 匹配。IPv4/IPv6 CIDR 的内置 REJECT 系列统一补上 `no-resolve`，不为未解析域名主动触发 DNS。已有标记不重复添加，DIRECT、代理、自定义策略以及 GEOIP/IP-ASN 保持来源设置，不额外添加 `pre-matching`。原生 Surge 模块继续保留上游参数。HTTP 200 拦截使用空响应映射，echo 脚本使用请求脚本返回模拟响应；只有能确认源码不读取请求正文（`$request` 仅以 `body`/`bodyBytes` 之外的固定属性出现）时，echo 路由才省略 `requires-body`，无法确认一律保留。未知可执行项中止同步，避免发布缺项配置。
 
-Module 来源支持 Loon `.plugin`、`.lpx` 及可确认的 Loon 脚本语法，由 [loon_convert.py](loon_convert.py) 调用同一固定版本、校验 SHA-256 的本地 Script-Hub 转换器。`original` 说明追加到 `desc`，`tag` 映射为 `category`（显式分类及清单覆盖优先），输出移除 `original`、`tag`、`loon_version`。Loon 适配只替换 `$done`，因此直链判定独立于 QX：每一处 `$done` 都是直接调用，且参数为仅含 `body`、`headers`、`url` 普通属性的对象字面量时（适配层对这类结果原样放行），保留上游直链；出现 `status`、`response`、展开、计算属性、别名、注释或字符串中的 `$done` 等任何无法确认的写法都继续适配。其余受支持脚本由 [loon_scripts.py](loon_scripts.py) 和 [loon-runtime.js](loon-runtime.js) 生成独立适配，保留原业务源码及原生二进制正文，只归一完成回调的状态码和模拟响应结构；需要 WebAPI 时设置对应脚本引擎。取舍：直链脚本与原生 Loon 行为一致，不经过适配文件的同步异常兜底（见下文）。Loon 和 QX 各自管理适配文件归属，名称冲突在写入前拒绝；来源转换、远程 jq 依赖及全部 JS 准备完成后才写入产物。未知配置或 API 不静默发布。
+Module 来源支持 Loon `.plugin`、`.lpx` 及可确认的 Loon 脚本语法，由 [loon_convert.py](module_sync/loon_convert.py) 调用同一固定版本、校验 SHA-256 的本地 Script-Hub 转换器。`original` 说明追加到 `desc`，`tag` 映射为 `category`（显式分类及清单覆盖优先），输出移除 `original`、`tag`、`loon_version`。Loon 适配只替换 `$done`，因此直链判定独立于 QX：每一处 `$done` 都是直接调用，且参数为仅含 `body`、`headers`、`url` 普通属性的对象字面量时（适配层对这类结果原样放行），保留上游直链；出现 `status`、`response`、展开、计算属性、别名、注释或字符串中的 `$done` 等任何无法确认的写法都继续适配。其余受支持脚本由 [loon_scripts.py](module_sync/loon_scripts.py) 和 [loon_runtime.js](module_sync/loon_runtime.js) 生成独立适配，保留原业务源码及原生二进制正文，只归一完成回调的状态码和模拟响应结构；需要 WebAPI 时设置对应脚本引擎。取舍：直链脚本与原生 Loon 行为一致，不经过适配文件的同步异常兜底（见下文）。Loon 和 QX 各自管理适配文件归属，名称冲突在写入前拒绝；来源转换、远程 jq 依赖及全部 JS 准备完成后才写入产物。未知配置或 API 不静默发布。
 
-QX 引用的 JS 先由 [qx_compat.py](qx_compat.py) 保守检查兼容性：可确认仅使用共享接口和正文返回的脚本直接保留上游地址；涉及 QX 专属接口、echo 或无法确认的写法，才经 [qx_scripts.py](qx_scripts.py) 和 [qx-runtime.js](qx-runtime.js) 生成本地适配文件。判定不使用 App 名称或域名白名单。原生 Surge 来源继续引用上游脚本，不进入这条转换链。
+QX 引用的 JS 先由 [qx_compat.py](module_sync/qx_compat.py) 保守检查兼容性：可确认仅使用共享接口和正文返回的脚本直接保留上游地址；涉及 QX 专属接口、echo 或无法确认的写法，才经 [qx_scripts.py](module_sync/qx_scripts.py) 和 [qx_runtime.js](module_sync/qx_runtime.js) 生成本地适配文件。判定不使用 App 名称或域名白名单。原生 Surge 来源继续引用上游脚本，不进入这条转换链。
 
 读取 `$request.bodyBytes` / `$response.bodyBytes` 的 QX 正文脚本自动启用 Surge `binary-body-mode`，Stash 对应 `binary-mode`。通用运行时显式读取宿主公开字段，保留非枚举属性及原型 getter；提供原始字节的 `bodyBytes` 与按需解码的 UTF-8 文本 `body`，仅访问字节时不生成文本，兼容同一脚本中的二进制和文本分支；二进制输出规范为 `Uint8Array`，保留切片范围，不修改上游 JS。识别基于宿主 API 访问，不按应用或域名定制。转换默认不输出 `max-size`，由客户端采用自身默认值；显式传入转换接口的正文上限仍可保留，原生 Surge 来源已有的设置不变。
 
-适配文件放在 `Surge/Module/Scripts/`，按输出模块文件名去掉后缀并全部小写，混合来源的模块给 QX 适配文件加 `-qx` 后缀，避免和 Loon 适配文件重名。例如去广告合集同时使用 `blockads.js` 和 `blockads-qx.js`。同一格式的多个来源和执行阶段共用一个适配文件，原脚本正文逐字保留；运行时适配存储、通知、HTTP 请求、状态码和完成回调，不修改应用的净化或加密逻辑。脚本标签采用有效 `#!name` 加连续序号，例如 `哈啰出行去广告_1`、`哈啰出行去广告_2`；可选子项优先使用本行的 `#!name`，其他来源沿用合集标题，序号从 1 开始且不补零。同一原 JS 的请求/响应继续共享上下文命名空间。QX 与 Loon 适配文件共用同一段路由分派（定义在 [qx_scripts.py](qx_scripts.py)）：先按脚本标签，再按执行阶段和唯一匹配的 URL 正则，正则开头的 `(?i)` 转为忽略大小写；无法唯一确定时原样放行。上游脚本同步抛出异常时，分派层只记录异常类型并放行一次（`$done({})`），避免请求挂起到脚本超时；脚本已完成后再抛出不会重复完成。
+适配文件放在 `Surge/Module/Scripts/`，按输出模块文件名去掉后缀并全部小写，混合来源的模块给 QX 适配文件加 `-qx` 后缀，避免和 Loon 适配文件重名。例如去广告合集同时使用 `blockads.js` 和 `blockads-qx.js`。同一格式的多个来源和执行阶段共用一个适配文件，原脚本正文逐字保留；运行时适配存储、通知、HTTP 请求、状态码和完成回调，不修改应用的净化或加密逻辑。脚本标签采用有效 `#!name` 加连续序号，例如 `哈啰出行去广告_1`、`哈啰出行去广告_2`；可选子项优先使用本行的 `#!name`，其他来源沿用合集标题，序号从 1 开始且不补零。同一原 JS 的请求/响应继续共享上下文命名空间。QX 与 Loon 适配文件共用同一段路由分派（定义在 [qx_scripts.py](module_sync/qx_scripts.py)）：先按脚本标签，再按执行阶段和唯一匹配的 URL 正则，正则开头的 `(?i)` 转为忽略大小写；无法唯一确定时原样放行。上游脚本同步抛出异常时，分派层只记录异常类型并放行一次（`$done({})`），避免请求挂起到脚本超时；脚本已完成后再抛出不会重复完成。
 
 Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请求 ID 恢复本机缓存：最多 64 槽，180 秒有效，单条字符串请求正文不超过 256 KiB、请求头不超过 32 KiB（总占用上限约 20 MiB，与此前 16 槽 × 1 MiB 相当，槽位增多以减少并发请求互相覆盖）；同时核对完整 ID、脚本来源、URL 和方法。二进制请求正文不写入此缓存。响应阶段读到其他请求的记录时，未过期的保留，已过期的顺手清除，避免响应脚本从未执行的记录长期滞留。生成器按来源决定是否启用缓存：只有同一原 JS 同时存在请求和响应路由且不是二进制正文脚本时才启用，其余路由不读写存储。缓存不会写入仓库或日志，也不注入网络请求头；碰撞、过期、超限或缺少可确认的 ID 时不猜测关联。Stash 仅使用平台实际提供的请求正文或数字会话号，不假定其未获文档确认的 ID 行为。
 
-源配置和全部次级 JS 均完成下载、兼容判定、转换及语法检查后才开始写入规则与模块；同步期间不执行第三方脚本。[qx-scripts-owned.json](qx-scripts-owned.json) 按完整 SHA-256 记录适配文件，只清理本转换器生成且内容未被手改的旧文件，保留其他脚本。切回上游直链或改名后，符合归属条件的旧包装文件会安全移除；名称小写化导致不同模块占用同一文件时中止，避免互相覆盖。
+源配置和全部次级 JS 均完成下载、兼容判定、转换及语法检查后才开始写入规则与模块；同步期间不执行第三方脚本。[state/qx_scripts_owned.json](state/qx_scripts_owned.json) 按完整 SHA-256 记录适配文件，只清理本转换器生成且内容未被手改的旧文件，保留其他脚本。切回上游直链或改名后，符合归属条件的旧包装文件会安全移除；名称小写化导致不同模块占用同一文件时中止，避免互相覆盖。
 
 多个来源指向同一个输出文件时按清单顺序合并，不再互相覆盖。`name`、`desc`、`author`、`category` 等元信息取第一个条目，先应用它的行内 `#!key=value` 覆盖；后面的元信息不覆盖、不补齐。规则保持先后顺序并去重，MITM/强制 HTTP 域名合并，重名脚本自动加后缀。参数默认值属于执行配置：保留后续独有参数，同名参数取首个；Stash 使用这些默认值，Surge 继续保留参数占位符。
 
@@ -211,13 +232,13 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 ## 私人 Mihomo Gist
 
-[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 在 `Sync Config` 成功后，将 `Clash/Mihomo.yaml` 与 `sync-config/Enhanced/myscript.overlay.json` 合并，更新目标私密 Gist 的 `mihomo.yaml`。也可手动运行；只改生成器或工作流时会直接触发。公共基座和现有 JS/Stash 产物的生成方式不变。
+[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 在 `Sync Config` 成功后，将 `Clash/Mihomo.yaml` 与 `templates/overlays/myscript.overlay.json` 合并，更新目标私密 Gist 的 `mihomo.yaml`。也可手动运行；只改生成器或工作流时会直接触发。公共基座和现有 JS/Stash 产物的生成方式不变。
 
 在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；节点在内存中合并，在运行器的临时目录中离线校验，通过临时 Git 仓库发布。日志仅记录发布状态，临时仓库在本轮操作结束后清理。遇到 HTTP 401，更新 GIST_TOKEN 后手动补跑；令牌须能读写目标 Gist。
 
 私密 Gist 只需预先创建 `snell.yaml`。三份生成文件均可从零创建。共享节点写入其顶层 `proxies` 和内联 Provider。编辑 Gist 后手动运行工作流即可同步，生成文件中的手动修改会被覆盖。Mihomo 的其他配置来自基座和 overlay，其中 `disabled_by_default` 在静态 YAML 中会移除对应分组和规则。
 
-[mihomo_gist.py](mihomo_gist.py) 复用 Stash 已解析、去重的本地节点，写入 Mihomo 顶层 `proxies`，支持节点及地区组间的 `dialer-proxy` 引用。共享 HTTP Provider 沿用源文件中的选项，`headers` 转为 Mihomo 的 `header`。只有 Mihomo 使用的非 Snell 节点及订阅放在源文件的 `mihomo-only.proxies` 和 `mihomo-only.proxy-providers`，不会写入 Stash 或 sing-box。
+[gist_sync/mihomo.py](gist_sync/mihomo.py) 复用 Stash 已解析、去重的本地节点，写入 Mihomo 顶层 `proxies`，支持节点及地区组间的 `dialer-proxy` 引用。共享 HTTP Provider 沿用源文件中的选项，`headers` 转为 Mihomo 的 `header`。只有 Mihomo 使用的非 Snell 节点及订阅放在源文件的 `mihomo-only.proxies` 和 `mihomo-only.proxy-providers`，不会写入 Stash 或 sing-box。
 
 首次切换时，若原 Mihomo 文件尚无生成标记且源文件没有 `mihomo-only`，发布器提取旧文件中的独立订阅和非 Snell 节点，在 `snell.yaml` 末尾追加该区域（如有），保留原文、注释和锚点。仅保留共享列表中的 Snell 节点，不从旧文件恢复已删除的 Snell。迁移与配置发布使用同一提交。若出现名称冲突、源文件截断或无法安全追加，整批停止。切换后可直接编辑或删除该区域，后续同步不会从带有生成标记的 Mihomo 文件导入节点。
 
@@ -225,7 +246,7 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。 独立配置不展开覆写参数：发布器按参数默认值还原规则，默认关闭的可选分流（Telegram、Speedtest）整组移除。
 
-[singbox_gist.py](singbox_gist.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。`dialer-proxy` 可以引用其他本地 Snell 节点、直连或已生成的策略组（含 Relay）。中转组无可用节点、引用缺失或出现循环时停止发布。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
+[gist_sync/singbox.py](gist_sync/singbox.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。`dialer-proxy` 可以引用其他本地 Snell 节点、直连或已生成的策略组（含 Relay）。中转组无可用节点、引用缺失或出现循环时停止发布。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
 
 Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成首次迁移后发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，三份配置均停止发布。
 
@@ -245,16 +266,18 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成�
 
 | 工作流 | 主要触发条件 | 发布前处理 |
 |---|---|---|
-| Lint Scripts | 配置、维护脚本、面板、清单与相关工作流变动；PR；手动 | 重生配置、共享验证、sing-box check；同一 ref 取消旧验证 |
+| Lint Scripts | 配置、维护脚本、面板、清单与相关工作流变动；PR；手动 | 重新生成配置、共享验证、sing-box check；同一 ref 取消旧验证 |
 | Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / 🐳 成功后；手动 | 生成配置、共享验证、sing-box check |
 | Sync Rules | Surge 规则、模块来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
 | Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，从 snell.yaml 同次生成 mihomo.yaml / stash.yaml / sing-box.json |
+| snell-panel-ci | 面板目录或对应工作流变动 | 检查类型、构建、部署测试和 ShellCheck |
+| 🐳 | 只允许手动触发 | 改写指定分支的提交信息，完成后触发 Sync Config |
 
 自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Mihomo Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。
 
 Lint Scripts 在只读任务中校验 Script-Hub 解析器和哈啰上游脚本的 SHA-256，随后运行集成测试。若上游内容变动，请审查差异后更新对应校验值。离线测试未提供这两份文件时仍可跳过对应测试。
 
-共享验证入口和依赖变动会触发相应同步工作流；测试变动始终触发 Lint，模块转换测试另触发 Sync Rules。完整路径过滤以 [workflows/](../workflows/) 为准；面板修改不再无关地触发全部模块下载。
+共享验证入口和依赖变动会触发相应同步工作流；测试变动始终触发 Lint，规则和模块测试另触发 Sync Rules，Gist 测试另触发 Sync Mihomo Gist。完整路径过滤以 [workflows/](../workflows/) 为准；面板修改不再无关地触发全部模块下载。
 
 三个同步任务和既有手动历史工作流共用 `push-master`，启用 `queue: max`。任务捕获生成输入后再验证发布；远端仅发生明确无关的文档等修改时有限重试，输入或产物发生变化则停止，要求重新生成。推送前确认远端仍为本地提交祖先，并绑定已校验的远端 SHA，避免在竞态中覆盖变化。自动生成提交不依赖再次触发 push CI，因此每个发布任务都在提交前运行 [validate.py](validate.py)。
 

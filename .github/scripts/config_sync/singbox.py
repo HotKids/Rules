@@ -21,8 +21,8 @@ from .common import (
 SB_SOURCE_DIR = REPO_ROOT / "sing-box" / "source"
 
 
-# 静态基座（JSON 内容，沿用 sync-config/<平台>.ini 命名惯例，与 clash.ini 等并列）
-SB_BASE_JSON = REPO_ROOT / ".github" / "scripts" / "sync-config" / "sing-box.ini"
+# sing-box 的静态 JSON 模板。
+SB_BASE_JSON = REPO_ROOT / ".github" / "scripts" / "templates" / "singbox.json"
 
 
 SB_CONFIG_OUT = REPO_ROOT / "sing-box" / "config.json"

@@ -7,7 +7,7 @@ from _common import write_if_changed
 from .common import REPO_ROOT
 
 
-TEMPLATE = ".github/scripts/sync-config/profile-module.ini"
+TEMPLATE = ".github/scripts/templates/profile_module.ini"
 OUTPUT = "Surge/Module/Profile.sgmodule"
 _SECTION = re.compile(r"^\[([^\]]+)\]\s*$")
 _REJECT_ACTIONS = {"REJECT", "REJECT-DROP", "REJECT-NO-DROP", "REJECT-TINYGIF"}

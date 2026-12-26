@@ -1,8 +1,8 @@
 # Clash · 锚点改写版（block + YAML 锚点，功能等价 Sample.yaml）
-# Date: 2026-12-12 18:32:31
+# Date: 2026-12-26 15:33:39
 # Author: @HotKids
 #
-# 自动生成（sync-config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则请修改 Surge/Profile.conf。
+# 自动生成（sync_config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则请修改 Surge/Profile.conf。
 
 # ── 通用设置 ──
 

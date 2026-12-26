@@ -1,5 +1,20 @@
 name: Set up validation runtime
-description: Fixed Python and Node versions shared by generators and validation
+description: Set up pinned Python, Node.js and optional validation cores.
+inputs:
+  tools:
+    description: Space-separated sing-box and/or mihomo; both selects both cores.
+    required: false
+    default: ''
+outputs:
+  bin-dir:
+    description: Directory added to PATH.
+    value: ${{ steps.install.outputs.bin-dir }}
+  sing-box-path:
+    description: Installed sing-box executable, empty when not selected.
+    value: ${{ steps.install.outputs.sing-box-path }}
+  mihomo-path:
+    description: Installed mihomo executable, empty when not selected.
+    value: ${{ steps.install.outputs.mihomo-path }}
 runs:
   using: composite
   steps:
@@ -14,3 +29,10 @@ runs:
     - name: Install validation dependencies
       shell: bash
       run: python3 -m pip install --disable-pip-version-check -r .github/scripts/requirements.txt
+    - name: Install verified validation cores
+      id: install
+      if: inputs.tools != ''
+      shell: bash
+      env:
+        CORE_TOOLS: ${{ inputs.tools }}
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/install_cores.py" --tools "$CORE_TOOLS"

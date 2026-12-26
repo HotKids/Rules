@@ -12,11 +12,11 @@ breaking changes promptly, even between full reviews.
 | Client | Sources to check | Compare with |
 | --- | --- | --- |
 | Surge | [Manual](https://manual.nssurge.com/), iOS and Mac release notes, upstream modules referenced in the profile | `Surge/Profile.conf` and derived policies and rules |
-| Quantumult X (QX) | [Official sample and revision history](https://github.com/crossutility/Quantumult-X/commits/master/sample.conf), included DNS snippets and resource parser | `.github/scripts/sync-config/qx.ini`, `.github/scripts/config_sync/qx.py` and `Quantumult/Sample.conf` |
-| Mihomo | [Stable releases](https://github.com/MetaCubeX/mihomo/releases/latest) and [configuration reference](https://wiki.metacubex.one/config/) | `Clash/General.yaml`, `.github/scripts/sync-config/clash.ini`, generated YAML and JS overrides |
-| sing-box | [Stable releases](https://github.com/SagerNet/sing-box/releases/latest), [migration guide](https://sing-box.sagernet.org/migration/) and [deprecations](https://sing-box.sagernet.org/deprecated/) | `.github/scripts/sync-config/sing-box.ini`, `.github/scripts/config_sync/singbox.py` and `.github/scripts/singbox_gist.py` |
+| Quantumult X (QX) | [Official sample and revision history](https://github.com/crossutility/Quantumult-X/commits/master/sample.conf), included DNS snippets and resource parser | `.github/scripts/templates/qx.ini`, `.github/scripts/config_sync/qx.py` and `Quantumult/Sample.conf` |
+| Mihomo | [Stable releases](https://github.com/MetaCubeX/mihomo/releases/latest) and [configuration reference](https://wiki.metacubex.one/config/) | `Clash/General.yaml`, `.github/scripts/templates/clash.ini`, generated YAML and JS overrides |
+| sing-box | [Stable releases](https://github.com/SagerNet/sing-box/releases/latest), [migration guide](https://sing-box.sagernet.org/migration/) and [deprecations](https://sing-box.sagernet.org/deprecated/) | `.github/scripts/templates/singbox.json`, `.github/scripts/config_sync/singbox.py` and `.github/scripts/gist_sync/singbox.py` |
 
-Follow source links in the templates and `.github/scripts/sync-rules.txt`.
+Follow source links in the templates and `.github/scripts/sync_rules.txt`.
 Compare upstream examples with our actual output.
 Look for useful DNS, routing, protocol, policy and rule-set features.
 Check official support and minimum versions before adopting third-party

@@ -27,11 +27,12 @@ def validate_artifacts():
         for p in sorted((ROOT / folder).rglob('*.py')):
             ast.parse(p.read_text(encoding='utf-8'), filename=str(p)); counts['python'] += 1
     for folder in ('Clash/Script', 'Surge/Module/Scripts', '.github/scripts'):
-        for p in sorted((ROOT / folder).glob('*.js')):
+        for p in sorted((ROOT / folder).rglob('*')):
+            if p.suffix not in ('.js', '.cjs'):
+                continue
             run('node', '--check', str(p)); counts['javascript'] += 1
     for folder in ('.github', 'Clash', 'Surge/Module', 'sing-box'):
         for p in sorted((ROOT / folder).rglob('*')):
-            if p.name == 'snell-panel-ci.yml': continue
             if p.suffix in ('.yaml', '.yml', '.stoverride'):
                 data = load_yaml(p.read_text(encoding='utf-8')); counts['yaml'] += 1
                 if p.suffix == '.stoverride':
@@ -69,13 +70,11 @@ def main():
     if options.artifacts_only:
         return
     if options.regenerate:
-        run(sys.executable, '.github/scripts/sync-config.py')
+        run(sys.executable, '.github/scripts/sync_config.py')
         validate_artifacts()
     run(sys.executable, '-m', 'unittest', 'discover', '-s', '.github/tests', '-p', 'test_*.py')
-    run('node', '--test', '.github/tests/panels.cjs')
-    run('node', '--test', '.github/tests/qx-runtime.cjs')
-    run('node', '--test', '.github/tests/loon-runtime.cjs')
-    run('node', '--test', '.github/tests/loon-convert.cjs')
+    for test in sorted((ROOT / '.github/tests').rglob('test_*.cjs')):
+        run('node', '--test', str(test))
     print('Validation passed.')
 
 

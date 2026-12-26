@@ -3,39 +3,16 @@ name: Lint Scripts
 on:
   push:
     branches: [master]
-    paths:
-      - '.github/scripts/**'
-      - '.github/tests/**'
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - '.github/dependabot.yml'
+    paths: &check_paths
+      - '.github/**'
       - 'Surge/Profile.conf'
       - 'Surge/RULE-SET/**'
-      - 'Surge/Module/Scripts/**'
-      - 'Surge/Module/Pannel/**'
-      - 'Surge/Module/Profile.sgmodule'
-      - 'Surge/Module/MTProto.sgmodule'
-      - 'Surge/Module/Stash/**'
+      - 'Surge/Module/**'
       - 'Clash/**'
       - 'sing-box/**'
       - 'Quantumult/**'
   pull_request:
-    paths:
-      - '.github/scripts/**'
-      - '.github/tests/**'
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - '.github/dependabot.yml'
-      - 'Surge/Profile.conf'
-      - 'Surge/RULE-SET/**'
-      - 'Surge/Module/Scripts/**'
-      - 'Surge/Module/Pannel/**'
-      - 'Surge/Module/Profile.sgmodule'
-      - 'Surge/Module/MTProto.sgmodule'
-      - 'Surge/Module/Stash/**'
-      - 'Clash/**'
-      - 'sing-box/**'
-      - 'Quantumult/**'
+    paths: *check_paths
   workflow_dispatch:
 
 permissions:
@@ -56,7 +33,6 @@ jobs:
           persist-credentials: false
           filter: blob:none
       - uses: ./.github/actions/setup-runtime
-      - uses: ./.github/actions/install-cores
         with:
           tools: sing-box
       - name: Validate the checked-in files before generation
@@ -65,13 +41,13 @@ jobs:
           sing-box check -c sing-box/config.json
 
       - name: Prepare verified integration fixtures
-        run: python3 .github/scripts/prepare-test-fixtures.py
+        run: python3 .github/scripts/prepare_test_fixtures.py
 
       - name: Regenerate and validate in a separate worktree
         run: |
           git worktree add --detach "$RUNNER_TEMP/lint-generated" HEAD
           cd "$RUNNER_TEMP/lint-generated"
           test -s "$SCRIPT_HUB_PARSER" && test -s "$QX_RUNTIME_UPSTREAM" || exit 1
-          python3 .github/scripts/sync-config.py
+          python3 .github/scripts/sync_config.py
           python3 .github/scripts/validate.py
           sing-box check -c sing-box/config.json

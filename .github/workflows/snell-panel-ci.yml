@@ -3,13 +3,11 @@ name: snell-panel-ci
 on:
   push:
     branches: [master]
-    paths:
+    paths: &check_paths
       - 'snell-panel/**'
       - '.github/workflows/snell-panel-ci.yml'
   pull_request:
-    paths:
-      - 'snell-panel/**'
-      - '.github/workflows/snell-panel-ci.yml'
+    paths: *check_paths
 
 permissions:
   contents: read

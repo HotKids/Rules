@@ -733,7 +733,7 @@ def _apply_overlay(
     overlay: dict,
     overlay_label: str,
 ) -> None:
-    """把私人差异声明（如 sync-config/Enhanced/myscript.overlay.json、
+    """把私人差异声明（如 templates/overlays/myscript.overlay.json、
     clashbox.overlay.json）叠加到自动生成的基座上，就地修改 groups / pool_filters /
     rules / structural_pool_names。各类差异对应 overlay 里的字段（按此处的处理顺序）：
 
@@ -998,7 +998,7 @@ def _gen_mihomo_yaml(sample_yaml_text: str) -> str:
         "# Date: ",
         "# Author: @HotKids",
         "#",
-        "# 自动生成（sync-config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则请修改 Surge/Profile.conf。",
+        "# 自动生成（sync_config.py 从 Clash/Sample.yaml 转译），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则请修改 Surge/Profile.conf。",
         "",
     ]
 
@@ -1190,8 +1190,8 @@ def _gen_clash_script_js(
 
     if overlay:
         source_lines = [
-            " * 自动生成，请勿手动修改：由 sync-config.py 从 Surge/Profile.conf 与 Clash/General.yaml（经",
-            f" * Clash/Mihomo.yaml）叠加 sync-config/Enhanced/{overlay_label}（私人差异声明）",
+            " * 自动生成，请勿手动修改：由 sync_config.py 从 Surge/Profile.conf 与 Clash/General.yaml（经",
+            f" * Clash/Mihomo.yaml）叠加 templates/overlays/{overlay_label}（私人差异声明）",
             " * 而来，直接修改本文件将在下次同步时被覆盖。通用设置请修改 Clash/General.yaml；",
             " * 策略/规则请修改 Surge/Profile.conf；",
             " * 私人差异（改名 / 换图标 / 额外分组 / 分组类型 / 候选节点 / 默认开关等）",
@@ -1199,7 +1199,7 @@ def _gen_clash_script_js(
         ]
     else:
         source_lines = [
-            " * 自动生成，请勿手动修改：由 sync-config.py 从 Surge/Profile.conf 与 Clash/General.yaml（经",
+            " * 自动生成，请勿手动修改：由 sync_config.py 从 Surge/Profile.conf 与 Clash/General.yaml（经",
             " * Clash/Mihomo.yaml）转译而来，直接修改本文件将在下次同步时被覆盖；",
             " * 通用设置请修改 Clash/General.yaml，策略/规则请修改 Surge/Profile.conf。",
         ]
@@ -1483,13 +1483,13 @@ def _sync_clash(
     # 本脚本产出的全部脚本文件（绝对路径），用于事后清理失效残留（见下方 prune）
     expected_scripts = {(REPO_ROOT / script_path).resolve()}
 
-    # 个人差异声明（Enhanced/ 下）：自动扫描所有 *.overlay.json，每份生成一份派生
+    # 个人差异声明（overlays/ 下）：自动扫描所有 *.overlay.json，每份生成一份派生
     # 脚本，输出路径由 overlay 自己的 output 字段声明（仓库根相对路径，如
     # "Clash/Script/MyClashBox.js"）——以后新增一份 overlay 文件即可自动生成对应脚本，
     # 无需改动本脚本。公共部分自动跟随 Script.js 同步；overlay 可用 extends 声明基于
     # 另一份 overlay（而非从 Mihomo.yaml 重新起步）叠加，避免多份个人配置之间重复
     # 声明同样的地区/Relay 链差异，依赖顺序按 extends 自动拓扑解析。
-    enhanced_dir = REPO_ROOT / ".github" / "scripts" / "sync-config" / "Enhanced"
+    enhanced_dir = REPO_ROOT / ".github" / "scripts" / "templates" / "overlays"
     overlays: dict[str, dict] = {}
     output_owner: dict[str, str] = {}  # 归一化 output 路径 → 声明它的 overlay 文件名
     for overlay_path in sorted(enhanced_dir.glob("*.overlay.json")):
@@ -1525,7 +1525,7 @@ def _sync_clash(
             if extends not in overlays:
                 raise ValueError(
                     f"{label} 的 extends 引用了不存在的 overlay 文件 {extends!r}；"
-                    f"Enhanced/ 下现有：{sorted(overlays)}"
+                    f"overlays/ 下现有：{sorted(overlays)}"
                 )
             _resolve_overlay(extends, chain + [label])
             base_state = resolved_states[extends]
@@ -1542,9 +1542,9 @@ def _sync_clash(
         _resolve_overlay(label, [])
 
     # 清理失效残留：Script 目录里由本脚本生成过、但现在已不在 expected_scripts 里的
-    # 脚本（例如某个 overlay 改了 output 后遗留的旧文件）。只删带 sync-config.py 生成
+    # 脚本（例如某个 overlay 改了 output 后遗留的旧文件）。只删带 sync_config.py 生成
     # 标记的文件，不碰用户可能手放在此目录的其它 .js。
-    _gen_marker = "由 sync-config.py 从 Surge/Profile.conf"
+    _gen_marker = "由 sync_config.py 从 Surge/Profile.conf"
     for existing in sorted((REPO_ROOT / script_dir).glob("*.js")):
         if existing.resolve() in expected_scripts:
             continue

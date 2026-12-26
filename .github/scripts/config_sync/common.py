@@ -12,7 +12,7 @@ from _common import write_if_changed
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-SYNC_CONFIG_TXT = REPO_ROOT / ".github" / "scripts" / "sync-config.txt"
+SYNC_CONFIG_TXT = REPO_ROOT / ".github" / "scripts" / "sync_config.txt"
 
 
 HOTKIDS_SURGE_PREFIX = "https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/"
@@ -228,7 +228,7 @@ def map_surge_url(url: str, url_maps: list[tuple[str, str]], prefer_mrs: bool = 
         if left.startswith("http") and url == left:
             return right
 
-    # 2. HotKids 自动映射（摊平子目录，与 sync-rules.py 输出一致）
+    # 2. HotKids 自动映射（摊平子目录，与 sync_rules.py 输出一致）
     if HOTKIDS_SURGE_PREFIX in url:
         rest = url[url.index(HOTKIDS_SURGE_PREFIX) + len(HOTKIDS_SURGE_PREFIX):]
         basename = rest.rsplit("/", 1)[-1] if "/" in rest else rest

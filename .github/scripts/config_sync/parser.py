@@ -11,7 +11,7 @@ from .common import (
 
 
 # ---------------------------------------------------------------------------
-# 解析 sync-config.txt
+# 解析 sync_config.txt
 # ---------------------------------------------------------------------------
 
 def _process_builtin(lines: list[str]) -> tuple[str, dict | None, dict | None]:
@@ -452,7 +452,7 @@ def _fetch_remote_section(url: str, section: str) -> list[str]:
 
 
 def parse_sync_txt() -> dict:
-    """解析 sync-config.txt（平台块格式），返回所有平台配置。
+    """解析 sync_config.txt（平台块格式），返回所有平台配置。
 
     返回结构：
     {

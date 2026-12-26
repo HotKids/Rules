@@ -1,5 +1,5 @@
 # Loon
-# Date: 2026-12-12 18:32:31
+# Date: 2026-12-26 15:33:40
 # Author: @HotKids
 
 [General]
@@ -50,7 +50,7 @@ bypass-tun = 10.0.0.0/8,100.64.0.0/10,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,1
 # 仅修改此处订阅链接即可
 # Sub = https://sub.hotkids.me
 
-# 本段由 sync-config.py 从 Surge/Profile.conf 策略组自动生成并注入
+# 本段由 sync_config.py 从 Surge/Profile.conf 策略组自动生成并注入
 # （地区 smart 组 → Filter<地区>；include-all-proxies 组 → FilterUN），此处无需维护。
 [Remote Filter]
 FilterUN = NameRegex, FilterKey = "^(?=.+).*"
