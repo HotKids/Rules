@@ -68,3 +68,12 @@ Keep private inputs outside the repository and maintain one source of truth.
 Keep device-specific overrides local. Use synthetic nodes in tests. Never
 expose private endpoints, subscription links or credentials in commits, logs
 or reports. Only publish or change live systems when authorized.
+
+## Deliver changes
+
+For maintenance requested by the repository owner, run the relevant tests and
+review the diff. Once the checks pass, commit only the requested changes and
+push to `master` without asking again. Check the resulting GitHub Actions runs
+and report their outcome. Follow any task-specific instructions to keep changes
+local, wait for review or use a different branch. This default applies only to
+repository pushes.
