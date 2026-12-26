@@ -134,7 +134,7 @@ def _merge_mitm(
 
 
 def load_urls() -> list[tuple[str, str]]:
-    """返回 (url, alias)；忽略 # 注释和 ;Loon 名称标注。"""
+    """返回 (url, alias)；忽略空行和注释。"""
     result: list[tuple[str, str]] = []
     for line in SYNC_TXT.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
@@ -161,20 +161,15 @@ def read_output_meta(output_file: Path | None = None) -> dict[str, str]:
     return meta
 
 
-def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
-              metadata=None, preserve_arguments=False):
-    """聚合来源模块；可注入已转换的文本、输出位置和头部元数据。
-
-    preserve_arguments 为 true 时原样保留 metadata 中的参数头部，适用于
-    共享同一参数接口、但来源已经预先转换的合集。
-    """
+def aggregate(*, url_alias_list=None, source_texts=None, output_file=None):
+    """按清单聚合 Surge 模块，从已有输出读取手动维护的元数据。"""
     url_alias_list = load_urls() if url_alias_list is None else url_alias_list
     if not url_alias_list:
         print("[WARN] sync-modules.txt 中无 URL 条目")
         return
 
     output_file = OUTPUT_FILE if output_file is None else Path(output_file)
-    existing_meta = read_output_meta(output_file) if metadata is None else dict(metadata)
+    existing_meta = read_output_meta(output_file)
 
     url_list = [url for url, _ in url_alias_list]
 
@@ -297,23 +292,18 @@ def aggregate(*, url_alias_list=None, source_texts=None, output_file=None,
         out.append(f"#!remark={existing_meta['remark']}")
     # 写入合并后的 arguments：按模块顺序，每个模块先写其域名开关（display:keyword，
     # 默认值=域名关键字=启用），紧跟该模块自带的 arguments，便于辨识归属。
-    if preserve_arguments:
-        for key in ("arguments", "arguments-desc"):
-            if key in existing_meta:
-                out.append(f"#!{key}={existing_meta[key]}")
-    else:
-        all_args: dict[str, str] = {}
-        for name in ordered_modules:
-            alias = name_to_alias.get(name)
-            display = name_to_display.get(name)
-            if alias and display not in all_args:
-                all_args[display] = f"{display}:{alias}"
-            for key, entry in module_args.get(name, []):
-                all_args.setdefault(key, entry)
-        if all_args:
-            out.append(f"#!arguments={','.join(all_args.values())}")
-        desc_parts = [APP_SWITCH_DESC, *merged_args_desc.values()]
-        out.append("#!arguments-desc=" + "\\n".join(desc_parts))
+    all_args: dict[str, str] = {}
+    for name in ordered_modules:
+        alias = name_to_alias.get(name)
+        display = name_to_display.get(name)
+        if alias and display not in all_args:
+            all_args[display] = f"{display}:{alias}"
+        for key, entry in module_args.get(name, []):
+            all_args.setdefault(key, entry)
+    if all_args:
+        out.append(f"#!arguments={','.join(all_args.values())}")
+    desc_parts = [APP_SWITCH_DESC, *merged_args_desc.values()]
+    out.append("#!arguments-desc=" + "\\n".join(desc_parts))
     out.append(f"#!date={now}")
     out.append("")
 

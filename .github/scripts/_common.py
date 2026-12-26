@@ -108,8 +108,7 @@ def _read_text(response, url: str, deadline: float, timeout: float) -> str:
 
 
 def fetch_url(url: str, ua: str, *, encode: bool = False, timeout: float = 30,
-              attempts: int = 3, total_timeout: float | None = None,
-              log_retries: bool = True) -> str:
+              attempts: int = 3, total_timeout: float | None = None) -> str:
     """Return nonempty UTF-8 text, or raise with the actual HTTP/network error.
 
     Retry empty bodies, transport errors, 408, 429 and 5xx. Retry-After is
@@ -157,8 +156,7 @@ def fetch_url(url: str, ua: str, *, encode: bool = False, timeout: float = 30,
         delay = min(2 ** attempt, 4) if delay is None else delay
         if delay >= deadline - time.monotonic():
             raise error
-        if log_retries:
-            print(f"  [RETRY {attempt + 1}/{attempts - 1}] {error}", file=sys.stderr)
+        print(f"  [RETRY {attempt + 1}/{attempts - 1}] {error}", file=sys.stderr)
         time.sleep(delay)
     raise AssertionError("unreachable")
 

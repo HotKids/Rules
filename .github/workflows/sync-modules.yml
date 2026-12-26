@@ -5,16 +5,11 @@ on:
     branches: [master]
     paths:
       - 'Surge/Module/BlockAds.sgmodule'
-      - 'Surge/Module/BlockAdsBeta.sgmodule'
       - '.github/workflows/sync-modules.yml'
       - '.github/scripts/sync-modules.txt'
       - '.github/scripts/sync-modules.py'
-      - '.github/scripts/sync-modules-beta.py'
-      - '.github/scripts/convert-loon.cjs'
       - '.github/scripts/module_convert.py'
-      - '.github/tests/loon-convert.cjs'
       - '.github/tests/test_blockads_aggregate.py'
-      - '.github/tests/test_blockads_beta.py'
       - '.github/scripts/_common.py'
       - '.github/scripts/publish-generated.py'
       - '.github/scripts/validate.py'
@@ -27,7 +22,6 @@ on:
 permissions:
   contents: write
 
-# 整个工作流持有队列锁；两个独立发布 job 依次获取最新 master。
 concurrency:
   group: push-master
   cancel-in-progress: false
@@ -46,40 +40,12 @@ jobs:
       - uses: ./.github/actions/setup-runtime
       - name: Capture generation inputs
         run: python3 .github/scripts/publish-generated.py capture --kind modules-formal --state "$RUNNER_TEMP/formal-publish.json"
-      - name: Aggregate formal sources
+      - name: Aggregate BlockAds sources
         run: python3 .github/scripts/sync-modules.py
-      - name: Validate formal publication
+      - name: Validate BlockAds
         run: python3 .github/scripts/validate.py
-      - name: Publish validated formal module
+      - name: Publish validated BlockAds
         run: >-
           python3 .github/scripts/publish-generated.py publish
           --state "$RUNNER_TEMP/formal-publish.json"
           --message "chore: sync modules [auto]"
-
-  beta:
-    needs: formal
-    if: always() && !cancelled()
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: master
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./.github/actions/setup-runtime
-      - name: Capture generation inputs
-        run: python3 .github/scripts/publish-generated.py capture --kind modules-beta --state "$RUNNER_TEMP/beta-publish.json"
-      - name: Check Loon conversion bridge
-        run: node --test .github/tests/loon-convert.cjs
-      - name: Convert and aggregate Beta sources
-        env:
-          BLOCKADS_BETA_SOURCE_TEMPLATE: ${{ secrets.BLOCKADS_BETA_SOURCE_TEMPLATE }}
-        run: python3 .github/scripts/sync-modules-beta.py
-      - name: Validate Beta publication
-        run: python3 .github/scripts/validate.py
-      - name: Publish validated Beta module
-        run: >-
-          python3 .github/scripts/publish-generated.py publish
-          --state "$RUNNER_TEMP/beta-publish.json"
-          --message "chore: sync beta modules [auto]"

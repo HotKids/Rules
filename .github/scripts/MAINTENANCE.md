@@ -215,17 +215,9 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 元数据可在现有 BlockAds 文件中维护；来源内容在清单中调整。聚合模块需搭配 BlockAdsBase，详见 [Surge 说明](../../Surge/README.md)。
 
-正式版和 Beta 共用 App 参数。聚合器在各应用的规则、重写和脚本等配置行附加行级条件，参数为大写 `NO` 时停用该行。来源已有条件时取交集并保留其前置或后置写法。旧客户端忽略新增的行尾条件，按原来的域名参数处理。[模块参数](https://manual.nssurge.com/profile/module.html) · [行级条件](https://manual.nssurge.com/profile/requirement.html)
+聚合器在各应用的规则、重写和脚本等配置行附加行级条件，参数为大写 `NO` 时停用该行。来源已有条件时取交集并保留其前置或后置写法。旧客户端忽略新增的行尾条件，按原来的域名参数处理。[模块参数](https://manual.nssurge.com/profile/module.html) · [行级条件](https://manual.nssurge.com/profile/requirement.html)
 
-[sync-modules-beta.py](sync-modules-beta.py) 读取同一清单中的 `;Loon 名称`，由 Action 将同名 Secret 注入 `BLOCKADS_BETA_SOURCE_TEMPLATE` 环境变量，仅在转换步骤按模板展开下载入口。模板必须是 HTTPS URL，路径中仅有一个 `{name}` 占位符；不接受用户信息、控制字符或其他格式占位符。未配置或配置无效时，在任何下载前停止，保留现有 Beta；本地 `--cache` 验证不需要此配置。带注释停用的条目不参与转换；无对应 Loon 名称的条目沿用 Surge 来源。公开同步代码和清单不保存 Loon 下载入口，来源下载及远程依赖下载的重试日志不输出地址；成品的上游脚本直链和署名保持。
-
-Beta 使用固定提交及 SHA-256 校验的官方 [Script-Hub Beta](https://github.com/Script-Hub-Org/Script-Hub/blob/761f7864785d032cd1d1d616e5a298a0c07aae7d/Rewrite-Parser.beta.js)，参考 QingRex 的预转换方式，将 Loon 3.5.1 配置转为 Surge 后复用正式版聚合器。远程 `jq_file` 在运行时读取并内联；脚本内容和脚本 URL 沿用上游。输出 `Surge/Module/BlockAdsBeta.sgmodule`，头部参数、默认值和说明原样沿用正式版，仅模块标题追加 ` Beta`，模块日期按内容变化更新。Beta 忽略上游日期字段，App 分组不显示日期，避免上游只刷新日期时产生空更新。App 分组、排序、域名参数开关和 MITM 合并格式与正式版相同；脚本标签与正式版一样保留上游原名。
-
-任何来源读取、解析器校验或等价转换失败都会保留对应的已发布产物。QUIC 逻辑规则会完整保留，官方转换器无法添加的可选 `pre-matching` 标志仅记录提示。下载 UA 使用 `Loon/3.5.1`，与固定解析器支持的 Loon v2 语法版本对齐。转换失败会显示脱敏后的有限 stderr 尾部，便于定位错误。
-
-`Sync Modules` 的正式版和 Beta 分成两个独立校验、发布的 job，Beta 在正式版结束后重新读取最新 master；一方失败不会阻止另一方发布，失败 job 仍保留红灯。Beta 在下载转换前先检查 Loon 桥接器。
-
-多个应用共用同一个域名别名时，在来源行上方填写 `;Loon 名称,正式版参数名`，例如 `;JDWaimai,京东外卖`。参数名与正式版开关一一对应，调整清单顺序不影响绑定。若匹配结果有歧义，保留原 Beta 文件。
+[Sync Modules](../workflows/sync-modules.yml) 仅发布 `BlockAds.sgmodule`。来源下载、聚合或验证失败时保留已发布版本。杏九合集由 `Sync Rules` 单独生成。
 
 ## 私人 Mihomo Gist
 
@@ -266,7 +258,7 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成�
 | Lint Scripts | 配置、维护脚本、面板、清单与相关工作流变动；PR；手动 | 重生配置、共享验证、sing-box check；同一 ref 取消旧验证 |
 | Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / 🐳 成功后；手动 | 生成配置、共享验证、sing-box check |
 | Sync Rules | Surge 规则、来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
-| Sync Modules | BlockAds 元数据、来源清单与聚合器变动；每天 UTC 16:27；手动 | 正式版与 Beta 各自聚合、验证、发布 |
+| Sync Modules | BlockAds 元数据、来源清单与聚合器变动；每天 UTC 16:27；手动 | 聚合、验证并发布 BlockAds |
 | Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，从 snell.yaml 同次生成 mihomo.yaml / stash.yaml / sing-box.json |
 
 自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Mihomo Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。

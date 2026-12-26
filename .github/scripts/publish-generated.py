@@ -27,7 +27,6 @@ OUTPUTS = {
         "Surge/Module/Pannel/*.stoverride", "Surge/Module/Stash/",
     ),
     "modules-formal": ("Surge/Module/BlockAds.sgmodule",),
-    "modules-beta": ("Surge/Module/BlockAdsBeta.sgmodule",),
 }
 
 
