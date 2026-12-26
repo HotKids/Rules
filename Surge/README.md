@@ -46,12 +46,14 @@ Mobile 2.37.0+ 可在本地保留节点和策略组，用 [分段引用](https:/
 
 合集默认启用全部收录 App。在 Surge iOS 5.11、Mac 5.7 或更新版本中，将某个 App 的域名关键字改为大写 `NO`，即可停用该 App 的去广告规则、重写和脚本，包括固定域名及 IP 规则。旧版仅替换域名关键字，部分规则仍会执行。其他参数见模块说明；部分 App 需清除缓存或重新安装。
 
-[杏九去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/XingjiuAds.sgmodule) 默认开启 15 款 App，子项以应用名区分。优先采用杏九的原生 Surge 模块，其余从 Loon 插件转换。
+[杏九去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/XingjiuAds.sgmodule) 默认开启 16 款 App，子项以应用名区分。优先采用杏九的原生 Surge 模块，其余从 Loon 插件转换。
 
-- **原生 Surge** 包括盒马、优酷、猫眼、瑞幸咖啡、亚朵和希尔顿。
-- **Loon 转换** 包括大众点评、飞猪、麦当劳、山姆、星巴克、航旅纵横、大麦、得物和海底捞。
-- **独立开关**。优酷、猫眼、大麦和希尔顿涉及多个域名，开关默认值均为 `com`。将某一项改为大写 `NO` 只停用该项，恢复原值即可重新开启。
-- **避免重复启用**。同时使用 BlockAds 或 BlockAdsBeta 时，请只在一个合集中启用优酷、瑞幸咖啡、大麦和得物。猫眼使用部分美团和大众点评域名，关闭猫眼后，其他应用仍可独立使用共享域名。
+- **原生 Surge** 包括大众点评、盒马、优酷、猫眼、瑞幸咖啡、亚朵、希尔顿和菜鸟。
+- **Loon 转换** 包括飞猪、麦当劳、山姆、星巴克、航旅纵横、大麦、得物和海底捞。
+- **独立开关**。大众点评、优酷、猫眼、大麦、希尔顿和菜鸟涉及多个域名，开关默认值均为 `com`。将某一项改为大写 `NO` 只停用该项，恢复原值即可重新开启。
+- **大众点评升级**。从旧版升级时，若「大众点评」仍为 `dianping`，请改成 `com`，已停用的 `NO` 无需改动。原生版默认保留首页瀑布流，设 `大众点评-home_hide_feed` 为 `true` 可隐藏。
+- **避免重复启用**。同时使用 BlockAds 或 BlockAdsBeta 时，请只在一个合集中启用优酷、瑞幸咖啡、大麦、得物和菜鸟。猫眼使用部分美团和大众点评域名，关闭猫眼后，其他应用仍可独立使用共享域名。
+- **菜鸟小程序**。杏九的[菜鸟模块](https://github.com/xingjiu29/Cainiao/blob/main/Cainiao.sgmodule) 会将支付宝网关 `mobilegw.alipay.com` 和 `mobilegw-sibling.alipay.com` 加入 MITM，并将 `alicdn.com` 及其子域名设为直连。如不希望启用这些规则，请将「菜鸟」改为 `NO`。
 
 [Module/](Module/) 提供单独的 App 模块。按说明启用脚本、重写及 MITM，避免重复加载相同功能。
 

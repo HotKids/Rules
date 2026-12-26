@@ -49,7 +49,7 @@ https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/pa
 https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/partW/WeiBo.sgmodule,Weibo #!name=微博去广告 #!desc=微博去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=fmz200 #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Weibo.png #!category=去广告
 https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/MT.snippet,Meituan.sgmodule #!name=美团去广告 #!desc=美团去广告，部分 App 需清除缓存或重新安装后才会生效。⚠️ 私有协议接口可能导致部分用户无法联网，遇此情况请禁用本模块。 #!category=去广告
 https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/helloobike.snippet,HelloBike.sgmodule #!name=哈啰出行去广告 #!category=去广告
-https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.plugin,XingjiuAds.sgmodule #!name=杏九去广告合集 #!desc=大众点评、飞猪、盒马、麦当劳、山姆、星巴克、航旅纵横、优酷、猫眼、瑞幸咖啡、大麦、亚朵、希尔顿、得物、海底捞去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=杏九 #!category=去广告 #!app=大众点评:dianping
+https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.sgmodule,XingjiuAds.sgmodule #!name=杏九去广告合集 #!desc=大众点评、飞猪、盒马、麦当劳、山姆、星巴克、航旅纵横、优酷、猫眼、瑞幸咖啡、大麦、亚朵、希尔顿、得物、海底捞、菜鸟去广告。菜鸟涉及支付宝网关 MITM 和阿里 CDN 直连，填 NO 可停用。部分 App 需清除缓存或重新安装后才会生效 #!author=杏九 #!category=去广告 #!app=大众点评:com
 https://raw.githubusercontent.com/xingjiu29/Fliggy/main/Fliggy.plugin,XingjiuAds.sgmodule #!app=飞猪:taobao
 https://raw.githubusercontent.com/xingjiu29/Freshippo/main/Freshippo.sgmodule,XingjiuAds.sgmodule #!app=盒马:freshippo
 https://raw.githubusercontent.com/xingjiu29/McDonalds/main/McDonalds.plugin,XingjiuAds.sgmodule #!app=麦当劳:mcd
@@ -64,6 +64,7 @@ https://raw.githubusercontent.com/xingjiu29/Atour/main/Atour.sgmodule,XingjiuAds
 https://raw.githubusercontent.com/xingjiu29/Hilton/main/Hilton.sgmodule,XingjiuAds.sgmodule #!app=希尔顿:com
 https://raw.githubusercontent.com/xingjiu29/Poizon/main/Poizon.plugin,XingjiuAds.sgmodule #!app=得物:dewu
 https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.plugin,XingjiuAds.sgmodule #!app=海底捞:kiwa-tech
+https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.sgmodule,XingjiuAds.sgmodule #!app=菜鸟:com
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/高德地图去广告.sgmodule,Amap.stoverride #!category=去广告
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/百度网盘去广告.sgmodule,BaiduNetdisk.stoverride #!category=去广告
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/菜鸟去广告.sgmodule,Cainiao.stoverride #!category=去广告
