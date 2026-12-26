@@ -22,7 +22,7 @@ router.get("/", async (c) => {
 
   const format = parseFormat(c.req.query("format"), c.req.query());
   // Strip CR/LF so a crafted `via` can't inject extra lines/directives into the
-  // rendered config (it's reflected verbatim into Surge/Mihomo node entries).
+  // rendered config (it's reflected verbatim into Surge node entries).
   const via = (c.req.query("via") || "").replace(/[\r\n]+/g, " ").trim() || undefined;
   const filter = c.req.query("filter") || "";
   const showFlag = c.req.query("flag") !== "false";
@@ -47,7 +47,13 @@ router.get("/", async (c) => {
   const result = subscriptionResult(rows, { format, via, showFlag });
   c.header("X-Subscription-Incompatible", String(result.incompatible));
   if (result.incompatible && !result.count) {
-    return c.json({ error: "No compatible nodes for this subscription format" }, 422);
+    return c.json({
+      error: "No compatible nodes for this subscription format",
+      hint: "Check the Snell version and v6 PSK length (12–255 UTF-8 bytes).",
+    }, 422);
+  }
+  if (format === "sing-box") {
+    return c.body(result.body, 200, { "Content-Type": "application/json; charset=utf-8" });
   }
   return c.text(result.body);
 });

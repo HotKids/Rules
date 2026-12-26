@@ -85,10 +85,11 @@ def _fmt_loon_group(
         fm_val = filter_map.get(name, "")
         if not fm_val:
             return None  # 无 FilterMap 映射，跳过
-        parts = fm_val.split(",", 1)
-        filter_name = parts[0].strip()
-        extra = "," + parts[1].strip() if len(parts) > 1 else ""
-        return f"{name} = url-test,{filter_name}{extra}{icon_part}"
+        # FilterMap 可显式覆盖参数。源中未设置的项保留客户端默认值。
+        options = {item.partition("=")[0].strip() for item in fm_val.split(",")[1:]}
+        extra = "".join(f",{key}={params[key]}" for key in ("interval", "tolerance")
+                        if params.get(key) and key not in options)
+        return f"{name} = url-test,{fm_val}{extra}{icon_part}"
 
     if params.get("include-all-proxies", "").lower() in ("true", "1"):
         # include-all-proxies → 使用 FilterMap 指定的 Remote Filter（默认 FilterUN）
@@ -244,6 +245,20 @@ def gen_loon_remote_rules(
     return "\n".join(out)
 
 
+def _loon_ssh_rule(rule_lines: list[str], proxy_lines: list[str]) -> str:
+    """本地规则优先于订阅，仅同步 Surge 首条生效的 TCP 22 直连规则。"""
+    first = next((line.strip() for line in rule_lines if line.strip() and not line.lstrip().startswith("#")), "")
+    condition, _, policy = first.rpartition(",")
+    if condition.replace(" ", "").upper() not in {
+        "AND,((DEST-PORT,22),(PROTOCOL,TCP))",
+        "AND,((PROTOCOL,TCP),(DEST-PORT,22))",
+    }:
+        return ""
+    direct = {line.partition("=")[0].strip() for line in proxy_lines
+              if line.partition("=")[2].strip().lower() == "direct"}
+    return first if policy.strip() in direct | {"DIRECT"} else ""
+
+
 def _sync_loon(
     config: dict,
     proxy_lines: list[str],
@@ -303,8 +318,10 @@ def _sync_loon(
     pg_loon = gen_loon_proxy_groups(group_lines, loon_skips, loon_pg_inject, filter_map, adblock_proxy_lines=proxy_lines)
     remote_rules = gen_loon_remote_rules(rule_lines, loon_skips, loon_rename_map)
 
-    # [Rule]：静态规则 + FINAL（来自 Surge）
+    # [Rule]：沿用 Surge 置顶的 SSH 直连及最终策略。
     rule_section_parts = []
+    if ssh_rule := _loon_ssh_rule(rule_lines, proxy_lines):
+        rule_section_parts.append("# 标准 SSH 端口\n" + ssh_rule)
     if loon_rule_block:
         rule_section_parts.append(loon_rule_block)
     if surge_final:

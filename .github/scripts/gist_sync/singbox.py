@@ -81,7 +81,7 @@ def _snell_outbound(node):
 
 def _validate_paths(outbounds, pools, source_nodes):
     # Resolve detours only after all selectors and filtered Relay groups exist.
-    known = {out['tag'] for out in outbounds}
+    known = {out['tag']: out for out in outbounds}
     if len(known) != len(outbounds):
         raise ProfileError('Duplicate outbound tag')
     graph = TopologicalSorter()
@@ -89,6 +89,12 @@ def _validate_paths(outbounds, pools, source_nodes):
         target = out.get('detour')
         if target in {'DIRECT', '🔘 DIRECT'}:
             out['detour'] = target = SB_DIRECT_TAG
+        # An unconfigured direct hop is implicit. Explicitly dialing through
+        # it passes check but fails on the first Snell connection.
+        if (out['type'] == 'snell' and target and
+                known.get(target) == {'type': 'direct', 'tag': target}):
+            del out['detour']
+            target = None
         if target and target not in known:
             if target in pools:
                 raise ProfileError('Snell detour group has no matching local Snell nodes')
@@ -96,7 +102,7 @@ def _validate_paths(outbounds, pools, source_nodes):
                 raise ProfileError('Snell detour references a non-Snell proxy')
             raise ProfileError('Snell detour requires a policy absent from the sing-box profile')
         members = out.get('outbounds', [])
-        if not known.issuperset(members):
+        if set(members) - known.keys():
             raise ProfileError('Unresolved selector member')
         graph.add(out['tag'], *members)
         if target:

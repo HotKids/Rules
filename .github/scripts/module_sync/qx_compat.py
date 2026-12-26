@@ -189,7 +189,7 @@ def can_use_upstream(source: str, mode: str) -> bool:
             prefix -= 1
         if prefix >= 0 and tokens[prefix][1] in {"++", "--", "delete"}:
             return False
-        if before == "typeof" or after in {"&&", "?"}:
+        if (before == "typeof" and after not in {".", "?.", "["}) or after in {"&&", "?"}:
             continue
         if after != "." or index + 2 >= len(tokens):
             return False

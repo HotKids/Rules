@@ -4,6 +4,8 @@ import io
 import json
 import os
 import shutil
+import socket
+import time
 import subprocess
 from pathlib import Path
 import tempfile
@@ -54,6 +56,94 @@ class SubscriptionProbeTests(unittest.TestCase):
 
 
 class CoreCheckTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('mihomo'), 'requires Mihomo')
+    def test_mihomo_checks_overlay_rules_including_geo_and_asn_offline(self):
+        overlay = ROOT / '.github/scripts/templates/overlays/myscript.overlay.json'
+        config = publisher.overlay.render((ROOT / 'Clash/Mihomo.yaml').read_text(),
+                                          json.loads(overlay.read_text()), 'MyScript')
+        publisher._check_mihomo(config)
+        bad = yaml.safe_load(config)
+        bad['rules'].insert(0, 'IP-CIDR,invalid,DIRECT')
+        with self.assertRaises(publisher.PublishError):
+            publisher._check_mihomo(yaml.safe_dump(bad, allow_unicode=True))
+
+    def test_snell_user_key_alias_preserves_text_and_rejects_conflicts(self):
+        base = ROOT / 'Clash/Script/MyStash.stoverride'
+        source = ('proxies: [{name: HK01, type: snell, version: 6, server: example.invalid, '
+                  'port: 443, psk: test-only-key, user-key: 000321}]\n'
+                  'proxy-providers:\n  local:\n    type: inline\n    payload:\n'
+                  '      - {name: US01, type: snell, version: 6, server: example.invalid, '
+                  'port: 443, psk: test-only-key, user-key: 000123, userkey: 000123}\n')
+        stash = publisher._render_stash(base, source)
+        blocks, unchanged = publisher.mihomo.node_blocks(source, stash, None)
+        self.assertEqual(unchanged, source)
+        sb = json.loads(singbox_gist.render((ROOT / 'sing-box/config.json').read_text(), stash))
+        for nodes in (yaml.safe_load(blocks)['proxies'], yaml.safe_load(stash)['proxies'],
+                      [o for o in sb['outbounds'] if o['type'] == 'snell']):
+            self.assertEqual([n['userkey'] for n in nodes], ['000321', '000123'])
+            self.assertFalse(any('user-key' in n for n in nodes))
+        with self.assertRaises(publisher.PublishError):
+            publisher._render_stash(base, source.replace('userkey: 000123', 'userkey: 000456'))
+
+    def test_only_bare_direct_snell_detours_are_omitted(self):
+        direct = {'tag': singbox_gist.SB_DIRECT_TAG, 'type': 'direct'}
+        for name in ('DIRECT', '🔘 DIRECT', direct['tag']):
+            node = {'type': 'snell', 'tag': 'test', 'detour': name}
+            singbox_gist._validate_paths([node, direct], {}, set())
+            self.assertNotIn('detour', node)
+            node['detour'] = name
+            singbox_gist._validate_paths([node, dict(direct, bind_interface='test')], {}, set())
+            self.assertEqual(node['detour'], direct['tag'])
+
+    @unittest.skipUnless(shutil.which('sing-box'), 'requires sing-box')
+    def test_snell_first_dial_reaches_loopback_for_explicit_direct(self):
+        # check and startup alone succeed with a broken direct detour. Exercise
+        # a SOCKS CONNECT and stop at TCP accept, before Snell authentication.
+        with tempfile.TemporaryDirectory() as directory, socket.socket() as upstream:
+            upstream.bind(('127.0.0.1', 0))
+            upstream.listen()
+            upstream.settimeout(4)
+            node = dict(name='HK01', type='snell', version=6, server='127.0.0.1',
+                        port=upstream.getsockname()[1], psk='test-only-key')
+            node['dialer-proxy'] = 'DIRECT'
+            stash = publisher._render_stash(ROOT / 'Clash/Script/MyStash.stoverride',
+                                            yaml.safe_dump({'proxies': [node]}))
+            data = json.loads(singbox_gist.render((ROOT / 'sing-box/config.json').read_text(), stash))
+            with socket.socket() as reserve:
+                reserve.bind(('127.0.0.1', 0))
+                addr = reserve.getsockname()
+            config = {
+                'inbounds': [dict(type='mixed', listen=addr[0], listen_port=addr[1])],
+                'outbounds': [o for o in data['outbounds'] if o['type'] in ('direct', 'snell')],
+                'route': {'final': 'HK01'},
+            }
+            path = Path(directory) / 'sing-box.json'
+            path.write_text(json.dumps(config))
+            with subprocess.Popen(['sing-box', 'run', '-c', str(path)], cwd=directory,
+                                  env={'PATH': os.environ['PATH'], 'HOME': directory},
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
+                try:
+                    deadline = time.monotonic() + 5
+                    while True:
+                        try:
+                            client = socket.create_connection(addr, timeout=2)
+                            break
+                        except ConnectionRefusedError:
+                            if proc.poll() is not None or time.monotonic() >= deadline:
+                                self.fail('sing-box loopback listener unavailable')
+                            time.sleep(0.05)
+                    with client:
+                        client.sendall(b'\x05\x01\x00')
+                        self.assertEqual(client.recv(2, socket.MSG_WAITALL), b'\x05\x00')
+                        client.sendall(b'\x05\x01\x00\x01\xc0\x00\x02\x01\x01\xbb')
+                        upstream.accept()[0].close()
+                finally:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+
     def test_singbox_checks_private_json_via_stdin_without_logs_or_tokens(self):
         source = yaml.safe_dump({'proxies': [dict(name='HK test', type='snell', version=5,
                                                   server='example.invalid', port=443, psk='test-only')]})
@@ -77,14 +167,17 @@ class CoreCheckTests(unittest.TestCase):
             raise RuntimeError('private-url')
         with patch.object(publisher.subprocess, 'run', side_effect=inspect) as run:
             with self.assertRaises(publisher.PublishError) as error:
-                publisher._check_mihomo('proxies: []\nproxy-groups: [{name: 🔰 Proxy}]\nproxy-providers: {A: {type: http, url: private-url}}')
+                publisher._check_mihomo('proxies: []\nproxy-groups: [{name: 🔰 Proxy}]\nproxy-providers: {A: {type: http, url: private-url}}\n'
+                                        'rule-providers: {P: {type: http, behavior: domain, url: private-rules}}\n'
+                                        'rules: ["RULE-SET,P,🔰 Proxy"]\n')
             run.assert_called_once()
             self.assertNotIn('GIST_TOKEN', run.call_args.kwargs['env'])
             self.assertEqual(run.call_args.kwargs['stdout'], subprocess.DEVNULL)
             self.assertEqual(run.call_args.kwargs['stderr'], subprocess.DEVNULL)
             self.assertEqual(len(inputs), 1)
             self.assertNotIn('private-url', inputs[0])
-            self.assertIn('🔰 Proxy', inputs[0])
+            self.assertNotIn('private-rules', inputs[0])
+            self.assertEqual(json.loads(inputs[0])['rules'], ['RULE-SET,P,🔰 Proxy'])
             self.assertNotIn('private-url', str(error.exception))
 
 
@@ -316,7 +409,7 @@ proxy-providers:
         groups = {o['tag']: o for o in config['outbounds']}
         self.assertEqual(groups['US01']['detour'], '🇭🇰 HK Relay')
         self.assertEqual(groups['🇭🇰 HK Relay']['outbounds'], ['HK Pro 01'])
-        self.assertEqual(groups['TW01']['detour'], '🔘 Direct')
+        self.assertNotIn('detour', groups['TW01'])
         stash = publisher._render_stash(self.stash_base, source.replace('HK Pro 01', 'HK01'))
         with self.assertRaisesRegex(publisher.PublishError, 'no matching'):
             publisher._render_singbox(self.singbox_base, stash)

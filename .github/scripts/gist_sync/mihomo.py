@@ -87,3 +87,40 @@ def node_blocks(source_text, stash_text, previous):
     if load_gist_yaml(text) != blocks:
         raise ValueError('Mihomo node conversion changed data')
     return text, source_text
+
+
+def offline_check_config(content, root):
+    """Keep actual policies and rules while replacing all external data sources."""
+    data = load_gist_yaml(content)
+    providers = {}
+    for name, provider in (data.get('proxy-providers') or {}).items():
+        if provider['type'] == 'inline':
+            providers[name] = provider
+        else:
+            providers[name] = {'type': 'inline', 'payload': [
+                {'name': 'offline-placeholder', 'type': 'socks5', 'server': '192.0.2.1', 'port': 1080}]}
+
+    examples = {'classical': 'DOMAIN,example.invalid', 'domain': 'example.invalid',
+                'ipcidr': '192.0.2.0/24'}
+    rulesets = {}
+    for name, provider in (data.get('rule-providers') or {}).items():
+        behavior = provider['behavior']
+        payload = (provider['payload'] if provider['type'] == 'inline'
+                   else [examples[behavior]])
+        rulesets[name] = {'type': 'inline', 'behavior': behavior, 'payload': payload}
+
+    # Synthetic V2Ray protobuf lists for GEOSITE,cn and GEOIP,CN, including
+    # nested conditions. The overlay also uses IP-ASN, which requires MMDB.
+    (root / 'GeoSite.dat').write_bytes(b'\x0a\x19\x0a\x02CN\x12\x13\x08\x02\x12\x0fexample.invalid')
+    (root / 'GeoIP.dat').write_bytes(b'\x0a\x0e\x0a\x02CN\x12\x08\x0a\x04\xc0\x00\x02\x00\x10\x18')
+    # One root node with two empty 24-bit branches, separator and metadata.
+    (root / 'ASN.mmdb').write_bytes(
+        b'\x00\x00\x01' * 2 + bytes(16) + b'\xab\xcd\xefMaxMind.com\xe5'
+        b'\x5bbinary_format_major_version\xa1\x02\x4ddatabase_type\x4cGeoLite2-ASN'
+        b'\x4aip_version\xa1\x04\x4anode_count\xc1\x01\x4brecord_size\xa1\x18')
+    return {
+        'proxies': data['proxies'], 'proxy-providers': providers,
+        'proxy-groups': data['proxy-groups'], 'rule-providers': rulesets,
+        'rules': data['rules'], 'geodata-mode': True,
+        'geox-url': {'geoip': 'offline:', 'geosite': 'offline:', 'asn': 'offline:'},
+    }

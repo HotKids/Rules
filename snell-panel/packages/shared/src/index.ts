@@ -12,6 +12,11 @@ export type NodeProtocol = (typeof NODE_PROTOCOLS)[number];
 export const SNELL_VERSIONS = ["5", "6"] as const;
 export type SnellVersion = (typeof SNELL_VERSIONS)[number];
 
+export function isValidSnellV6Psk(psk: string): boolean {
+  const bytes = new TextEncoder().encode(psk).length;
+  return bytes >= 12 && bytes <= 255;
+}
+
 /** Shadowsocks 2022 methods mirrored from the jinqians SS2022 installer. */
 export const SS2022_METHODS = [
   "2022-blake3-aes-128-gcm",
@@ -180,6 +185,13 @@ export const registerNodeSchema = z
         code: z.ZodIssueCode.custom,
         path: ["method"],
         message: "SS2022 register callbacks must include method",
+      });
+    }
+    if (protocol === "snell" && v.version === "6" && !isValidSnellV6Psk(v.psk)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["psk"],
+        message: "Snell v6 requires a PSK of 12–255 UTF-8 bytes",
       });
     }
     if (protocol === "snell" && !(SNELL_VERSIONS as readonly string[]).includes(v.version)) {

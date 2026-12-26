@@ -19,6 +19,27 @@ class MixedRuleTests(unittest.TestCase):
         self.genai = self.root / 'GenAI.list'
         self.gemini = self.root / 'Gemini.list'
 
+    def test_shared_domains_preserve_both_members_and_reverse_edits(self):
+        other = self.root / 'Other.list'
+        common = 'DOMAIN-SUFFIX,shared.example'
+        self.genai.write_text('# Google\n\n# Other\n')
+        self.gemini.write_text(f'# Google\n### GenAI\n{common}\n')
+        other.write_text(f'# Other\n### GenAI\n{common}\nDOMAIN,old.example\n')
+        self.runner.sync_mixed_rules()
+        rendered = self.genai.read_text()
+        self.assertEqual(rendered.count(common), 1)
+        self.assertIn('// @shared DOMAIN-SUFFIX shared.example', rendered)
+        baseline = self.runner._mixed_texts()
+        self.genai.write_text(rendered.replace('old.example', 'new.example'))
+        self.runner.sync_mixed_rules(baseline=baseline)
+        self.assertIn(common, other.read_text())
+        self.assertIn('DOMAIN,new.example', other.read_text())
+        baseline = self.runner._mixed_texts()
+        self.gemini.write_text('# Google\n### GenAI\nDOMAIN,new-owner.example\n')
+        self.runner.sync_mixed_rules(baseline=baseline)
+        self.assertIn(common, self.genai.read_text())
+        self.assertNotIn('@shared', self.genai.read_text())
+
     def test_member_edits_update_natural_sections_in_place(self):
         manual = '# Meta\n// keep this line and its spacing  \nDOMAIN,manual.example\n'
         original = ('## GenAI\n# Google\nDOMAIN,removed.example\n\n'

@@ -6,7 +6,7 @@ function createQxRuntime(native, mode, namespace, options) {
   'use strict';
   const own = (value, key) => value != null && Object.prototype.hasOwnProperty.call(value, key);
   const clone = value => value && typeof value === 'object' ? Object.assign({}, value) : value;
-  const requestFields = ['id', 'url', 'method', 'headers', 'body', 'bodyBytes', 'sessionIndex'];
+  const requestFields = ['id', 'url', 'scheme', 'path', 'method', 'headers', 'body', 'bodyBytes', 'sessionIndex'];
   const responseFields = ['url', 'method', 'status', 'statusCode', 'headers', 'body', 'bodyBytes', 'sessionIndex'];
   const cloneHost = (value, fields = []) => {
     if (!value || typeof value !== 'object') return value;
@@ -127,6 +127,15 @@ function createQxRuntime(native, mode, namespace, options) {
   const originalRequest = cloneHost(native.request, requestFields);
   const request = exposeBody(clone(originalRequest));
   const response = exposeBody(cloneHost(native.response, responseFields));
+  // Script hosts need not provide the browser URL API. Keep the exact origin
+  // and request target, including the raw query but excluding any fragment.
+  const origin = request && typeof request.url === 'string'
+    && /^(https?):\/\/[^/?#@\\\s]+(?=[/?#]|$)/i.exec(request.url);
+  if (origin) {
+    const target = request.url.slice(origin[0].length).split('#', 1)[0];
+    request.scheme = origin[1].toLowerCase();
+    request.path = target.startsWith('/') ? target : '/' + target;
+  }
   if (request && request.headers) request.headers = cloneHost(request.headers);
   if (response && response.headers) response.headers = cloneHost(response.headers);
   const store = native.persistentStore;
@@ -168,24 +177,29 @@ function createQxRuntime(native, mode, namespace, options) {
     || text.length * 3 > limit && bytes(text) > limit;
   const numericSession = value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
     || typeof value === 'string' && /^\d{1,24}$/.test(value);
-  let stableId = null;
-  if (request && numericSession(request.sessionIndex)) {
-    stableId = 'session:' + String(request.sessionIndex);
+  let stableId = null, session = request && request.sessionIndex;
+  if (numericSession(session)) {
+    stableId = 'session:' + String(session);
   } else if (native.platform === 'surge' && request && typeof request.id === 'string'
              && request.id.length > 0 && request.id.length <= 512) {
     stableId = 'id:' + request.id;
-    if (!own(request, 'sessionIndex')) request.sessionIndex = request.id;
+    if (session === undefined) session = request.id;
   }
-  if (response) {
-    if (!own(response, 'statusCode') && own(response, 'status')) response.statusCode = response.status;
-    if (!own(response, 'sessionIndex') && request && own(request, 'sessionIndex')) {
-      response.sessionIndex = request.sessionIndex;
-    }
-  }
+  // Pair on exact IDs before conversion. QX exposes only a number, never
+  // an opaque Surge identifier, a rounded integer or an echo session.
+  const replySession = response && response.sessionIndex !== undefined ? response.sessionIndex : session;
+  const consistentIds = session === undefined || String(replySession) === String(session);
+  const exposeSession = (target, value) => {
+    if (!target) return;
+    if (stage !== 'echo' && numericSession(value) && Number.isSafeInteger(Number(value))) {
+      target.sessionIndex = Number(value);
+    } else delete target.sessionIndex;
+  };
+  exposeSession(request, session);
+  exposeSession(response, replySession);
+  if (response && !own(response, 'statusCode') && own(response, 'status')) response.statusCode = response.status;
   const scope = typeof namespace === 'string' && namespace.length > 0 && namespace.length <= 256 ? namespace : null;
   let contextKey = null;
-  const consistentIds = !response || !own(response, 'sessionIndex') || !request
-    || !own(request, 'sessionIndex') || String(response.sessionIndex) === String(request.sessionIndex);
   if (useContext && scope && stableId && consistentIds && request && typeof request.url === 'string' && request.url.length <= 8192) {
     // This chooses a storage slot, never a synthetic public sessionIndex.
     let slot = 0;
@@ -263,7 +277,18 @@ function createQxRuntime(native, mode, namespace, options) {
     completed = true;
     let result;
     try {
-      result = normalize(value);
+      result = normalize(mode === 'response-body' && typeof value === 'string' ? {body: value} : value);
+      if (own(result, 'path')) {
+        // A QX path replaces the whole request target on the original host.
+        // Honor an explicit native URL rewrite and never interpret a new host.
+        const path = result.path;
+        delete result.path;
+        if (stage === 'request' && origin && !result.abort && !result.response && !own(result, 'status')
+            && (!own(result, 'url') || result.url === originalRequest.url)
+            && typeof path === 'string' && /^\/(?!\/)/.test(path) && !/[\\#\x00-\x20\x7f]/.test(path)) {
+          result.url = origin[0] + path;
+        }
+      }
       if (stage === 'echo' && Object.keys(result).length && !result.response
           || stage === 'request' && own(result, 'status') && !result.response) {
         if (!own(result, 'status')) result.status = 200;

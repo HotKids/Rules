@@ -84,6 +84,16 @@ class QxCompatibilityTests(unittest.TestCase):
         self.assertFalse(can_use_upstream(SHARED + "\n// $prefs is not called", "response-body"))
         self.assertFalse(can_use_upstream(SHARED + '\nconst note="$futureApi";', "response-body"))
 
+    def test_request_target_and_qx_completions_require_the_runtime(self):
+        for source in ('const key=$request.scheme; $done({});',
+                       'const key=typeof $request.path; $done({});',
+                       'const key=typeof $request["scheme"]; $done({});',
+                       '$done({path:"/v2?key=a"});',
+                       '$done("body");'):
+            with self.subTest(source=source):
+                self.assertFalse(can_use_upstream(source, "request-body"))
+                self.assertFalse(can_use_upstream(source, "response-body"))
+
     def test_aliases_and_computed_native_access_are_not_assumed_compatible(self):
         for text in ('const r=$response; $done({body:r.body});',
                      'const {body}=$response; $done({body});',

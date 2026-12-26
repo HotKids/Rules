@@ -32,7 +32,6 @@ DOMAIN,gamer2-cds.cdn.hinet.net,Streaming
 # > Britbox
 USER-AGENT,Britbox*,Streaming
 DOMAIN-SUFFIX,britbox.com,Streaming
-DOMAIN-SUFFIX,bbc.co.uk,Streaming
 DOMAIN,d2z3p34itxwaj7.cloudfront.net,Streaming
 
 # > CATCHPLAY+

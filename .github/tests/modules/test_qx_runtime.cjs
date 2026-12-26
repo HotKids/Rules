@@ -238,12 +238,67 @@ test('missing stable IDs, undocumented platform IDs and oversized data never ent
   }
 });
 
-test('platform numeric session IDs are retained and opaque Surge IDs are never invented numbers', () => {
-  for (const [req, expected] of [[{...request(), sessionIndex: 19}, 19], [request(), 'opaque-request-A']]) {
+test('request target preserves the raw path and query without a URL or browser API', () => {
+  for (const [url, scheme, path] of [
+    ['HTTPS://[2001:db8::1]:8443/a%2Fb?q=x+y&q=2#skip', 'https', '/a%2Fb?q=x+y&q=2'],
+    ['http://example.invalid?key=%23', 'http', '/?key=%23'],
+    ['https://example.invalid', 'https', '/'],
+  ]) {
+    const req = {...request(), url};
+    const result = execute('$done({body:JSON.stringify([$request.scheme,$request.path])});', {request: req});
+    assert.deepEqual(JSON.parse(result.outputs[0].body), [scheme, path]);
+    assert.equal(req.path, undefined);
+    assert.equal(req.scheme, undefined);
+  }
+});
+
+test('request path rewrites preserve the origin and pair the response on the new URL', () => {
+  const store = new Map(), req = {...request(), url: 'https://[2001:db8::1]:8443/v1?old=1'};
+  const url = 'https://[2001:db8::1]:8443/v2?x=%2F&x=+';
+  const result = execute('$done({path:"/v2?x=%2F&x=+",headers:{Test:"1"}});', {mode: 'request', request: req, store});
+  assert.deepEqual(plain(result.outputs), [{url, headers: {Test: '1'}}]);
+  assert.equal(req.url, 'https://[2001:db8::1]:8443/v1?old=1');
+  const reply = execute(observedBody, {request: {...responseRequest(req), url}, store});
+  assert.deepEqual(plain(reply.outputs), [{body: req.body}]);
+  const another = execute('$done({path:"/new"});', {mode: 'request-body', request: req});
+  assert.deepEqual(plain(another.outputs), [{url: 'https://[2001:db8::1]:8443/new'}]);
+});
+
+test('path rewrites reject unsafe targets and leave explicit URLs and responses alone', () => {
+  for (const path of ['https://other.invalid/', '//other.invalid', '/\\other.invalid', '/#fragment',
+                      '/invalid\r\nX: 1', 'relative', null]) {
+    const result = execute('$done({path:' + JSON.stringify(path) + ',headers:{Test:"1"}});',
+      {mode: 'request', request: request()});
+    assert.deepEqual(plain(result.outputs), [{headers: {Test: '1'}}]);
+  }
+  const req = request(), source = '$done({path:"/v2"});';
+  assert.deepEqual(plain(execute(source, {mode: 'request'}).outputs), [{}]);
+  assert.deepEqual(plain(execute(source, {request: req}).outputs), [{}]);
+  const explicit = execute('$done({url:"https://example.invalid/v3",path:"/v2"});', {request: req, mode: 'request'});
+  assert.deepEqual(plain(explicit.outputs), [{url: 'https://example.invalid/v3'}]);
+  const mock = execute('$done({path:"/v2",status:203});', {request: req, mode: 'request'});
+  assert.deepEqual(plain(mock.outputs), [{response: {status: 203}}]);
+});
+
+test('only response-body accepts a plain string as the replacement body', () => {
+  for (const body of ['', 'changed']) {
+    const source = '$done(' + JSON.stringify(body) + ');';
+    assert.deepEqual(plain(execute(source).outputs), [{body}]);
+    assert.deepEqual(plain(execute(source, {mode: 'request-body'}).outputs), [{}]);
+  }
+});
+
+test('QX session indexes are numbers and never expose unsafe or opaque IDs', () => {
+  for (const [req, expected] of [[{...request(), sessionIndex: 19}, 19], [{...request(), sessionIndex: '0'}, 0],
+                                 [request('42'), 42], [request(), null], [request('9007199254740993'), null]]) {
     const result = execute('$done({body:JSON.stringify([$request.sessionIndex,$response.sessionIndex])});',
       {request: req, response: {status: 200}});
     assert.deepEqual(JSON.parse(result.outputs[0].body), [expected, expected]);
   }
+  const req = {...request(), sessionIndex: 19};
+  const echo = execute('$done({body:typeof $request.sessionIndex});', {mode: 'echo', request: req});
+  assert.equal(echo.outputs[0].response.body, 'undefined');
+  assert.equal(req.sessionIndex, 19);
 });
 
 test('QX preference and notification interfaces map without logging values', () => {

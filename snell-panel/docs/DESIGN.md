@@ -163,17 +163,20 @@ those values verbatim, and the register endpoint keeps pre-filled values authori
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/subscribe?token=<ACCESS_TOKEN>&format=surge\|shadowrocket\|mihomo&filter=&flag=&via=` | render subscription |
+| GET | `/api/subscribe?token=<SUBSCRIBE_TOKEN>&format=surge\|shadowrocket\|mihomo\|mihomo-provider\|sing-box&filter=&flag=&via=` | render subscription |
 | GET | `/install.sh` | serve the panel provisioner |
 
 **GeoIP** (`lib/geoip.ts`): `GET https://api.ip.sb/geoip/<ip>` (works from workerd). If the
 address is a domain, resolve an A record via DoH (`https://cloudflare-dns.com/dns-query`)
 first. Geo is best-effort — blank on failure. Replaces the old `utils.GetIPInfoFromDomainOrIP`.
 
-**Subscription** (`lib/subscription.ts`): port the three formatters and the country→flag
-emoji helper from the old Go `handlers` in behavior for Snell and add SS2022 output:
-Surge `ss`, Shadowrocket `ss://`, and Mihomo `type: ss`, including `tfo`, `via`/underlying-proxy,
-`filter`, and `flag` handling.
+**Subscription** (`lib/subscription.ts`): Surge and Shadowrocket use their native node
+formats. Only Surge accepts `via` for `underlying-proxy`. Mihomo and Mihomo Provider use
+YAML `proxies` with native Snell versions and SS2022. The sing-box JSON contains only
+`outbounds`, preserving Snell v6 and mapping ordinary non-QUIC v5 to v4. The panel
+checks Snell v6 PSKs at registration (12–255 UTF-8 bytes). The latter three exports
+also validate existing nodes, report skipped records via `X-Subscription-Incompatible`
+and return HTTP 422 if every eligible record is incompatible.
 
 ---
 
@@ -264,7 +267,7 @@ Screens:
 - **Add Node modal** — version select (V5/V6), name, a "pre-fill IP/Port" switch revealing
   optional inputs.
 - **Install / Upgrade modal** — generated command + copy button + token expiry.
-- **Subscription card** — Surge / Shadowrocket / Mihomo URLs with copy.
+- **Subscription card** — Surge / Shadowrocket / Mihomo / Mihomo Provider / sing-box URLs with copy.
 
 ---
 

@@ -93,7 +93,7 @@ DOMAIN,host.livekit.cloud
 DOMAIN,turn.livekit.cloud
 DOMAIN-SUFFIX,chat.com
 DOMAIN-SUFFIX,chatgpt.com
-DOMAIN-SUFFIX,livekit.cloud
+// @shared DOMAIN-SUFFIX livekit.cloud
 DOMAIN-SUFFIX,oaistatic.com
 DOMAIN-SUFFIX,oaiusercontent.com
 DOMAIN-SUFFIX,openai.com

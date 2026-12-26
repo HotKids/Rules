@@ -91,7 +91,6 @@ DOMAIN,host.livekit.cloud,GenAI
 DOMAIN,turn.livekit.cloud,GenAI
 DOMAIN-SUFFIX,chat.com,GenAI
 DOMAIN-SUFFIX,chatgpt.com,GenAI
-DOMAIN-SUFFIX,livekit.cloud,GenAI
 DOMAIN-SUFFIX,oaistatic.com,GenAI
 DOMAIN-SUFFIX,oaiusercontent.com,GenAI
 DOMAIN-SUFFIX,openai.com,GenAI

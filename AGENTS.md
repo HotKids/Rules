@@ -61,6 +61,9 @@ Check shared changes across clients, including Stash when changing Mihomo.
   DNS, NTP, rule downloads and a proxied HTTPS request. Static checks can miss
   startup failures such as a detour to an empty direct outbound.
 
+The MITM certificates in the public profiles are intentional examples.
+Leave them unchanged and omit them from routine maintenance findings.
+
 Keep private inputs outside the repository and maintain one source of truth.
 Keep device-specific overrides local. Use synthetic nodes in tests. Never
 expose private endpoints, subscription links or credentials in commits, logs

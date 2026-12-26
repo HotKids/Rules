@@ -32,7 +32,7 @@ DOMAIN,gamer2-cds.cdn.hinet.net
 # > Britbox
 USER-AGENT,Britbox*
 DOMAIN-SUFFIX,britbox.com
-DOMAIN-SUFFIX,bbc.co.uk
+// @shared DOMAIN-SUFFIX bbc.co.uk
 DOMAIN,d2z3p34itxwaj7.cloudfront.net
 
 # > CATCHPLAY+

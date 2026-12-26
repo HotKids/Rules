@@ -52,6 +52,10 @@ def validate_node(node, *, mihomo=False):
             raise ValueError('Incomplete node definition')
     if mihomo and kind == 'snell' and str(node.get('version', 1)) not in {'1', '2', '3', '4', '5', '6'}:
         raise ValueError('Unsupported Mihomo Snell version')
+    if mihomo and kind == 'snell' and 'user-key' in node:
+        # Standalone manual blocks are preserved verbatim. Do not silently
+        # pass an unsupported alias through to the core.
+        raise ValueError('Use userkey for manual Mihomo Snell nodes')
 
 
 def validate_mihomo_nodes(nodes, providers, groups):

@@ -95,6 +95,13 @@ def render(stash_base_text: str, snell_text: str) -> str:
             raise ValueError('Node sources must contain a list')
         for node in items:
             validate_node(node)
+            # Normalize before comparing top-level and inline definitions.
+            if node['type'] == 'snell' and 'user-key' in node:
+                node = node.copy()
+                alias = node.pop('user-key')
+                if 'userkey' in node and node['userkey'] != alias:
+                    raise ValueError('Conflicting Snell user keys')
+                node['userkey'] = alias
             name = node['name']
             if name in by_name:
                 if by_name[name] != node:

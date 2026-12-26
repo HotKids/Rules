@@ -60,6 +60,8 @@ python3 .github/scripts/sync_rules.py
 python3 .github/scripts/compile_rules.py
 ```
 
+本轮核心复核日期为 2026-12-26。校验版本见 [sing-box 1.14.11](https://github.com/SagerNet/sing-box/releases/tag/v1.14.11) 和 [Mihomo 1.19.36](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.36)。安装两套核心后，单元测试会额外检查本机首次 TCP 拨号和最终 Mihomo 规则。
+
 Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验证。SRS/MRS 编译与 sing-box 完整配置检查由工作流调用官方内核执行。JavaScript 测试使用模拟响应。
 
 ## 配置生成
@@ -119,7 +121,7 @@ Stash 通用字段的取舍以[官方配置样例](https://stash.wiki/configurat
 
 Stash 基座转换保留可沿用的源内容、注释与排版：境外 QUIC 改为 `PROTOCOL,QUIC` / `no-track`，Provider 健康检查交给策略组的 `interval: 600` / `lazy: true`。主要设置块使用 `#!replace`。
 
-两份 Stash 配置覆写的 MITM 证书由同一 `Sync Config` 工作流同步：`Surge/Profile.conf` 的 `[MITM] ca-p12` → `http.ca`，`ca-passphrase` → `http.ca-passphrase`。`MyStash.stoverride` 从基座继承同一证书，不另维护副本。`http` 按子键合并，保留基础配置及其他覆写中的 MITM 域名、重写和脚本；按官方示例放在通用设置之后、Hosts/DNS/代理与规则之前，内部采用 force-http-engine、ca、ca-passphrase、mitm 的顺序；同时将模板 `[General]` 实际声明的 `force-http-engine-hosts` 同步为 `http.force-http-engine`，域名和端口表达式保持原值并去重，参照 [Stash 强制 HTTP 引擎文档](https://stash.wiki/http-engine/force-http-engine)。只转换模板已有的受支持字段；没写的设置不补入，不转译模块域名或 `h2`、`skip-server-cert-verify`。字段依据 [Stash MITM 文档](https://stash.wiki/http-engine/mitm)，设备仍须安装并信任对应 CA。修改或删除源字段后重新生成，两份产物都会跟随更新；同步日志不输出证书和密码。
+两份 Stash 覆写按子键合并 HTTP 设置。生成器将 Surge 模板的 `force-http-engine-hosts` 去重后写入 `http.force-http-engine`，保留域名和端口表达式，不复制示例证书、口令或模块域名。参见 [Stash 强制 HTTP 引擎文档](https://stash.wiki/http-engine/force-http-engine)。
 
 自有 LAN 的下载地址由 `sync_config.txt` 的 Builtin Mapping 声明。生成器将 Fastly 的 LAN 分支地址固定为对应规则产物最后一次提交的版本，避免 CDN 分支缓存继续返回旧地址段；工作区产物未提交或无法取得 Git 历史时停止生成，不发布旧版本。Sync Rules 成功发布编译产物后会触发 Sync Config，未来上游修改会同步到新的不可变地址。其本地缓存文件名包含 `Surge/RULE-SET/LAN.list` 有效规则的摘要：地址段变化会生成新缓存路径，避免客户端继续载入旧 LAN 规则；仅修改注释或空行不会换版本。Mihomo、JS 和 Stash 继承同一地址与缓存路径。生成配置需要完整提交历史（`fetch-depth: 0`），工作流使用 `filter: blob:none`，历史文件内容按需读取。
 
@@ -153,6 +155,8 @@ Surge RULE-SET 的 `IP-CIDR`、`IP-CIDR6` 在来源导入时自动补齐缺失�
 
 同步按分节比较修改。两端对同一分节给出不同内容时，工作流会列出冲突并停止发布。统一该分节的内容后可再运行。push 或本地指定的 `SYNC_BASE_SHA` 用于辨别修改方向。定时或手动运行遇到上次尚未完成的差异时，先重跑对应的 push 任务，避免遗漏编辑。
 
+通用合集与 Streaming 合集仅在受管分节间合并完全相同的裸 `DOMAIN` 和 `DOMAIN-SUFFIX` 规则。首次出现保留，后续位置用 `// @shared 规则类型 域名` 标明成员归属。反向同步时还原成员规则，首项移除后下一个成员自动接替。手写分节、带选项和注释的规则不参与。
+
 ### Streaming 双向同步
 
 成员文件用以下标记声明是否参与总表、地区表：
@@ -177,12 +181,14 @@ Surge RULE-SET 的 `IP-CIDR`、`IP-CIDR6` 在来源导入时自动补齐缺失�
 | `Quantumult/X/Filter/` | Surge 转换；跳过 QX 不支持的类型 |
 | `Clash/RuleSet/` | Surge 转换或 Clash 段上游；保留各自 behavior |
 | `sing-box/source/` | 转为 sing-box 规则集 JSON |
-| `sing-box/rule-set/*.srs` | 官方 sing-box CLI 编译，版本固定 1.14.10 |
-| `Clash/RuleSet/*.mrs` | 官方 mihomo CLI 编译 domain/ipcidr，版本固定 v1.19.35；classical 不编译为 MRS |
+| `sing-box/rule-set/*.srs` | 官方 sing-box CLI 编译，版本固定 1.14.11 |
+| `Clash/RuleSet/*.mrs` | 官方 mihomo CLI 编译 domain/ipcidr，版本固定 v1.19.36；classical 不编译为 MRS |
+
+Mihomo 的 `PROCESS-NAME` 按名称精确匹配。与 Stash 共用的 YAML 将 OneDrive 和 Spark 的通配进程名转换为明确的程序名，sing-box 保留源规则的路径末段匹配。
 
 仅给 Clash 追加的进程规则在 `sync_rules.txt` 的 `# >> Clash Process` 段维护，每行填写 Surge 源的相对名称、规则类型和进程名，例如 `App,PROCESS-NAME,ExampleApp`。兼容条目也写入 sing-box；进程名中的 `*`、`?` 按路径末段匹配。修改源文件的子目录时，应保留各子集唯一的输出名。
 
-每个上游须至少包含一条符合声明格式的规则。已发布或仍被配置引用的 sing-box 集合若转换为空，任务会停止并保留上一次发布。下架时需同步撤掉配置引用。二进制编译任一失败也会停止发布；对应源码删除后，工作流清理孤立二进制文件。编译器版本、下载地址和 SHA-256 集中维护在 [toolchain.json](toolchain.json)，由 [setup-runtime](../actions/setup-runtime/action.yml) 调用 [install_cores.py](install_cores.py) 校验后安装；升级时一并更新官方校验值。Sync Config 和 Lint 都使用同一安装器执行 `sing-box check`，校验失败不能发布配置。
+每个上游须至少包含一条符合声明格式的规则。已发布或仍被配置引用的 sing-box 集合若转换为空，任务会停止并保留上一次发布。下架时需同步撤掉配置引用。编译前确认 SRS 和 MRS 都有输入，并核对配置及覆写中的自有二进制引用。缺少来源时停止。两类编译均成功后才清理已下架且未引用的二进制文件。编译器版本、下载地址和 SHA-256 集中维护在 [toolchain.json](toolchain.json)，由 [setup-runtime](../actions/setup-runtime/action.yml) 调用 [install_cores.py](install_cores.py) 校验后安装；升级时一并更新官方校验值。Sync Config 和 Lint 都使用同一安装器执行 `sing-box check`，校验失败不能发布配置。
 
 [state/rules_owned.json](state/rules_owned.json) 记录同步器实际管理的规则文件，清理只针对注册产物，包含 CIDR 的 `.txt` 伴生文件；手工文件仅有 `### fork from` 注释不会被认领或删除。
 
@@ -216,6 +222,8 @@ Module 来源支持 Loon `.plugin`、`.lpx` 及可确认的 Loon 脚本语法，
 
 QX 引用的 JS 先由 [qx_compat.py](module_sync/qx_compat.py) 保守检查兼容性：可确认仅使用共享接口和正文返回的脚本直接保留上游地址；涉及 QX 专属接口、echo 或无法确认的写法，才经 [qx_scripts.py](module_sync/qx_scripts.py) 和 [qx_runtime.js](module_sync/qx_runtime.js) 生成本地适配文件。判定不使用 App 名称或域名白名单。原生 Surge 来源继续引用上游脚本，不进入这条转换链。
 
+按 [QX 脚本手册](https://github.com/crossutility/Quantumult-X/blob/3996c86d/mcp-script-manual.md) 从请求 URL 解析 `scheme` 和含查询参数的 `path`。请求脚本返回的相对路径限定在原站点。宿主提供安全数字时暴露数字 `sessionIndex`，回显阶段不提供该字段。
+
 读取 `$request.bodyBytes` / `$response.bodyBytes` 的 QX 正文脚本自动启用 Surge `binary-body-mode`，Stash 对应 `binary-mode`。通用运行时显式读取宿主公开字段，保留非枚举属性及原型 getter；提供原始字节的 `bodyBytes` 与按需解码的 UTF-8 文本 `body`，仅访问字节时不生成文本，兼容同一脚本中的二进制和文本分支；二进制输出规范为 `Uint8Array`，保留切片范围，不修改上游 JS。识别基于宿主 API 访问，不按应用或域名定制。转换默认不输出 `max-size`，由客户端采用自身默认值；显式传入转换接口的正文上限仍可保留，原生 Surge 来源已有的设置不变。
 
 适配文件放在 `Surge/Module/Scripts/`，按输出模块文件名去掉后缀并全部小写，混合来源的模块给 QX 适配文件加 `-qx` 后缀，避免和 Loon 适配文件重名。例如去广告合集同时使用 `blockads.js` 和 `blockads-qx.js`。同一格式的多个来源和执行阶段共用一个适配文件，原脚本正文逐字保留；运行时适配存储、通知、HTTP 请求、状态码和完成回调，不修改应用的净化或加密逻辑。脚本标签采用有效 `#!name` 加连续序号，例如 `哈啰出行去广告_1`、`哈啰出行去广告_2`；可选子项优先使用本行的 `#!name`，其他来源沿用合集标题，序号从 1 开始且不补零。同一原 JS 的请求/响应继续共享上下文命名空间。QX 与 Loon 适配文件共用同一段路由分派（定义在 [qx_scripts.py](module_sync/qx_scripts.py)）：先按脚本标签，再按执行阶段和唯一匹配的 URL 正则，正则开头的 `(?i)` 转为忽略大小写；无法唯一确定时原样放行。上游脚本同步抛出异常时，分派层只记录异常类型并放行一次（`$done({})`），避免请求挂起到脚本超时；脚本已完成后再抛出不会重复完成。
@@ -238,7 +246,7 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 私密 Gist 只需预先创建 `snell.yaml`。三份生成文件均可从零创建。共享节点写入其顶层 `proxies` 和内联 Provider。编辑 Gist 后手动运行工作流即可同步，生成文件中的手动修改会被覆盖。Mihomo 的其他配置来自基座和 overlay，其中 `disabled_by_default` 在静态 YAML 中会移除对应分组和规则。
 
-[gist_sync/mihomo.py](gist_sync/mihomo.py) 复用 Stash 已解析、去重的本地节点，写入 Mihomo 顶层 `proxies`，支持节点及地区组间的 `dialer-proxy` 引用。共享 HTTP Provider 沿用源文件中的选项，`headers` 转为 Mihomo 的 `header`。只有 Mihomo 使用的非 Snell 节点及订阅放在源文件的 `mihomo-only.proxies` 和 `mihomo-only.proxy-providers`，不会写入 Stash 或 sing-box。
+[gist_sync/mihomo.py](gist_sync/mihomo.py) 复用 Stash 已解析、去重的本地节点，写入 Mihomo 顶层 `proxies`，支持节点及地区组间的 `dialer-proxy` 引用。共享 Snell 节点在去重前将 `user-key` 统一为 `userkey`，保留前导零。两个字段冲突时中止。旧版独立 Mihomo 手写区须直接使用 `userkey`。共享 HTTP Provider 沿用源文件中的选项，`headers` 转为 Mihomo 的 `header`。只有 Mihomo 使用的非 Snell 节点及订阅放在源文件的 `mihomo-only.proxies` 和 `mihomo-only.proxy-providers`，不会写入 Stash 或 sing-box。
 
 首次切换时，若原 Mihomo 文件尚无生成标记且源文件没有 `mihomo-only`，发布器提取旧文件中的独立订阅和非 Snell 节点，在 `snell.yaml` 末尾追加该区域（如有），保留原文、注释和锚点。仅保留共享列表中的 Snell 节点，不从旧文件恢复已删除的 Snell。迁移与配置发布使用同一提交。若出现名称冲突、源文件截断或无法安全追加，整批停止。切换后可直接编辑或删除该区域，后续同步不会从带有生成标记的 Mihomo 文件导入节点。
 
@@ -246,7 +254,7 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。 独立配置不展开覆写参数：发布器按参数默认值还原规则，默认关闭的可选分流（Telegram、Speedtest）整组移除。
 
-[gist_sync/singbox.py](gist_sync/singbox.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。`dialer-proxy` 可以引用其他本地 Snell 节点、直连或已生成的策略组（含 Relay）。中转组无可用节点、引用缺失或出现循环时停止发布。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
+[gist_sync/singbox.py](gist_sync/singbox.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。`dialer-proxy` 可以引用其他本地 Snell 节点、直连或已生成的策略组（含 Relay）。显式直连指向仅有 `type` 和 `tag` 的 direct 出站时，省略该 Snell 节点的 `detour`。配置了额外拨号参数的 direct 和中转依赖照常保留。中转组无可用节点、引用缺失或出现循环时停止发布。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
 
 Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成首次迁移后发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，三份配置均停止发布。
 
@@ -258,7 +266,7 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成�
 
 当前节点复用支持顶层节点、内联 Provider，以及具有 URL 的 HTTP Provider（`header` 转为 Stash `headers`，延迟测试由 MyStash 策略组管理）。无法跨设备读取本地 file Provider；尚未支持的 Provider 筛选或覆盖选项会停止发布，避免静默漏掉节点。Stash 的 `stash.yaml` 是派生产物，请在 `snell.yaml` 维护节点。
 
-发布前检查常用协议的节点必填项，并使用固定版本的 Mihomo 校验本地节点、内联订阅及策略组依赖。离线校验用临时节点代替远程和文件订阅，不拉取外部订阅，不输出内核日志。Stash 单独校验节点和分组依赖。sing-box 的最终 JSON 通过标准输入交给固定版本的 `sing-box check -c stdin` 检查，内核仅接收 PATH 和临时 HOME。任一检查失败时，三份配置均不发布。
+发布前检查常用协议的节点必填项，并使用固定版本的 Mihomo 校验本地节点、内联订阅、策略组和最终规则。离线校验使用临时节点、同类型内联规则和合成的 CN、ASN 数据替代外部资源。它检查规则语法与引用，未验证远程内容或实际分流。校验期间不访问订阅或输出内核日志。Stash 单独校验节点和分组依赖。sing-box 的最终 JSON 通过标准输入交给固定版本的 `sing-box check -c stdin` 检查，内核仅接收 PATH 和临时 HOME。任一检查失败时，三份配置均不发布。
 
 ## 下载、验证与发布
 

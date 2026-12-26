@@ -59,6 +59,19 @@ class StreamingRecoveryTests(unittest.TestCase):
         with self.event(base), contextlib.redirect_stdout(io.StringIO()):
             self.r.sync_streaming()
 
+    def test_shared_rule_in_multiple_streaming_members_remains_reversible(self):
+        self.replace('Beta', 'DOMAIN,beta.example', 'DOMAIN,alpha.example\nDOMAIN,beta.example')
+        self.commit('Beta also needs alpha')
+        self.run_sync(self.baseline)
+        self.assertEqual(self.path('Streaming').read_text().count('DOMAIN,alpha.example'), 1)
+        self.assertIn('DOMAIN,alpha.example', self.path('Streaming_US').read_text())
+        base = self.commit('regenerate shared domains')
+        self.replace('Streaming', 'DOMAIN,beta.example', 'DOMAIN,new.example')
+        self.commit('edit second section')
+        self.run_sync(base)
+        self.assertIn('DOMAIN,alpha.example\nDOMAIN,new.example', self.path('Beta').read_text())
+        self.assertNotIn('@shared', self.path('Beta').read_text())
+
     def fail_original_run(self, aggregate):
         old, new = ('alpha.example', 'pending.example') if aggregate == 'Streaming' else ('beta.example', 'pending.example')
         self.replace(aggregate, old, new)

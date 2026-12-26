@@ -22,6 +22,12 @@ Surge 示例通过 `#!include` 引用主配置，订阅可独立保存。启用 
 
 Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 6.10 或更新版本。QUIC 遵循节点的 `block-quic` 设置；新内核的 `auto` 支持自适应回落 TCP，DIRECT 不拦截。Loon、Surfboard 须使用对应配置。
 
+Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval` 和 `tolerance`，优先使用 FilterMap 中的覆盖值。仅当 Surge 首条规则为 TCP 22 直连时同步到 Loon 本地规则，需要支持 [逻辑规则](https://nsloon.app/docs/Rule/logic_rule) 的 Loon 3.1.7+。
+
+### Surfboard 的地区组和节点
+
+地区组通过 [include-other-group](https://getsurfboard.com/docs/profile-format/proxygroup/auto/) 导入 Server 的节点，按名称筛选后在组内测速。使用 Snell v5/v6 需要 [Mobile 2.38.0+](https://github.com/getsurfboard/surfboard/releases/tag/mobile-2.38.0)。在外部节点源中显式指定版本，v6 的 PSK 为 12–255 字节，`mode` 与服务端一致，不设置 `obfs`。v6 默认启用 UDP 中继。
+
 ### Surfboard 的 DNS 和分段更新
 
 模板沿用原有两条 DoH 地址，使用 [Surfboard Mobile 2.36.0+ 的加密 DNS 设置](https://github.com/getsurfboard/manual/blob/main/docs/profile-format/general/encrypted_dns_server.md)。加密 DNS 走直连。旧客户端若只支持 `doh-server`，请在本地副本中改回该字段并只使用 HTTPS 地址。

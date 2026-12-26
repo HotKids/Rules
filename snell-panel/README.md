@@ -25,11 +25,16 @@ cd snell-panel
 
 1. 点击 **Add node**，填写名称，选择 Snell 版本或 SS2022 加密方式；IP、端口可预填。
 2. 点击节点的 **Provision**，在对应 Linux 服务器上以 root 身份执行安装命令。服务器需使用 systemd，并可访问面板及软件下载地址。
-3. 节点显示 **active** 后，点击 **Subscription**，选择 Surge、Shadowrocket 或 Mihomo 格式，将订阅链接导入客户端。
+3. 节点显示 **active** 后，点击 **Subscription**，选择客户端格式并复制链接。
 
 Snell V6 默认构建为 `v6.0.0`。可在 Worker 配置中设置 `SNELL_V6_VERSION` 指定其他构建。面板会在新生成的安装和升级命令中使用该版本，已有节点需在服务器上执行升级操作。
 
-订阅仅包含已启用且安装成功的节点，支持名称筛选、旗帜显示及 Surge `underlying-proxy` 设置。Mihomo 和 Mihomo Provider 订阅跳过 Snell V6，sing-box 订阅仅输出 SS2022。响应头 `X-Subscription-Incompatible` 显示跳过的节点数。若所选节点全部不兼容，接口返回 HTTP 422。
+订阅仅包含已启用且安装成功的节点，支持名称筛选、旗帜显示及 Surge `underlying-proxy` 设置。
+
+- Mihomo 和 Mihomo Provider 输出 YAML `proxies` 列表，保留 Snell V5、V6 和 SS2022。Snell V6 需要 [Mihomo 1.19.34](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.34) 或更高版本。
+- sing-box 输出 JSON `outbounds`，需合入现有配置。使用 [sing-box 1.14+ 的 Snell 出站](https://sing-box.sagernet.org/configuration/outbound/snell/)，V6 保持原版本，面板安装的普通 V5 按 V4 导出，不支持 V5 QUIC。SS2022 仍使用 `shadowsocks` 出站。
+
+Snell V6 的 PSK 必须为 12–255 个 UTF-8 字节。面板在注册时校验，以上三种格式在导出时也会跳过版本不兼容或 V6 密钥长度不合规的旧记录。响应头 `X-Subscription-Incompatible` 显示跳过的节点数。若所选节点全部不兼容，接口返回 HTTP 422。
 
 节点菜单提供改名、隐藏、中转记录及 Snell V5 升级 V6 命令。安装与升级命令均需在服务器执行，中转端口转发需另行配置。
 

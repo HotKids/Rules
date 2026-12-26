@@ -66,7 +66,17 @@ def _gen_surfboard_general(lines: list[str]) -> str:
     return "\n".join(out)
 
 
-_SURFBOARD_SKIP_PARAMS = {"icon-url", "evaluate-before-use", "no-alert", "include-other-group"}
+_SURFBOARD_SKIP_PARAMS = {"icon-url", "evaluate-before-use", "no-alert"}
+
+
+def _surfboard_filter(pattern: str) -> str:
+    """兼容手册的全名匹配和 2.22.5 起的部分匹配，保留 Surge 的子串语义。"""
+    quote = pattern[:1] if pattern[:1] in ('"', "'") and pattern.endswith(pattern[:1]) else ""
+    if quote:
+        pattern = pattern[1:-1]
+    flags = re.match(r"^\(\?[imsx]+\)", pattern)
+    prefix = flags.group() if flags else ""
+    return f"{quote}{prefix}.*(?:{pattern[len(prefix):]}).*{quote}"
 
 
 def _gen_surfboard_proxy_groups(
@@ -78,8 +88,8 @@ def _gen_surfboard_proxy_groups(
 ) -> str:
     """生成 Surfboard [Proxy Group] 段落，将 smart 类型转换为 url-test。
 
-    alt_groups: 从 Surge // 注释行解析的备选组定义，用于替换 include-all-proxies 等 Surfboard
-    不支持的形式（如 🇺🇳 Server 用 policy-path 替代）。icon-url 在所有组中被剥离。
+    alt_groups: 从 Surge // 注释行解析订阅入口（如 🇺🇳 Server 的 policy-path）。
+    地区组用 include-other-group 导入其节点，再按节点名筛选。
     """
     out: list[str] = ["[Proxy Group]"]
     inject_names: set[str] = pg_inject["names"] if pg_inject else set()
@@ -134,11 +144,7 @@ def _gen_surfboard_proxy_groups(
             continue
 
         gtype = "url-test" if g["type"] == "smart" else g["type"]
-        members = list(g["proxies"])
-        # Surfboard 无 include-other-group，用目标组保留节点入口。
-        if (other := g["params"].get("include-other-group", "")) and other not in members:
-            members.append(other)
-        tokens = [gtype] + members
+        tokens = [gtype, *g["proxies"]]
         params = dict(g["params"])
         # smart → url-test 降级时显式补 Surge 系默认容差，避免依赖 Surfboard 的隐式默认
         if g["type"] == "smart":
@@ -148,6 +154,12 @@ def _gen_surfboard_proxy_groups(
                 continue
             if k in {"url", "test-url"}:
                 v = _surfboard_test_url(v)
+            elif k == "include-other-group":
+                v = '"' + v.strip('"') + '"'
+            elif k == "policy-regex-filter":
+                v = _surfboard_filter(v)
+            elif k in {"hidden", "include-all-proxies"}:
+                v = {"1": "true", "0": "false"}.get(v, v)
             tokens.append(f"{k}={v}")
 
         out.extend(ph.flush())

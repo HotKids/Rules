@@ -6,6 +6,27 @@ import re
 _HEADING = re.compile(r"^(# (?:> )?)([^># \t\r\n][^\r\n]*)", re.M)
 
 
+# Keep membership reversible when the same domain belongs to two services.
+# Only plain, identical rules are collapsed. Flags, comments and other rule
+# types may carry distinct semantics and are left alone.
+SHARED_DOMAIN = re.compile(r"^// @shared (DOMAIN(?:-SUFFIX)?) ([^\s,]+)(?=\r?$)", re.M)
+_PLAIN_DOMAIN = re.compile(r"^(DOMAIN(?:-SUFFIX)?),([^\s,]+)(?=\r?$)", re.M)
+
+
+def expand_shared(text):
+    return SHARED_DOMAIN.sub(r"\1,\2", text) if "// @shared " in text else text
+
+
+def deduplicate_domains(text, seen):
+    def replace(match):
+        if match[0] in seen:
+            return f"// @shared {match[1]} {match[2]}"
+        seen.add(match[0])
+        return match[0]
+
+    return _PLAIN_DOMAIN.sub(replace, expand_shared(text))
+
+
 def _logical_body(lines):
     """Outer blank lines separate sections and belong to the containing file."""
     start, end = 0, len(lines)
@@ -156,7 +177,7 @@ class MixedSections:
                 seen_heading = True
                 if match[2].strip() == title:
                     continue
-            visible.append((index, _forward_line(line, self.heading)))
+            visible.append((index, _forward_line(expand_shared(line), self.heading)))
         return visible
 
     def _body(self, path, text):
@@ -174,20 +195,21 @@ class MixedSections:
         result = dict.fromkeys(self.sources)
         for title, i in positions.items():
             result[self.members[title]] = _logical_body(
-                [s for s in parts[i + 1].splitlines() if not self.is_tag(s)])
+                [s for s in expand_shared(parts[i + 1]).splitlines() if not self.is_tag(s)])
         return result
 
     def render(self):
         prefix, parts, positions = self._parts(self.original)
         bodies = {title: self.member_body(path).replace("\n", self.newline)
                   for title, path in self.members.items()}
+        seen = set()
         for title, i in positions.items():
             old = parts[i + 1]
             own_tags = [line for line in old.splitlines() if self.is_tag(line)]
             separator = re.search(r"(?:^[ \t]*\r?\n)*\Z", old, flags=re.M)[0]
             if not parts[i].endswith("\n"):
                 parts[i] += self.newline
-            parts[i + 1] = self.newline.join([*own_tags, bodies[title]]) + self.newline + separator
+            parts[i + 1] = self.newline.join([*own_tags, deduplicate_domains(bodies[title], seen)]) + self.newline + separator
 
         result = prefix + "".join(parts)
         for title in sorted(bodies.keys() - positions.keys()):
@@ -195,7 +217,7 @@ class MixedSections:
                 result += self.newline
             if result and not result.endswith(self.newline * 2):
                 result += self.newline
-            result += self.heading + title + self.newline + bodies[title] + self.newline
+            result += self.heading + title + self.newline + deduplicate_domains(bodies[title], seen) + self.newline
         return result
 
     def restore(self, path, body, original=None):

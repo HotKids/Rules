@@ -127,12 +127,14 @@ class ASNTests(unittest.TestCase):
 
     def test_failed_incomplete_or_inconsistent_queries_reuse_previous_data(self):
         self.path.write_text('{"5111":["80.47.95.0/24"]}')
-        for failure in (routes.DownloadError("fixture", "timeout"), {},
+        for attempt, failure in enumerate((routes.DownloadError("fixture", "timeout"), {},
                         dict(self.status, query_time="old"),
-                        dict(self.status, more_specifics=self.status["more_specifics"] * 17)):
+                        dict(self.status, more_specifics=self.status["more_specifics"] * 17)), 1):
             snapshot = routes.ASNPrefixes(self.path)
-            with patch.object(routes, "_query", side_effect=[self.announced, failure]):
+            with patch.object(routes, "_query", side_effect=[self.announced, failure]), patch("builtins.print") as log:
                 self.assertEqual(snapshot("5111"), ["80.47.95.0/24"])
+                warnings = [str(call) for call in log.call_args_list if "::warning:: AS5111" in str(call)]
+                self.assertEqual(len(warnings), int(attempt >= 3))
             snapshot.save()
         with patch.object(routes, "_query", return_value={}):
             with self.assertRaisesRegex(ValueError, "no verified snapshot"):

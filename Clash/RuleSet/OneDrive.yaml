@@ -1,6 +1,7 @@
 payload:
   # > OneDrive
-  - PROCESS-NAME,OneDrive*
+  - PROCESS-NAME,OneDrive
+  - PROCESS-NAME,OneDrive.exe
   - DOMAIN-SUFFIX,1drv.com
   - DOMAIN-SUFFIX,onedrive.com
   - DOMAIN-SUFFIX,storage.live.com

@@ -2,16 +2,16 @@
   "platform": "linux-amd64",
   "tools": {
     "sing-box": {
-      "version": "1.14.10",
-      "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.10/sing-box-1.14.10-linux-amd64.tar.gz",
-      "sha256": "735c69efe07748af75f29ab5cb6c75b233980cc8591cb8439b037e2d1d1d00ef",
+      "version": "1.14.11",
+      "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-linux-amd64.tar.gz",
+      "sha256": "4ee312005becc6cdb9315508f42238d2908eac62cde895d2000aa278ec7feeec",
       "format": "tar.gz",
-      "member": "sing-box-1.14.10-linux-amd64/sing-box"
+      "member": "sing-box-1.14.11-linux-amd64/sing-box"
     },
     "mihomo": {
-      "version": "1.19.35",
-      "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-linux-amd64-v1.19.35.gz",
-      "sha256": "1230ba33f77f9da3a79583a4ebaacf12c4fb61884a4e9f178e96ced3f685f72a",
+      "version": "1.19.36",
+      "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-amd64-v1.19.36.gz",
+      "sha256": "05b3d60ccfd828ce62f5b70e1e24f15b8e4cda312e4795d82775ed3ce0c0ffcf",
       "format": "gz"
     }
   }

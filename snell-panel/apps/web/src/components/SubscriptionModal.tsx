@@ -73,18 +73,18 @@ export function SubscriptionModal({
                   </Select.Trigger>
                   <Select.Popover>
                     <ListBox>
-                      <ListBox.Item id="surge" textValue="Surge">
-                        Surge
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                      <ListBox.Item id="shadowrocket" textValue="Shadowrocket">
-                        Shadowrocket
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                      <ListBox.Item id="mihomo" textValue="Mihomo">
-                        Mihomo
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
+                      {([
+                        ["surge", "Surge"],
+                        ["shadowrocket", "Shadowrocket"],
+                        ["mihomo", "Mihomo"],
+                        ["mihomo-provider", "Mihomo Provider"],
+                        ["sing-box", "sing-box"],
+                      ] as const).map(([id, label]) => (
+                        <ListBox.Item key={id} id={id} textValue={label}>
+                          {label}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
                     </ListBox>
                   </Select.Popover>
                 </Select>
@@ -116,8 +116,11 @@ export function SubscriptionModal({
                   <Label>Filter (name contains)</Label>
                   <Input placeholder="optional" />
                 </TextField>
-                {format === "mihomo" && (
-                  <p className="text-sm">Mihomo 订阅会跳过 Snell v6 节点，仅保留 Snell v5 和 SS2022。</p>
+                {(format === "mihomo" || format === "mihomo-provider") && (
+                  <p className="text-sm">导出 YAML 节点列表。Snell v6 需要 Mihomo 1.19.34 或更高版本。</p>
+                )}
+                {format === "sing-box" && (
+                  <p className="text-sm">仅导出 JSON outbounds，需合入现有配置。Snell 需要 sing-box 1.14+，普通 v5 按 v4 导出，v6 保持原版本。</p>
                 )}
                 {format === "surge" && (
                   <TextField value={via} onChange={setVia}>

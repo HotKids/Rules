@@ -1,5 +1,6 @@
 import {
   DEFAULT_SS2022_METHOD,
+  isValidSnellV6Psk,
   type NodeProtocol,
   type SS2022Method,
   type SubscriptionFormat,
@@ -30,9 +31,7 @@ export function subscriptionResult(nodes: NodeRow[], opts: SubscriptionOptions) 
     // Skip disabled nodes and nodes not yet registered (no ip/port/psk).
     if (!n.enabled) continue;
     if (!n.ip || !n.port || !n.psk) continue;
-    // Never label a v6 server as v5. The pinned sing-box has no Snell outbound.
-    if (nodeProtocol(n) === "snell" && (o.format === "sing-box" ||
-        ((o.format === "mihomo" || o.format === "mihomo-provider") && n.version === "6"))) {
+    if (nodeProtocol(n) === "snell" && !supportsSnell(n.version, n.psk, o.format)) {
       incompatible++;
       continue;
     }
@@ -46,6 +45,14 @@ export function subscriptionResult(nodes: NodeRow[], opts: SubscriptionOptions) 
     body = JSON.stringify({ outbounds: lines.map((line) => JSON.parse(line)) }, null, 2);
   }
   return { body, incompatible, count: lines.length };
+}
+
+function supportsSnell(version: string, psk: string, format: SubscriptionFormat): boolean {
+  if (format !== "mihomo" && format !== "mihomo-provider" && format !== "sing-box") return true;
+  // Legacy imports can predate the panel's v5/v6 provisioning and registration checks.
+  if (version === "6") return isValidSnellV6Psk(psk);
+  if (version === "4" || version === "5") return true;
+  return format !== "sing-box" && ["1", "2", "3"].includes(version);
 }
 
 function composeNodeName(n: NodeRow, opts: SubscriptionOptions): string {
@@ -142,11 +149,20 @@ function formatMihomo(n: NodeRow, name: string, via?: string): string {
 }
 
 function formatSingBox(n: NodeRow, name: string): string {
+  const endpoint = { tag: name, server: n.ip, server_port: n.port };
+  if (nodeProtocol(n) === "snell") {
+    return JSON.stringify({
+      type: "snell",
+      ...endpoint,
+      // The panel provisions ordinary v5 (no QUIC), which uses the v4 wire protocol.
+      version: n.version === "6" ? 6 : 4,
+      psk: n.psk,
+      ...(n.tfo ? { tcp_fast_open: true } : {}),
+    });
+  }
   return JSON.stringify({
     type: "shadowsocks",
-    tag: name,
-    server: n.ip,
-    server_port: n.port,
+    ...endpoint,
     method: ss2022Method(n),
     password: n.psk,
   });

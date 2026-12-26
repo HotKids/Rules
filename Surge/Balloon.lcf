@@ -1,5 +1,5 @@
 # Loon
-# Date: 2026-12-26 15:33:40
+# Date: 2026-12-26 16:02:52
 # Author: @HotKids
 
 [General]
@@ -95,19 +95,15 @@ FilterUS = NameRegex, FilterKey = "^(?=.*(?i)(?:🇺🇸|美国|United States|\b
 # Nodes
 🇺🇳 Server = select,FilterUN,img-url = https://raw.githubusercontent.com/HotKids/Rules/master/Quantumult/X/Images/Color/Club.png
 # Area
-🇭🇰 Hong Kong = url-test,FilterHK,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Hong_Kong.png
-🇨🇳 Taiwan = url-test,FilterTW,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Taiwan.png
-🇸🇬 Singapore = url-test,FilterSG,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Singapore.png
-🇯🇵 Japan = url-test,FilterJP,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Japan.png
-🇺🇸 America = url-test,FilterUS,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/United_States.png
+🇭🇰 Hong Kong = url-test,FilterHK,interval=600,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Hong_Kong.png
+🇨🇳 Taiwan = url-test,FilterTW,interval=600,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Taiwan.png
+🇸🇬 Singapore = url-test,FilterSG,interval=600,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Singapore.png
+🇯🇵 Japan = url-test,FilterJP,interval=600,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Japan.png
+🇺🇸 America = url-test,FilterUS,interval=600,img-url = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/United_States.png
 
 [Rule]
-# Local Rule
-# Type:DOMAIN-SUFFIX,DOMAIN,DOMAIN-KEYWORD,USER-AGENT,URL-REGEX,IP-CIDR
-# Strategy:DIRECT,Proxy,REJECT
-# Options:no-resolve(no-resolve(only for cidr))
-# 请勿在此添加GEOIP,cn,DIRECT
-# 请勿修改CN REGION规则的排序甚至删除
+# 标准 SSH 端口
+AND,((DEST-PORT,22),(PROTOCOL,TCP)),🔘 DIRECT
 # Final
 FINAL,🔰 Proxy
 

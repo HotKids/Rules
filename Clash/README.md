@@ -20,7 +20,7 @@
 
 通过脚本顶部 `ruleOptionsEnable` 调整分流类别。远程更新会覆盖文件，定制脚本应另存副本。
 
-完整配置默认使用 [MIPS TUN 网络栈](https://wiki.metacubex.one/config/inbound/tun/#stack)，需 mihomo 1.19.31 或更新版本，使用 Snell v6 节点建议升级至已验证的 1.19.35 或更新版本。TUN 还需系统支持及相应权限。
+完整配置默认使用 [MIPS TUN 网络栈](https://wiki.metacubex.one/config/inbound/tun/#stack)，需 mihomo 1.19.31 或更新版本，使用 Snell v6 节点建议升级至已验证的 1.19.36 或更新版本。TUN 还需系统支持及相应权限。
 
 ## Stash：叠加到已有配置
 

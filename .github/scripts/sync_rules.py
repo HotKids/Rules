@@ -29,7 +29,7 @@ from module_sync.convert import (
 from module_sync.loon_convert import prepare_loon_modules
 from module_sync.qx_scripts import prepare_qx_modules
 from rule_sync.mixed_history import read_mixed_history
-from rule_sync.mixed_sections import MixedSections
+from rule_sync.mixed_sections import MixedSections, SHARED_DOMAIN, deduplicate_domains, expand_shared
 from rule_sync.singbox_asn import ASNPrefixes
 
 # ─── 目录配置 ─────────────────────────────────────────────────────────
@@ -227,7 +227,7 @@ def _streaming_blocks(text: str):
 
 
 def parse_sections(text: str) -> dict[str, list[str]]:
-    return {name: body.rstrip().splitlines() for name, body in _streaming_blocks(text) if name}
+    return {name: body.rstrip().splitlines() for name, body in _streaming_blocks(expand_shared(text)) if name}
 
 
 def read_standalone(stem: str) -> str | None:
@@ -545,18 +545,19 @@ def _rebuild_streaming(path, stems, previous_headings):
     if all(name in previous_headings or name in sections for name, _ in blocks):
         # Keep the usual sorted rebuild for aggregates that contain only members.
         blocks = []
+    seen = set()
     parts = []
     for name, block in blocks:
         if name in sections:
             trailing_lfs = len(block) - len(block.rstrip("\n"))
-            parts.append(sections.pop(name) + "\n" * trailing_lfs)
+            parts.append(deduplicate_domains(sections.pop(name), seen) + "\n" * trailing_lfs)
         elif name not in previous_headings:
             parts.append(block)
     result = "".join(parts)
     if sections:
         if result:
             result += "\n" * max(0, 2 - (len(result) - len(result.rstrip("\n"))))
-        result += "\n\n".join(sections.values()) + "\n"
+        result += "\n\n".join(deduplicate_domains(body, seen) for body in sections.values()) + "\n"
     if write_if_changed(path, result):
         print(f"  ✓ 独立子项 → {path.name}")
 
@@ -1117,9 +1118,27 @@ def _singbox_output(name, body, domainset, referenced, source_lines=(), *, asn=N
     return {}
 
 
+# Stash and Mihomo consume the same classical YAML. Use exact app names
+# there and keep the original basename globs for sing-box's path regexes.
+_CLASH_PROCESS_NAMES = {
+    "OneDrive*": ("OneDrive", "OneDrive.exe"),
+    "*spark": ("Spark", "Spark.exe"),
+}
+
+
+def _clash_process_names(body):
+    def replace(match):
+        names = _CLASH_PROCESS_NAMES.get(match[1])
+        if not names:
+            return match[0]
+        return "\n".join(f"  - PROCESS-NAME,{name}" for name in names)
+
+    return re.sub(r"^  - PROCESS-NAME,([^,\s]+)$", replace, body, flags=re.M)
+
+
 def _render_rule_file(source, rules, referenced, asn):
     text = source.read_text(encoding="utf-8")
-    lines = text.splitlines()
+    lines = [line for line in text.splitlines() if not SHARED_DOMAIN.fullmatch(line)]
     stem = source.stem
     name = source.relative_to(SURGE_DIR).with_suffix("").as_posix()
     domainset = any(entry["name"] == name for entry in rules["surge_domainset"])
@@ -1133,7 +1152,7 @@ def _render_rule_file(source, rules, referenced, asn):
     if manual:
         existing = set(_iter_clash_payload_rules(body))
         body += "".join(f"  - {rule}\n" for rule in manual if rule not in existing)
-    outputs[CLASH_DIR / f"{stem}.yaml"] = body
+    outputs[CLASH_DIR / f"{stem}.yaml"] = _clash_process_names(body)
     companion = CLASH_CIDR_COMPANION.get(stem)
     if companion and not domainset and (cidrs := convert_ipcidr_to_clash(text)):
         outputs[CLASH_DIR / companion] = cidrs

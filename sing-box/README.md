@@ -4,7 +4,7 @@
 
 ## 使用完整配置
 
-使用支持 [Snell 出站](https://sing-box.sagernet.org/configuration/outbound/snell/) 的 sing-box 1.14+ 客户端（本仓库验证版本为 1.14.10），下载并调整 [config.json](https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/config.json) 后导入。
+使用支持 [Snell 出站](https://sing-box.sagernet.org/configuration/outbound/snell/) 的 sing-box 1.14+ 客户端（本仓库验证版本为 1.14.11），下载并调整 [config.json](https://raw.githubusercontent.com/HotKids/Rules/master/sing-box/config.json) 后导入。
 
 使用要求：
 

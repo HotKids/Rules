@@ -154,6 +154,19 @@ class RulesOwnershipTests(unittest.TestCase):
         self.assertFalse((self.generator.SURGE_DIR / 'one/Same.list').exists())
         self.assertIn('after.invalid', (self.generator.SINGBOX_DIR / 'Same.json').read_text())
 
+    def test_shared_clash_yaml_uses_exact_process_names_without_narrowing_singbox(self):
+        source = self.generator.SURGE_DIR / 'Apps.list'
+        source.write_text('PROCESS-NAME,OneDrive*\nPROCESS-NAME,*spark\nPROCESS-NAME,com.readdle.spark\n')
+        self.quiet(self.generator.convert_all, self.rules)
+        clash = (self.generator.CLASH_DIR / 'Apps.yaml').read_text()
+        self.assertEqual(clash.splitlines()[1:], [
+            '  - PROCESS-NAME,' + name
+            for name in ['OneDrive', 'OneDrive.exe', 'Spark', 'Spark.exe', 'com.readdle.spark']])
+        data = json.loads((self.generator.SINGBOX_DIR / 'Apps.json').read_text())
+        fields = {key: values for rule in data['rules'] for key, values in rule.items()}
+        self.assertEqual(fields['process_name'], ['com.readdle.spark'])
+        self.assertEqual(len(fields['process_path_regex']), 2)
+
     def test_process_globs_match_only_the_basename_on_both_path_styles(self):
         import re
         text = 'payload:\n  - PROCESS-NAME,OneDrive*\n  - PROCESS-NAME,*spark\n  - PROCESS-NAME,a?.exe\n  - PROCESS-NAME,exact\n'

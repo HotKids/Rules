@@ -7,7 +7,8 @@ payload:
   # DEST-PORT,465
   # SMTP Submission (STARTTLS)
   # DEST-PORT,587
-  - PROCESS-NAME,*spark
+  - PROCESS-NAME,Spark
+  - PROCESS-NAME,Spark.exe
   - PROCESS-NAME,com.readdle.spark
   - DOMAIN-SUFFIX,gmail.com
   - DOMAIN-SUFFIX,googlemail.com
