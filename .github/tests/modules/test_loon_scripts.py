@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import support  # Add the scripts directory to the import path.
 from module_sync import loon_scripts as loon
-from module_sync.convert import parse_module, _options
+from module_sync.convert import merge_modules, parse_module, _options
 
 
 def converted(url='https://example.invalid/source.js', script_type='http-response', engine=''):
@@ -143,6 +143,41 @@ process.stdout.write(JSON.stringify({results, calls: context.calls, logs}));
                              input=json.dumps({'content': content, 'context': context}),
                              text=True, capture_output=True, check=True, timeout=10)
         return json.loads(run.stdout)
+
+    def test_object_switches_and_request_body_guard_are_opt_in(self):
+        flags = {'app': '商店:example', 'switch-query': 'object', 'request-body-path': '/search/list'}
+        entry = dict(self.entries[0], overrides=flags)
+        source = converted().replace('#!name=Demo', '#!name=Demo\n#!arguments=one:true,two:true').replace(
+            'argument="x=1&y=2",script-path=https://example.invalid/source.js',
+            'script-path=https://example.invalid/source.js,argument=one="{{{one}}}"&two="{{{two}}}"')
+        # Even a plain body-only completion needs an adapter for these options.
+        js = '$done({body: JSON.stringify($argument)});'
+        plan = self.prepare(js, entries=[entry], native={self.url: source})
+        script = plan.scripts['Surge/Module/Scripts/demo.js']
+        meta, sections, _ = merge_modules([(self.url, plan.sources[self.url], flags)])
+        self.assertNotIn('request-body-path', meta)
+        self.assertNotIn('switch-query', meta)
+        self.assertIn('argument="one={{{商店-one}}}&two={{{商店-two}}}"', sections['Script'][1])
+        context = {'$request': {'url': 'https://example.invalid/native'}, '$response': {}}
+        for one in ('true', 'false'):
+            for two in ('true', 'false'):
+                context['$argument'] = f'one={one}&two={two}'
+                result = self.run_bundle(script, context)['results'][0]
+                self.assertEqual(json.loads(result['body']), {'one': one == 'true', 'two': two == 'true'})
+        context['$request']['url'] += '/search/list'
+        self.assertEqual(self.run_bundle(script, context)['results'], [{}])
+        context['$request']['body'] = '{"keyword":"test"}'
+        self.assertEqual(self.run_bundle(script, context)['results'], [result])
+        self.assertFalse(self.prepare(js).scripts)
+
+    def test_argument_and_body_adapters_reject_missing_inputs(self):
+        for flags, text in [
+            ({'switch-query': 'object'}, converted().replace('argument="x=1&y=2",', '')),
+            ({'request-body-path': 'bad'}, converted()),
+            ({'request-body-path': '/search/list'}, converted(script_type='http-request')),
+        ]:
+            with self.subTest(flags=flags), self.assertRaises(ValueError):
+                self.prepare(entries=[dict(self.entries[0], overrides=flags)], native={self.url: text})
 
     def dispatch_plan(self, first, second):
         other = 'https://example.invalid/other.js'

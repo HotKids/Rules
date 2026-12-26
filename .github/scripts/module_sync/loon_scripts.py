@@ -1,8 +1,7 @@
 """Prepare Loon script adapters without changing native request/body objects.
 
-Configuration conversion is supplied by the caller. Only completion contracts
-are adapted here; upstream JavaScript is retained verbatim and never executed
-during synchronization.
+Configuration conversion is supplied by the caller. Adapt completion contracts
+and opt-in switch arguments without editing or running upstream JavaScript.
 """
 from __future__ import annotations
 
@@ -229,10 +228,10 @@ def _rewrite_source(text, routes, direct, webview, bundle_url):
 
 def _bundle_script(routes, bodies, runtime):
     urls = list(dict.fromkeys(route["url"] for route in routes))
-    sources = ["function ($done) {\nreturn (function () {\n// BEGIN UPSTREAM SOURCE\n" + bodies[url]
+    sources = ["function ($done, $argument) {\nreturn (function () {\n// BEGIN UPSTREAM SOURCE\n" + bodies[url]
                + "\n// END UPSTREAM SOURCE\n}).call(this);\n}" for url in urls]
-    table = [{"name": route["name"], "type": route["type"], "pattern": route.get("pattern"),
-              "mode": route["mode"], "source": urls.index(route["url"])} for route in routes]
+    table = [{**{key: value for key, value in route.items() if key != "url"},
+              "source": urls.index(route["url"])} for route in routes]
     return (GENERATED_HEADER + "\n(function (native) {\n" + runtime.rstrip() + "\n"
             + "const sources = [\n" + ",\n".join(sources) + "\n];\n"
             + "const routes = " + json.dumps(table, ensure_ascii=False) + ";\n"
@@ -240,7 +239,13 @@ def _bundle_script(routes, bodies, runtime):
             + """let done;
 try {
   done = createLoonDone(native.done, route.mode);
-  return sources[route.source].call(this, done);
+  // Some response handlers distinguish search results from recommendations
+  // by inspecting the request body, which Surge may not provide.
+  const request = native.request;
+  if (route.requestBodyPath && request && request.url.includes(route.requestBodyPath) &&
+      (typeof request.body !== 'string' || !request.body.trim())) return done({});
+  const argument = typeof $argument === 'undefined' ? undefined : $argument;
+  return sources[route.source].call(this, done, route.switchObject ? loonSwitches(argument) : argument);
 } catch (error) {
   // A synchronous failure would leave the request waiting for the script
   // timeout. Pass it through once; done() ignores an already completed script.
@@ -325,7 +330,7 @@ def prepare_loon_scripts(entries, original_prefetched, converted_prefetched, roo
         for entry in entries:
             for target in module_targets(entry["name"]):
                 groups.setdefault(target, []).append(entry)
-    plans, references = {}, []
+    plans, references, forced_adapters = {}, [], set()
     for target, members in groups.items():
         if not any(entry["url"] in loon for entry in members):
             continue
@@ -355,6 +360,11 @@ def prepare_loon_scripts(entries, original_prefetched, converted_prefetched, roo
                                      if "=" in line and not line.lstrip().startswith(("#", "//")))
                 continue
             _, sections = parse_module(native[url])
+            overrides = entry.get("overrides", {})
+            switch_object = overrides.get("switch-query") == "object"
+            body_path = overrides.get("request-body-path")
+            if body_path is not None and not re.fullmatch(r"/[\w./-]+", body_path):
+                raise ValueError("Expected a request body path starting with /")
             current = []
             for line in sections.get("Script", []):
                 if not line.strip() or line.lstrip().startswith(("#", "//")):
@@ -375,9 +385,19 @@ def prepare_loon_scripts(entries, original_prefetched, converted_prefetched, roo
                     mode += "-body"
                 route = {"name": None, "type": script_type,
                          "pattern": options.get("pattern"), "mode": mode, "url": script_url}
+                if switch_object and options.get("argument"):
+                    route["switchObject"] = True
+                if body_path and script_type == "http-response":
+                    route["requestBodyPath"] = body_path
+                if "switchObject" in route or "requestBodyPath" in route:
+                    forced_adapters.add(script_url)
                 routes.append(route)
                 current.append(route)
                 references.append(script_url)
+            if switch_object and not any("switchObject" in route for route in current):
+                raise ValueError("Loon switch object requires script arguments")
+            if body_path and not any("requestBodyPath" in route for route in current):
+                raise ValueError("Loon request body path requires a response script")
             source_routes[url] = current
         # Number within each source; its lone script needs no suffix. Title
         # labels keep their counter so existing single-source modules are stable.
@@ -401,7 +421,7 @@ def prepare_loon_scripts(entries, original_prefetched, converted_prefetched, roo
             _validate_script("(function () {\n" + body + "\n});\n", identifier)
             if _script_features(body, identifier):
                 webview.add(url)
-            if needs_no_adapter(body):
+            if url not in forced_adapters and needs_no_adapter(body):
                 direct.add(url)
     converted, scripts, identities = {}, {}, {}
     runtime = None

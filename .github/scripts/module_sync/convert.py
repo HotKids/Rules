@@ -202,14 +202,14 @@ def merge_modules(sources):
     for index, (url, text, overrides) in enumerate(sources):
         url = shorten_raw_urls(url)
         meta, parsed = parse_module(shorten_raw_urls(text))
-        meta.update({k: v for k, v in overrides.items() if k not in {"app", "switch-query"}})
+        meta.update({k: v for k, v in overrides.items() if k not in {"app", "switch-query", "request-body-path"}})
         if index == 0:
             metadata = meta.copy()
         defaults = _arguments(meta.get("arguments", ""))
         if optional:
             display, defaults, desc = _optional_app(
                 meta, parsed, overrides.get("app", ""), defaults,
-                switch_query=overrides.get("switch-query") == "true",
+                switch_query=overrides.get("switch-query") in {"true", "object"},
             )
             if arguments.keys() & defaults.keys():
                 raise ValueError(f"Duplicate optional module argument for {display}")

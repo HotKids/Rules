@@ -1,3 +1,14 @@
+// Only opted-in Loon scripts expect their boolean switches as an object.
+function loonSwitches(argument) {
+  if (typeof argument !== 'string') return argument;
+  const switches = Object.create(null);
+  for (const item of argument.split('&')) {
+    const match = /^([\w-]+)=(true|false)$/.exec(item);
+    if (match) switches[match[1]] = match[2] === 'true';
+  }
+  return switches;
+}
+
 // Generic Loon completion adapter. Native request/response objects stay intact.
 function createLoonDone(nativeDone, mode) {
   'use strict';
