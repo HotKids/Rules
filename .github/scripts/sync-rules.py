@@ -26,8 +26,7 @@ from mixed_history import read_mixed_history
 from mixed_sections import MixedSections
 from singbox_asn import ASNPrefixes
 from module_convert import (GENERATED_HEADER, module_targets, merge_modules, render_surge,
-                            render_stash, stash_diagnostic_level, apply_stash_ca, _rule_parts)
-from config_sync.parser import parse_surge_profile
+                            render_stash, stash_diagnostic_level, _rule_parts)
 from qx_scripts import prepare_qx_modules
 from loon_convert import prepare_loon_modules
 
@@ -1843,9 +1842,6 @@ def fetch_external_modules(rules=None, prefetched=None, *, prepared_qx=None, pre
                                 for e in sources])
         if target.endswith(".stoverride"):
             content, warnings = render_stash(module, target)
-            if target == "BlockAdsBase.stoverride":
-                mitm_lines = parse_surge_profile(REPO_ROOT / "Surge/Profile.conf")[3]
-                content = apply_stash_ca(content, mitm_lines)
             for warning in warnings:
                 print(f"  [{stash_diagnostic_level(warning)}] {target}: {warning}")
         else:

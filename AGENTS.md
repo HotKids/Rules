@@ -16,9 +16,9 @@ breaking changes promptly, even between full reviews.
 | Mihomo | [Stable releases](https://github.com/MetaCubeX/mihomo/releases/latest) and [configuration reference](https://wiki.metacubex.one/config/) | `Clash/General.yaml`, `.github/scripts/sync-config/clash.ini`, generated YAML and JS overrides |
 | sing-box | [Stable releases](https://github.com/SagerNet/sing-box/releases/latest), [migration guide](https://sing-box.sagernet.org/migration/) and [deprecations](https://sing-box.sagernet.org/deprecated/) | `.github/scripts/sync-config/sing-box.ini`, `.github/scripts/config_sync/singbox.py` and `.github/scripts/singbox_gist.py` |
 
-Follow source links in the templates, `.github/scripts/sync-rules.txt` and
-`.github/scripts/sync-modules.txt`. Compare upstream examples with our actual
-output. Look for useful DNS, routing, protocol, policy and rule-set features.
+Follow source links in the templates and `.github/scripts/sync-rules.txt`.
+Compare upstream examples with our actual output.
+Look for useful DNS, routing, protocol, policy and rule-set features.
 Check official support and minimum versions before adopting third-party
 examples. Preserve intentional local differences, including rule order.
 

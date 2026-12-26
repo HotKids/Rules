@@ -55,7 +55,7 @@ class PublishPipelineTests(unittest.TestCase):
                               env=getattr(self, 'helper_env', None))
 
     def capture(self):
-        result = self.run_helper('capture', '--kind', 'modules-formal', '--state', str(self.state))
+        result = self.run_helper('capture', '--kind', 'rules', '--state', str(self.state))
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def publish(self):

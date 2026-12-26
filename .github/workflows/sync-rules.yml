@@ -9,6 +9,7 @@ on:
       - '.github/scripts/sync-rules.py'
       - '.github/scripts/singbox_asn.py'
       - '.github/scripts/singbox-asn.json'
+      - '.github/tests/test_modules.py'
       - '.github/tests/test_singbox_rules.py'
       - '.github/scripts/mixed_*.py'
       - '.github/tests/test_mixed_*.py'
@@ -36,13 +37,13 @@ on:
       - '.github/scripts/toolchain.json'
       - '.github/actions/**'
   schedule:
-    - cron: '7 16 * * *'   # UTC+8 00:07，与模块同步错峰
+    - cron: '7 16 * * *'   # UTC+8 00:07
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# 与 sync-modules / sync-config 共用同一组，串行化对 master 的 push，避免并发 push 冲突
+# 与 sync-config 共用同一组，串行化对 master 的 push，避免并发 push 冲突
 concurrency:
   group: push-master
   cancel-in-progress: false

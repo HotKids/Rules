@@ -13,8 +13,7 @@
 | Profile 增强模块的元数据、参数与合并操作符 | [profile-module.ini](sync-config/profile-module.ini) |
 | `My*` 私人差异 | [sync-config/Enhanced/](sync-config/Enhanced/) 的 overlay JSON |
 | 手工规则与 Streaming 成员 | [Surge/RULE-SET/](../../Surge/RULE-SET/) |
-| 上游规则及镜像模块 | [sync-rules.txt](sync-rules.txt) |
-| BlockAds 聚合来源与参数别名 | [sync-modules.txt](sync-modules.txt) |
+| 上游规则、模块及去广告合集的来源与参数 | [sync-rules.txt](sync-rules.txt) |
 | 面板及检测实现 | [Pannel/](../../Surge/Module/Pannel/) 与 [Scripts/](../../Surge/Module/Scripts/) |
 
 ## 本地命令
@@ -38,7 +37,6 @@ python3 .github/scripts/validate.py --regenerate
 # 分别执行生成器，会修改工作区
 python3 .github/scripts/sync-config.py
 python3 .github/scripts/sync-rules.py
-python3 .github/scripts/sync-modules.py
 ```
 
 Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验证。SRS/MRS 编译与 sing-box 完整配置检查由工作流调用官方内核执行。JavaScript 测试使用模拟响应。
@@ -181,15 +179,17 @@ Stash 转换器将省略 `extended-matching` 和嵌套条件中的 Surge 专有�
 
 | 清单文件名 | 生成到 `Surge/Module/` |
 |---|---|
-| `BlockAdsBase` | `BlockAdsBase.sgmodule` 和 `Stash/BlockAdsBase.stoverride` |
-| `BlockAdsBase.sgmodule` | 仅 `BlockAdsBase.sgmodule` |
-| `BlockAdsBase.stoverride` | 仅 `Stash/BlockAdsBase.stoverride` |
+| `Example` | `Example.sgmodule` 和 `Stash/Example.stoverride` |
+| `Example.sgmodule` | 仅 `Example.sgmodule` |
+| `Example.stoverride` | 仅 `Stash/Example.stoverride` |
 
 Stash 转换模块统一存放在 `Surge/Module/Stash/`；两份面板覆写继续放在 `Pannel/`。
 
-对杏九这类仅生成 `.sgmodule` 的可选合集，在 `sync-rules.txt` 中给同一输出的每条来源添加 `#!app=应用名:域名关键字`。应用名决定开关、子参数前缀和各段小标题。关键字须覆盖该来源的全部 MITM 主机名。规则、映射、重写和脚本按来源添加与 BlockAds 相同的行级条件，保留脚本接收的原参数名。应用名重复、缺少开关或主机名未覆盖时停止生成。
+[去广告合集](../../Surge/README.md#去广告) 由 Sync Rules 与其他模块一同生成。在 `sync-rules.txt` 的 Module 段中，每行指向 `BlockAds.sgmodule`，首行设置标题、描述、作者等元数据。每个来源都要写 `#!app=应用名:域名关键字`，应用名决定开关、子参数前缀和各段小标题。关键字须覆盖该来源的全部 MITM 主机名。没有共同关键字的来源可用 `#!app=应用名:.`，仅参数化 MITM 主机名的最后一个点，保留原始请求正则。应用名重复、缺少开关或主机名未覆盖时停止生成。
 
-Module 来源也支持 QX `.snippet`：先经 [qx_convert.py](qx_convert.py) 转成 Surge 配置，再复用现有输出器。清单格式仍为 `URL,输出名 #!name=标题 #!category=分类`；例如 `Meituan.sgmodule`、`HelloBike.sgmodule` 只生成 Surge 模块，不指定后缀仍同时生成两种格式。转换保留规则值、正则和顺序；四类域名规则的内置 REJECT 系列统一补上 `extended-matching`，增加 TLS SNI / HTTP Host 匹配。IPv4/IPv6 CIDR 的内置 REJECT 系列统一补上 `no-resolve`，不为未解析域名主动触发 DNS。已有标记不重复添加，DIRECT、代理、自定义策略以及 GEOIP/IP-ASN 保持来源设置，不额外添加 `pre-matching`。原生 Surge 模块继续保留上游参数。HTTP 200 拦截使用空响应映射，echo 脚本使用请求脚本返回模拟响应；只有能确认源码不读取请求正文（`$request` 仅以 `body`/`bodyBytes` 之外的固定属性出现）时，echo 路由才省略 `requires-body`，无法确认一律保留。未知可执行项中止同步，避免发布缺项配置。
+规则、映射、重写和脚本通过[行级条件](https://manual.nssurge.com/profile/requirement.html)判断对应开关是否为大写 `NO`。来源已有条件时取交集并保留其前置或后置写法。保留脚本接收的原参数名。
+
+Module 来源也支持 QX `.snippet`：先经 [qx_convert.py](qx_convert.py) 转成 Surge 配置，再复用现有输出器。清单格式仍为 `URL,输出名 #!name=标题 #!category=分类`；例如 `BlockAds.sgmodule` 只生成 Surge 模块，不指定后缀仍同时生成两种格式。转换保留规则值、正则和顺序；四类域名规则的内置 REJECT 系列统一补上 `extended-matching`，增加 TLS SNI / HTTP Host 匹配。IPv4/IPv6 CIDR 的内置 REJECT 系列统一补上 `no-resolve`，不为未解析域名主动触发 DNS。已有标记不重复添加，DIRECT、代理、自定义策略以及 GEOIP/IP-ASN 保持来源设置，不额外添加 `pre-matching`。原生 Surge 模块继续保留上游参数。HTTP 200 拦截使用空响应映射，echo 脚本使用请求脚本返回模拟响应；只有能确认源码不读取请求正文（`$request` 仅以 `body`/`bodyBytes` 之外的固定属性出现）时，echo 路由才省略 `requires-body`，无法确认一律保留。未知可执行项中止同步，避免发布缺项配置。
 
 Module 来源支持 Loon `.plugin`、`.lpx` 及可确认的 Loon 脚本语法，由 [loon_convert.py](loon_convert.py) 调用同一固定版本、校验 SHA-256 的本地 Script-Hub 转换器。`original` 说明追加到 `desc`，`tag` 映射为 `category`（显式分类及清单覆盖优先），输出移除 `original`、`tag`、`loon_version`。Loon 适配只替换 `$done`，因此直链判定独立于 QX：每一处 `$done` 都是直接调用，且参数为仅含 `body`、`headers`、`url` 普通属性的对象字面量时（适配层对这类结果原样放行），保留上游直链；出现 `status`、`response`、展开、计算属性、别名、注释或字符串中的 `$done` 等任何无法确认的写法都继续适配。其余受支持脚本由 [loon_scripts.py](loon_scripts.py) 和 [loon-runtime.js](loon-runtime.js) 生成独立适配，保留原业务源码及原生二进制正文，只归一完成回调的状态码和模拟响应结构；需要 WebAPI 时设置对应脚本引擎。取舍：直链脚本与原生 Loon 行为一致，不经过适配文件的同步异常兜底（见下文）。Loon 和 QX 各自管理适配文件归属，名称冲突在写入前拒绝；来源转换、远程 jq 依赖及全部 JS 准备完成后才写入产物。未知配置或 API 不静默发布。
 
@@ -197,7 +197,7 @@ QX 引用的 JS 先由 [qx_compat.py](qx_compat.py) 保守检查兼容性：可�
 
 读取 `$request.bodyBytes` / `$response.bodyBytes` 的 QX 正文脚本自动启用 Surge `binary-body-mode`，Stash 对应 `binary-mode`。通用运行时显式读取宿主公开字段，保留非枚举属性及原型 getter；提供原始字节的 `bodyBytes` 与按需解码的 UTF-8 文本 `body`，仅访问字节时不生成文本，兼容同一脚本中的二进制和文本分支；二进制输出规范为 `Uint8Array`，保留切片范围，不修改上游 JS。识别基于宿主 API 访问，不按应用或域名定制。转换默认不输出 `max-size`，由客户端采用自身默认值；显式传入转换接口的正文上限仍可保留，原生 Surge 来源已有的设置不变。
 
-适配文件放在 `Surge/Module/Scripts/`，按输出模块文件名去掉后缀并全部小写，例如 `HelloBike.sgmodule` 对应 `hellobike.js`。同一模块的多个来源和执行阶段由单一文件分派，原脚本正文逐字保留；运行时适配存储、通知、HTTP 请求、状态码和完成回调，不修改应用的净化或加密逻辑。脚本标签采用有效 `#!name` 加连续序号，例如 `哈啰出行去广告_1`、`哈啰出行去广告_2`；清单行内的 `#!name` 优先，序号从 1 开始且不补零。同一原 JS 的请求/响应继续共享上下文命名空间。QX 与 Loon 适配文件共用同一段路由分派（定义在 [qx_scripts.py](qx_scripts.py)）：先按脚本标签，再按执行阶段和唯一匹配的 URL 正则，正则开头的 `(?i)` 转为忽略大小写；无法唯一确定时原样放行。上游脚本同步抛出异常时，分派层只记录异常类型并放行一次（`$done({})`），避免请求挂起到脚本超时；脚本已完成后再抛出不会重复完成。
+适配文件放在 `Surge/Module/Scripts/`，按输出模块文件名去掉后缀并全部小写，混合来源的模块给 QX 适配文件加 `-qx` 后缀，避免和 Loon 适配文件重名。例如去广告合集同时使用 `blockads.js` 和 `blockads-qx.js`。同一格式的多个来源和执行阶段共用一个适配文件，原脚本正文逐字保留；运行时适配存储、通知、HTTP 请求、状态码和完成回调，不修改应用的净化或加密逻辑。脚本标签采用有效 `#!name` 加连续序号，例如 `哈啰出行去广告_1`、`哈啰出行去广告_2`；可选子项优先使用本行的 `#!name`，其他来源沿用合集标题，序号从 1 开始且不补零。同一原 JS 的请求/响应继续共享上下文命名空间。QX 与 Loon 适配文件共用同一段路由分派（定义在 [qx_scripts.py](qx_scripts.py)）：先按脚本标签，再按执行阶段和唯一匹配的 URL 正则，正则开头的 `(?i)` 转为忽略大小写；无法唯一确定时原样放行。上游脚本同步抛出异常时，分派层只记录异常类型并放行一次（`$done({})`），避免请求挂起到脚本超时；脚本已完成后再抛出不会重复完成。
 
 Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请求 ID 恢复本机缓存：最多 64 槽，180 秒有效，单条字符串请求正文不超过 256 KiB、请求头不超过 32 KiB（总占用上限约 20 MiB，与此前 16 槽 × 1 MiB 相当，槽位增多以减少并发请求互相覆盖）；同时核对完整 ID、脚本来源、URL 和方法。二进制请求正文不写入此缓存。响应阶段读到其他请求的记录时，未过期的保留，已过期的顺手清除，避免响应脚本从未执行的记录长期滞留。生成器按来源决定是否启用缓存：只有同一原 JS 同时存在请求和响应路由且不是二进制正文脚本时才启用，其余路由不读写存储。缓存不会写入仓库或日志，也不注入网络请求头；碰撞、过期、超限或缺少可确认的 ID 时不猜测关联。Stash 仅使用平台实际提供的请求正文或数字会话号，不假定其未获文档确认的 ID 行为。
 
@@ -208,16 +208,6 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 转换包括域名/IP/端口/逻辑规则、URL/Header/Body 重写（含 jq）、文本/Base64/tiny-gif Map Local、HTTP/cron 脚本、MITM 域名及强制 HTTP 引擎。`requires-body` 和 `binary-body-mode` 转为 Stash 字段，`engine=webview` 对应 Stash 3.6+ 的 `webkit`。Map Local 用原生 `http.mock`，不引入额外脚本。脚本 URL 保持上游来源，转换不保证脚本内部所有 Surge 专用 API 都能在 Stash 运行。
 
 无法映射的配置会写入生成文件的 `# Not converted:` 注释并在 Action 中提示，不会伪造支持；Surge 的 `pre-matching`/`extended-matching` 不带入 Stash，这类规则参数省略提示只记录在 Action 日志，不写入覆写文件。未知参数、无效格式或来源下载失败会中止模块批次，保留上次产物。`http` 排在规则前，内部 MITM 排在重写与脚本前，依据 [Stash 官方示例](https://stash.wiki/configuration/example-config)。未列出的手工模块不参与清理。
-
-## 模块聚合
-
-[sync-modules.py](sync-modules.py) 将 `sync-modules.txt` 中的 sgmodule 合并到 `Surge/Module/BlockAds.sgmodule`，按 section 收集、按名称排序，合并 MITM hostname 并生成参数开关。条目可用 `URL,别名` 为对应应用生成域名开关。
-
-元数据可在现有 BlockAds 文件中维护；来源内容在清单中调整。聚合模块需搭配 BlockAdsBase，详见 [Surge 说明](../../Surge/README.md)。
-
-聚合器在各应用的规则、重写和脚本等配置行附加行级条件，参数为大写 `NO` 时停用该行。来源已有条件时取交集并保留其前置或后置写法。旧客户端忽略新增的行尾条件，按原来的域名参数处理。[模块参数](https://manual.nssurge.com/profile/module.html) · [行级条件](https://manual.nssurge.com/profile/requirement.html)
-
-[Sync Modules](../workflows/sync-modules.yml) 仅发布 `BlockAds.sgmodule`。来源下载、聚合或验证失败时保留已发布版本。杏九合集由 `Sync Rules` 单独生成。
 
 ## 私人 Mihomo Gist
 
@@ -257,15 +247,14 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成�
 |---|---|---|
 | Lint Scripts | 配置、维护脚本、面板、清单与相关工作流变动；PR；手动 | 重生配置、共享验证、sing-box check；同一 ref 取消旧验证 |
 | Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / 🐳 成功后；手动 | 生成配置、共享验证、sing-box check |
-| Sync Rules | Surge 规则、来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
-| Sync Modules | BlockAds 元数据、来源清单与聚合器变动；每天 UTC 16:27；手动 | 聚合、验证并发布 BlockAds |
+| Sync Rules | Surge 规则、模块来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
 | Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，从 snell.yaml 同次生成 mihomo.yaml / stash.yaml / sing-box.json |
 
 自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Mihomo Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。
 
 Lint Scripts 在只读任务中校验 Script-Hub 解析器和哈啰上游脚本的 SHA-256，随后运行集成测试。若上游内容变动，请审查差异后更新对应校验值。离线测试未提供这两份文件时仍可跳过对应测试。
 
-共享验证入口和依赖变动会触发相应同步工作流；测试变动始终触发 Lint，模块专用测试另触发 Sync Modules。完整路径过滤以 [workflows/](../workflows/) 为准；面板修改不再无关地触发全部模块下载。
+共享验证入口和依赖变动会触发相应同步工作流；测试变动始终触发 Lint，模块转换测试另触发 Sync Rules。完整路径过滤以 [workflows/](../workflows/) 为准；面板修改不再无关地触发全部模块下载。
 
 三个同步任务和既有手动历史工作流共用 `push-master`，启用 `queue: max`。任务捕获生成输入后再验证发布；远端仅发生明确无关的文档等修改时有限重试，输入或产物发生变化则停止，要求重新生成。推送前确认远端仍为本地提交祖先，并绑定已校验的远端 SHA，避免在竞态中覆盖变化。自动生成提交不依赖再次触发 push CI，因此每个发布任务都在提交前运行 [validate.py](validate.py)。
 

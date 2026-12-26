@@ -1,2 +1,1 @@
 PyYAML==6.0.2
-pypinyin==0.55.0

@@ -12,7 +12,6 @@ on:
       - '.github/scripts/sync-config.py'
       - '.github/scripts/config_sync/**'
       - '.github/scripts/_common.py'
-      - '.github/scripts/module_convert.py' # BlockAdsBase 的 MITM CA 同步
       - '.github/workflows/sync-config.yml'
       - '.github/scripts/sync-config.txt'
       - '.github/scripts/sync-config/**'
@@ -33,7 +32,7 @@ on:
 permissions:
   contents: write
 
-# 与 sync-rules / sync-modules 共用同一组，串行化对 master 的 push，避免并发 push 冲突
+# 与 sync-rules 共用同一组，串行化对 master 的 push，避免并发 push 冲突
 concurrency:
   group: push-master
   cancel-in-progress: false

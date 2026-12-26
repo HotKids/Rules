@@ -84,6 +84,26 @@ process.stdout.write(JSON.stringify({result, count, calls: context.calls,
                              text=True, capture_output=True, check=True, timeout=10)
         return json.loads(run.stdout)
 
+    def test_optional_qx_and_native_sources_share_one_module(self):
+        native = "https://example.invalid/native.sgmodule"
+        self.rules["module"][0]["overrides"] = {"name": "Ride", "app": "Ride:."}
+        self.rules["module"].insert(0, {"url": native, "name": "Generic.sgmodule",
+                                       "overrides": {"name": "Collection", "app": "Other:other"}})
+        texts = {native: "[Rule]\nDOMAIN,api.other.example,REJECT\n",
+                 SOURCE_URL: QX_SOURCE.replace("hostname = example.invalid",
+                                               "hostname = example.invalid, api.test.org")}
+        plan = self.prepare(texts)
+        self.assertEqual(set(plan.scripts), {"Surge/Module/Scripts/generic-qx.js"})
+        self.runner.fetch_external_modules(self.rules, texts, prepared_qx=plan)
+        module = (self.root / "Surge/Module/Generic.sgmodule").read_text()
+        self.assertIn("#!name=Collection", module)
+        self.assertIn("# > Ride去广告", module)
+        self.assertIn("Ride_1 = type=http-request,pattern=^https://example.invalid/request", module)
+        self.assertIn("Scripts/generic-qx.js", module)
+        self.assertEqual(module.count("'{{{Ride}}}' != 'NO'"), 3)
+        self.assertIn("example{{{Ride}}}invalid, api.test{{{Ride}}}org", module)
+        self.assertIn("Other:other,Ride:.", module)
+
     def test_all_modes_share_url_namespace_and_preserve_exact_upstream_js(self):
         other = "https://example.invalid/other.snippet"
         self.rules["module"].append({"url": other, "name": "Other.sgmodule", "overrides": {}})

@@ -26,7 +26,6 @@ OUTPUTS = {
         "sing-box/config.json", "Surge/Module/Profile.sgmodule",
         "Surge/Module/Pannel/*.stoverride", "Surge/Module/Stash/",
     ),
-    "modules-formal": ("Surge/Module/BlockAds.sgmodule",),
 }
 
 

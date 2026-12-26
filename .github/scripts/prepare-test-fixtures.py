@@ -14,7 +14,7 @@ def prepare():
     parser = fetch_url(PARSER_URL, "Rules-integration-tests", total_timeout=45)
     # The QX compiler embeds its upstream verbatim. Never execute an automatically
     # updated script until the new digest has been reviewed.
-    module = Path("Surge/Module/Scripts/hellobike.js").read_text(encoding="utf-8")
+    module = Path("Surge/Module/Scripts/blockads-qx.js").read_text(encoding="utf-8")
     upstream = module.split("// BEGIN UPSTREAM SOURCE\n", 1)[1].split("\n// END UPSTREAM SOURCE", 1)[0]
     fixtures = (("SCRIPT_HUB_PARSER", parser, PARSER_SHA256),
                 ("QX_RUNTIME_UPSTREAM", upstream, QX_SHA256))

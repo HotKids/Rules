@@ -37,17 +37,17 @@ Mobile 2.37.0+ 可在本地保留节点和策略组，用 [分段引用](https:/
 
 > **去广告规则及脚本由对应上游项目维护，本仓库仅作收录、同步及格式适配。去广告效果或脚本逻辑问题，请向对应上游仓库反馈，来源见模块注释。**
 
-[BlockAds.sgmodule](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.sgmodule) 收录自 [QingRex/LoonKissSurge](https://github.com/QingRex/LoonKissSurge)。使用时请同时导入 [BlockAdsBase.sgmodule](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAdsBase.sgmodule)，并将基础模块的优先级设为高于 BlockAds。
+[去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.sgmodule) 默认启用 23 款 App，子项按应用名区分。部分 App 需清除缓存或重新安装后才会生效。
 
-合集默认启用全部收录 App。在 Surge iOS 5.11、Mac 5.7 或更新版本中，将某个 App 的域名关键字改为大写 `NO`，即可停用该 App 的去广告规则、重写和脚本，包括固定域名及 IP 规则。旧版仅替换域名关键字，部分规则仍会执行。其他参数见模块说明；部分 App 需清除缓存或重新安装。
+- [杏九](https://github.com/xingjiu29) 的原生 Surge 模块包括大众点评、盒马、优酷、猫眼、瑞幸咖啡、亚朵、希尔顿和菜鸟。飞猪、麦当劳、山姆、星巴克、航旅纵横、大麦、得物和海底捞由 Loon 插件转换。
+- [QingRex/LoonKissSurge](https://github.com/QingRex/LoonKissSurge) 提供百度网盘、酷安、芒果TV、喜马拉雅、下厨房和香港抖音的 Surge 模块。
+- 哈啰出行由 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx/blob/main/helloobike.snippet) 转换。
 
-[杏九去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/XingjiuAds.sgmodule) 默认开启 16 款 App，子项以应用名区分。优先采用杏九的原生 Surge 模块，其余从 Loon 插件转换。
+**从旧版迁移**。原 BlockAds 用户可直接刷新。原杏九或哈啰用户请改用上面的合集地址，移除旧的基础模块和独立订阅，避免重复加载。旧版美团去广告已下架。升级时请检查已保存的开关，尤其是原「优酷视频」现为「优酷」。
 
-- **原生 Surge** 包括大众点评、盒马、优酷、猫眼、瑞幸咖啡、亚朵、希尔顿和菜鸟。
-- **Loon 转换** 包括飞猪、麦当劳、山姆、星巴克、航旅纵横、大麦、得物和海底捞。
-- **独立开关**。大众点评、优酷、猫眼、大麦、希尔顿和菜鸟涉及多个域名，开关默认值均为 `com`。将某一项改为大写 `NO` 只停用该项，恢复原值即可重新开启。
-- **大众点评升级**。从旧版升级时，若「大众点评」仍为 `dianping`，请改成 `com`，已停用的 `NO` 无需改动。原生版默认保留首页瀑布流，设 `大众点评-home_hide_feed` 为 `true` 可隐藏。
-- **避免重复启用**。同时使用杏九和 BlockAds 时，请只在一个合集中启用优酷、瑞幸咖啡、大麦、得物和菜鸟。猫眼使用部分美团和大众点评域名，关闭猫眼后，其他应用仍可独立使用共享域名。
+**开关设置**。在 Surge iOS 5.11、Mac 5.7 或更新版本中，将对应 App 的参数改为大写 `NO` 可停用其规则、映射、重写和脚本。旧版可能仍会执行部分规则。重新开启时请恢复默认值。大众点评、优酷、猫眼、大麦、希尔顿、菜鸟和香港抖音使用 `com`，哈啰出行使用半角句点 `.`。其他应用仍可独立使用共享域名。
+
+- **大众点评** 默认保留首页瀑布流，设 `大众点评-home_hide_feed` 为 `true` 可隐藏。
 - **菜鸟小程序**。杏九的[菜鸟模块](https://github.com/xingjiu29/Cainiao/blob/main/Cainiao.sgmodule) 会将支付宝网关 `mobilegw.alipay.com` 和 `mobilegw-sibling.alipay.com` 加入 MITM，并将 `alicdn.com` 及其子域名设为直连。如不希望启用这些规则，请将「菜鸟」改为 `NO`。
 
 [Module/](Module/) 提供单独的 App 模块。按说明启用脚本、重写及 MITM，避免重复加载相同功能。

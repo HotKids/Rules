@@ -251,8 +251,10 @@ def prepare_qx_modules(entries, prefetched, root, download_scripts):
                 native_labels.update(line.split("=", 1)[0].strip() for line in sections.get("Script", [])
                                      if "=" in line and not line.lstrip().startswith(("#", "//")))
                 continue
+            overrides = entry.get("overrides", {})
+            prefix = overrides.get("name", title) if "app" in overrides else title
             text = convert_qx_module(sources[url], script_url=script_url,
-                                     script_prefix=title, script_start=start)
+                                     script_prefix=prefix, script_start=start)
             _, sections = parse_module(text)
             source_routes = []
             reverse = {RAW_SCRIPT_BASE + identifier: pair for pair, identifier in references.items()}
@@ -264,7 +266,7 @@ def prepare_qx_modules(entries, prefetched, root, download_scripts):
                 original, mode = reverse[options["script-path"]]
                 source_routes.append({"name": label.strip(), "url": original, "mode": mode,
                                       "type": options["type"], "pattern": options.get("pattern")})
-            source_plans[url] = (title, start)
+            source_plans[url] = (prefix, start)
             start += len(source_routes)
             routes.extend(source_routes)
         if native_labels.intersection(route["name"] for route in routes):
@@ -304,7 +306,9 @@ def prepare_qx_modules(entries, prefetched, root, download_scripts):
         bundle_url = None
         if adapted:
             identity = PurePosixPath(target).with_suffix("").as_posix()
-            basename = PurePosixPath(identity).name.lower() + ".js"
+            # A mixed module can also have a Loon adapter at <module>.js.
+            suffix = "-qx.js" if any(e["url"] not in qx for e in groups[target]) else ".js"
+            basename = PurePosixPath(identity).name.lower() + suffix
             relative = SCRIPT_DIRECTORY + "/" + basename
             if not _OWNED_NAME.fullmatch(relative):
                 raise ValueError("QX bundle requires a lowercase ASCII module basename")

@@ -71,12 +71,10 @@ class SyncTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.r = load('sync-rules')
-        self.m = load('sync-modules')
-        self.r.REPO_ROOT = self.m.REPO_ROOT = self.root
+        self.r.REPO_ROOT = self.root
         self.r.SURGE_DIR = self.root / 'Surge/RULE-SET'
         self.r.SURGE_DIR.mkdir(parents=True)
         self.r.MERGE_SECTION_TO_FILE = {}
-        self.m.OUTPUT_FILE = self.root / 'BlockAds.sgmodule'
 
     def quiet(self, func):
         with contextlib.redirect_stdout(io.StringIO()): func()
@@ -96,22 +94,30 @@ class SyncTests(unittest.TestCase):
         self.total = self.r.SURGE_DIR / 'Streaming.list'
         self.total.write_text('# > Alpha\nDOMAIN,alpha.example\n\n# > Beta\nDOMAIN,beta.example\n')
 
+    def module_fixture(self):
+        self.r.SYNC_RULES_TXT = self.root / 'sync-rules.txt'
+        self.r.SYNC_RULES_TXT.write_text('# >> Module\nok,Combined.sgmodule\nbad,Combined.sgmodule\n')
+        output = self.root / 'Surge/Module/Combined.sgmodule'
+        output.parent.mkdir()
+        output.write_text('previous complete output')
+        return output
+
     def test_failed_module_source_preserves_output(self):
-        self.m.OUTPUT_FILE.write_text('previous complete output')
-        self.m.load_urls = lambda: [('ok', ''), ('bad', '')]
+        output = self.module_fixture()
+
         def fetch(url, *_args, **_kwargs):
             if url == 'bad': raise common.DownloadError(url, 'timeout')
             return '#!name=Test\n[Rule]\nDOMAIN,test.example,REJECT\n'
         with patch.object(common, 'fetch_url', side_effect=fetch):
-            with self.assertRaises(common.DownloadBatchError): self.quiet(self.m.aggregate)
-        self.assertEqual(self.m.OUTPUT_FILE.read_text(), 'previous complete output')
+            with self.assertRaises(common.DownloadBatchError): self.quiet(self.r.fetch_external_modules)
+        self.assertEqual(output.read_text(), 'previous complete output')
 
     def test_empty_module_does_not_replace_output(self):
-        self.m.OUTPUT_FILE.write_text('previous complete output')
-        self.m.load_urls = lambda: [('bad', '')]
-        self.m.prefetch_urls = lambda *_a, **_k: {'bad': '#!name=Only metadata'}
-        with self.assertRaises(ValueError): self.quiet(self.m.aggregate)
-        self.assertEqual(self.m.OUTPUT_FILE.read_text(), 'previous complete output')
+        output = self.module_fixture()
+        self.r.prefetch_urls = lambda *_a, **_k: {
+            'ok': '[Rule]\nDOMAIN,test.example,REJECT\n', 'bad': '#!name=Only metadata'}
+        with self.assertRaises(ValueError): self.quiet(self.r.fetch_external_modules)
+        self.assertEqual(output.read_text(), 'previous complete output')
 
     def test_failed_rules_source_preserves_group(self):
         path = self.r.SURGE_DIR / 'Combined.list'; path.write_text('previous complete rules')
