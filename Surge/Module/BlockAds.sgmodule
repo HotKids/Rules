@@ -189,7 +189,7 @@ AND,((DOMAIN,guide-acs.m.taobao.{{{大麦}}},extended-matching),(PROTOCOL,QUIC))
 DOMAIN,amdc.m.taobao.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 DOMAIN,amdc.alipay.{{{菜鸟}}}.cn,REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 DOMAIN,amdc.alipay.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-DOMAIN,amdc-thirdparty.alipay.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+#DOMAIN,amdc-thirdparty.alipay.com,REJECT-NO-DROP
 DOMAIN,mdgw.alipay.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 DOMAIN,mcgw.alipay.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 DOMAIN,mugw.alipay.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
