@@ -43,20 +43,21 @@ Mobile 2.37.0+ 可在本地保留节点和策略组，用 [分段引用](https:/
 
 > **去广告规则及脚本由对应上游项目维护，本仓库仅作收录、同步及格式适配。去广告效果或脚本逻辑问题，请向对应上游仓库反馈，来源见模块注释。**
 
-[去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.sgmodule) 默认启用 25 款 App，子项按应用名区分。部分 App 需清除缓存或重新安装后才会生效。
+[去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.sgmodule) 默认启用 26 款 App，子项按应用名区分。部分 App 需清除缓存或重新安装后才会生效。
 
-- [杏九](https://github.com/xingjiu29) 的原生 Surge 模块包括大众点评、盒马、优酷、猫眼、瑞幸咖啡、亚朵、希尔顿、菜鸟和百度地图。飞猪、麦当劳、山姆、沃尔玛、星巴克、航旅纵横、大麦、得物和海底捞由 Loon 插件转换。
+- [杏九](https://github.com/xingjiu29) 的原生 Surge 模块包括大众点评、盒马、优酷、猫眼、瑞幸咖啡、亚朵、希尔顿、菜鸟、百度地图和美团外卖。飞猪、麦当劳、山姆、沃尔玛、星巴克、航旅纵横、大麦、得物和海底捞由 Loon 插件转换。
 - [QingRex/LoonKissSurge](https://github.com/QingRex/LoonKissSurge) 提供百度网盘、酷安、芒果TV、喜马拉雅、下厨房和香港抖音的 Surge 模块。
 - 哈啰出行由 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx/blob/main/helloobike.snippet) 转换。
 
-**从旧版迁移**。原 BlockAds 用户可直接刷新。原杏九或哈啰用户请改用上面的合集地址，移除旧的基础模块和独立订阅，避免重复加载。旧版美团去广告已下架。升级时请检查已保存的开关，尤其是原「优酷视频」现为「优酷」。
+**从旧版迁移**。原 BlockAds 用户可直接刷新。原杏九或哈啰用户请改用上面的合集地址，移除旧的基础模块和独立订阅，避免重复加载。旧版美团去广告已下架，合集中的「美团外卖」来自杏九的独立模块。升级时请检查已保存的开关，尤其是原「优酷视频」现为「优酷」。
 
-**开关设置**。在 Surge iOS 5.11、Mac 5.7 或更新版本中，将对应 App 的参数改为大写 `NO` 可停用其规则、映射、重写和脚本。旧版可能仍会执行部分规则。重新开启时请恢复默认值。大众点评、优酷、猫眼、大麦、希尔顿、菜鸟、百度地图和香港抖音使用 `com`，哈啰出行使用半角句点 `.`。其他应用仍可独立使用共享域名。
+**开关设置**。在 Surge iOS 5.11、Mac 5.7 或更新版本中，将对应 App 的参数改为大写 `NO` 可停用其规则、映射、重写和脚本。旧版可能仍会执行部分规则。重新开启时请恢复默认值。大众点评、优酷、猫眼、大麦、希尔顿、菜鸟、百度地图、美团外卖和香港抖音使用 `com`，哈啰出行使用半角句点 `.`。其他应用仍可独立使用共享域名。
 
 - **大众点评** 默认保留首页瀑布流，设 `大众点评-home_hide_feed` 为 `true` 可隐藏。
 - **沃尔玛** 与山姆可独立开关。将 `沃尔玛-walmart_hide_newcomer` 或 `沃尔玛-walmart_hide_card_row` 设为 `false`，可分别恢复首页「新人三单」或我的页「领购物卡」营销行。
 - **菜鸟小程序**。杏九的[菜鸟模块](https://github.com/xingjiu29/Cainiao/blob/main/Cainiao.sgmodule) 会将支付宝网关 `mobilegw.alipay.com` 和 `mobilegw-sibling.alipay.com` 加入 MITM，并将 `alicdn.com` 及其子域名设为直连。如不希望启用这些规则，请将「菜鸟」改为 `NO`。
 - **百度地图**。[上游模块](https://github.com/xingjiu29/BaiduMap/blob/main/BaiduMap.sgmodule) 默认隐藏部分非广告内容。将对应的 `百度地图-` 子项改为 `false` 可恢复显示，例如关闭 `百度地图-home_hide_feed` 可恢复首页信息流。模块会阻止 `map.baidu.com` 及其子域名和 `yongche.baidu.com` 的 QUIC 连接，还会拦截其他 App 可能共用的广告 SDK 域名。
+- **美团外卖**。[上游模块](https://github.com/xingjiu29/Meituan-Waimai/blob/main/Meituan%20Waimai.sgmodule) 默认隐藏底栏神券、我的资产、我的钱包和更多推荐，保留收藏、功能和服务。将对应的 `美团外卖-` 子项设为 `false` 可恢复显示。模块会阻止 `meituan.com` 及其子域名的 QUIC 连接。停用外卖后，大众点评和猫眼仍可能命中各自的共享域名规则。
 
 [Module/](Module/) 提供单独的 App 模块。按说明启用脚本、重写及 MITM，避免重复加载相同功能。
 
