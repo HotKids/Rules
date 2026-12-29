@@ -8,12 +8,14 @@ on:
   push:
     branches: [master]
     paths:
+      - 'Surge/MySurge.conf'
       - 'Clash/Mihomo.yaml'
       - 'sing-box/config.json'
       - '.github/scripts/gist_sync/**'
       - 'Clash/Script/MyStash.stoverride'
       - '.github/scripts/render_mihomo_overlay.py'
       - '.github/scripts/publish_gist.py'
+      - '.github/scripts/render_private.py'
       - '.github/scripts/validate.py'
       - '.github/tests/gist/**'
       - '.github/scripts/requirements.txt'
@@ -74,12 +76,13 @@ jobs:
           --base Clash/Mihomo.yaml
           --overlay .github/scripts/templates/overlays/myscript.overlay.json
           --output "$RUNNER_TEMP/mihomo.yaml"
-      - name: Update Mihomo, Stash and sing-box in the same private Gist
+      - name: Update Surge, Mihomo, Stash and sing-box in the same private Gist
         env:
           MIHOMO_GIST_ID: ${{ secrets.MIHOMO_GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
         run: >-
           python3 .github/scripts/publish_gist.py
+          --surge-base Surge/MySurge.conf
           --stash-base Clash/Script/MyStash.stoverride
           --sing-box-base sing-box/config.json
           "$RUNNER_TEMP/mihomo.yaml"

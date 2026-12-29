@@ -33,14 +33,14 @@ def _apply_manual_proxies(rendered, existing, migrate_inline=False, compact_inli
         raise PublishError('Cannot preserve the manual proxies/proxy-providers blocks; no changes published.') from None
 
 
-def _render_stash(base_path, snell):
+def _render_stash(base_path, snell, *, source_name='snell.yaml'):
     try:
-        content = stash.render(Path(base_path).read_text(encoding='utf-8'), snell)
+        content = stash.render(Path(base_path).read_text(encoding='utf-8'), snell, source_name=source_name)
         if not isinstance(content, str) or not content.strip():
             raise ValueError('Empty Stash output')
         return content
     except Exception:
-        raise PublishError('Cannot generate stash.yaml from MyStash and snell.yaml; no changes published.') from None
+        raise PublishError(f'Cannot generate stash.yaml from MyStash and {source_name}; no changes published.') from None
 
 
 def _read_gist(gist_id, token):
@@ -111,7 +111,38 @@ def _push_files(remote, token, expected, changes):
         raise PublishError('Gist rejected the update. Check GIST_TOKEN write access and retry.')
 
 
-def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, provider_name=None, singbox_base=None):
+_OUTPUTS = {'surge.conf', 'mihomo.yaml', 'stash.yaml', 'sing-box.json'}
+
+
+def _render_isolated(gist, content, stash_base, singbox_base, surge_base):
+    # The generator needs the profile bodies, never GitHub credentials, revision
+    # metadata, raw URLs or unrelated Gist files.
+    if gist.get('public') is not False or not isinstance(gist.get('files'), dict):
+        raise PublishError('Expected a secret Gist with a file list.')
+    files = gist['files']
+    if 'snell.yaml' in files:
+        raise PublishError('Migrate snell.yaml to Snell.conf before running the four-client workflow.')
+    selected = {'Snell.conf'} | (_OUTPUTS & files.keys())
+    snapshot = {k: {'content': _file_content(files, k)} for k in selected}
+    try:
+        result = subprocess.run(
+            [sys.executable, '-B', str(Path(__file__).with_name('render_private.py')),
+             str(stash_base), str(singbox_base), str(surge_base)],
+            input=json.dumps([snapshot, content]).encode(), stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, env={'PATH': os.environ['PATH']}, timeout=150, check=True)
+        changes = json.loads(result.stdout)
+        if not isinstance(changes, dict) or changes.keys() - _OUTPUTS or not all(
+                isinstance(v, str) and v.strip() for v in changes.values()):
+            raise ValueError('Invalid render result')
+        return changes
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise PublishError('Private profile validation failed. Check Snell.conf, relay references and client checks. Nothing published.') from None
+
+
+def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, provider_name=None,
+            singbox_base=None, surge_base=None):
+    if surge_base and (not stash_base or not singbox_base or migrate_inline or compact_inline or provider_name):
+        raise PublishError('Native publication requires all three client bases and no manual provider options.')
     gist_id = os.environ.get('MIHOMO_GIST_ID', '').strip()
     token = os.environ.get('GIST_TOKEN', '').strip()
     missing = [name for name, value in (('MIHOMO_GIST_ID', gist_id), ('GIST_TOKEN', token)) if not value]
@@ -128,7 +159,10 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
 
     for _ in range(3):
         gist = _read_gist(gist_id, token)
-        changes = _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base)
+        if surge_base:
+            changes = _render_isolated(gist, content, stash_base, singbox_base, surge_base)
+        else:
+            changes = _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base)
         if singbox_base and os.environ.get('GITHUB_ACTIONS') == 'true':
             if 'sing-box.json' in changes:
                 print('::notice::sing-box.json validated and queued for publication.')
@@ -136,7 +170,7 @@ def publish(path, migrate_inline=False, compact_inline=False, stash_base=None, p
                 print('::notice::sing-box.json validated and already up to date.')
         if not changes:
             if stash_base and os.environ.get('GITHUB_ACTIONS') == 'true':
-                print('::notice::All generated profiles match snell.yaml. No changes needed.')
+                print('::notice::All generated profiles match the shared source. No changes needed.')
             return False
         history = gist.get('history')
         version = history[0].get('version') if isinstance(history, list) and history and isinstance(history[0], dict) else None
@@ -191,7 +225,8 @@ def _render_singbox(base_path, stash):
     return content
 
 
-def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base=None):
+def _render_changes(gist, content, migrate_inline, compact_inline, provider_name, stash_base, singbox_base=None,
+                    surge_base=None):
     if gist.get('public') is not False:
         raise PublishError('Refusing to publish: the target must be a private Gist.')
     files = gist.get('files')
@@ -208,18 +243,34 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
     else:
         if migrate_inline or compact_inline or provider_name:
             raise PublishError('Manage shared nodes in snell.yaml instead of migrating generated files.')
-        source = _file_content(files, 'snell.yaml')
+        if surge_base:
+            from gist_sync import surge
+            if 'snell.yaml' in files:
+                raise PublishError('Ambiguous node sources. Keep only Snell.conf.')
+            native = _file_content(files, 'Snell.conf')
+            previous = _file_content(files, 'surge.conf') if 'surge.conf' in files else None
+            try:
+                shared, generated = surge.render(Path(surge_base).read_text(encoding='utf-8'), native)
+                source = json.dumps(shared, ensure_ascii=False)
+            except Exception:
+                raise PublishError('Cannot assemble surge.conf from Snell.conf. No changes published.') from None
+            if generated != previous:
+                changes['surge.conf'] = generated
+        else:
+            source = _file_content(files, 'snell.yaml')
         stash_target = _file_content(files, 'stash.yaml') if 'stash.yaml' in files else None
-        stash_content = _render_stash(stash_base, source)
+        source_name = 'Snell.conf' if surge_base else 'snell.yaml'
+        stash_content = _render_stash(stash_base, source, source_name=source_name)
         try:
-            blocks, migrated = mihomo.node_blocks(source, stash_content, target)
+            blocks, migrated = mihomo.node_blocks(source, stash_content, None if surge_base else target)
         except Exception:
-            raise PublishError('Cannot merge snell.yaml and independent Mihomo sources. '
+            raise PublishError(f'Cannot merge {source_name} and independent Mihomo sources. '
                                'Check node and provider conflicts. No changes published.') from None
-        if migrated != source:
+        if not surge_base and migrated != source:
             changes['snell.yaml'] = migrated
-        content = content.replace('（手动维护，同步保留）', '（来源：snell.yaml）')
-        content = mihomo.BANNER + _apply_manual_proxies(content, blocks)
+        content = content.replace('（手动维护，同步保留）', f'（来源：{source_name}）')
+        banner = mihomo.BANNER.replace('snell.yaml', source_name)
+        content = banner + _apply_manual_proxies(content, blocks)
         if stash_target != stash_content:
             changes['stash.yaml'] = stash_content
         if singbox_base is not None:
@@ -248,7 +299,9 @@ def main(argv=None):
     parser.add_argument('--provider-name',
                         help='Optional target; migration auto-selects a unique existing inline provider')
     parser.add_argument('--stash-base', type=Path,
-                        help='Combine this MyStash override with snell.yaml from the same private Gist')
+                        help='Combine this MyStash override with the shared Gist nodes')
+    parser.add_argument('--surge-base', type=Path,
+                        help='Use native Snell.conf for all four clients with this public Surge base')
     parser.add_argument('--sing-box-base', type=Path,
                         help='Generate sing-box.json from the same local Snell nodes as Stash')
     parser.add_argument('config', help='Path to the generated configuration')
@@ -256,7 +309,7 @@ def main(argv=None):
     try:
         changed = publish(args.config, migrate_inline=args.migrate_inline, compact_inline=args.compact_inline,
                           stash_base=args.stash_base, provider_name=args.provider_name,
-                          singbox_base=args.sing_box_base)
+                          singbox_base=args.sing_box_base, surge_base=args.surge_base)
     except PublishError as error:
         prefix = '::error::' if os.environ.get('GITHUB_ACTIONS') == 'true' else ''
         print(prefix + str(error), file=sys.stderr)

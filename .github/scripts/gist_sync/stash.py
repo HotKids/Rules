@@ -76,7 +76,7 @@ def _validate_dependencies(groups, nodes):
         raise ValueError('Cyclic Stash proxy dependencies') from None
 
 
-def render(stash_base_text: str, snell_text: str) -> str:
+def render(stash_base_text: str, snell_text: str, *, source_name='snell.yaml') -> str:
     try:
         # 独立配置不展开覆写参数：按默认值还原，默认关闭的可选分流整组移除。
         stash_base_text = stash_resolve_arguments(stash_base_text, 'MyStash')
@@ -150,16 +150,16 @@ def render(stash_base_text: str, snell_text: str) -> str:
     marker = re.search(r'(?m)^# 服务器订阅配置\s*$', prefix)
     if marker:
         prefix = prefix[:marker.start()]
-    out = ['# 来源：Clash/Script/MyStash.stoverride，节点来自同一 Gist 的 snell.yaml。',
-           '# 请在 snell.yaml 维护节点，再运行同步 Action 更新本文件。',
-           prefix.strip(), '', '# 节点（自动同步自 snell.yaml）']
+    out = [f'# 来源：Clash/Script/MyStash.stoverride，节点来自同一 Gist 的 {source_name}。',
+           f'# 请在 {source_name} 维护节点，再运行同步 Action 更新本文件。',
+           prefix.strip(), '', f'# 节点（自动同步自 {source_name}）']
     if nodes:
         out.append('proxies:')
         out.extend('  - ' + _flow(node) for node in nodes)
     else:
         out.append('proxies: []')
     if remote:
-        out.extend(['', '# 远程代理集（自动同步自 snell.yaml）', 'proxy-providers:'])
+        out.extend(['', f'# 远程代理集（自动同步自 {source_name}）', 'proxy-providers:'])
         out.extend('  ' + _flow(name).removesuffix('\n...') + ': ' + _flow(item)
                    for name, item in remote.items())
     out.extend(['', group_text])

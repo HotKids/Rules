@@ -14,25 +14,15 @@
 
 个人配置须另存副本；远程更新会覆盖节点及本地修改。
 
-## 从私密 Gist 同步
+<a name="从私密-gist-同步"></a>
 
-[Sync Mihomo Gist](../.github/scripts/README.md#生成私人-mihomo--stash--sing-box-配置) 会从同一份 `snell.yaml` 生成 `sing-box.json`、`mihomo.yaml` 和 `stash.yaml`。在 `snell.yaml` 的顶层或内联 Provider 中维护节点，例如
+## Sync from a Secret Gist
 
-```yaml
-proxies:
-  - name: HK01
-    type: snell
-    server: hk.example.invalid
-    port: 443
-    version: 6
-    psk: "REPLACE_WITH_YOUR_PSK"
-    udp: true
-```
+[Sync Mihomo Gist](../.github/scripts/README.md#generate-four-client-profiles-from-one-secret-gist) generates `sing-box.json`, `surge.conf`, `mihomo.yaml` and `stash.yaml` from the same `Snell.conf`. Edit the native `[Proxy]` section and import the generated `sing-box.json` raw URL. Keep the URL confidential because anyone with the Gist link can read the node keys.
 
-- v6 的 PSK 必须为 12–255 字节。升级服务端后再改节点版本，移除旧的 HTTP/TLS 混淆设置。多用户服务端可加 `userkey`，流量整形 `mode` 默认使用 `default`。
-- v4 和普通 v5 节点按 v4 出站处理，支持 HTTP 混淆，不支持 v5 QUIC 模式。只转换本地 Snell 节点，不下载远程 Provider。
-- 地区筛选沿用 MyStash 的节点命名规则，例如 `HK01`、`JP01`、`US01`。全部节点可在 Server 中选择。缺少对应地区的分流规则跟随主代理。
-- 同步后将 `sing-box.json` 的 Raw 地址导入客户端。文件包含节点密钥，任何拿到私密 Gist 链接的人都可能读取它，请勿分享。
+- Set `version=6` after upgrading the server. Use a 12–255 byte PSK and match the server's `user-key` and `mode` settings. Version 4 and ordinary version 5 nodes render as v4 outbounds. Version 5 QUIC is unsupported.
+- Region filters follow MyStash naming patterns such as `HK01`, `JP01` and `US01`. The Server group includes all local nodes. Rules for an empty region use the main proxy.
+- `🛜 Relay` and `🇭🇰 HKT Relay` map to `🇸🇱 Relay`. Only local Snell nodes are converted. Surge subscription groups and MITM settings stay in the Surge profile.
 
 ## 单独使用规则集
 

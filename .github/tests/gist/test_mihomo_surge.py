@@ -1,0 +1,140 @@
+"""Verify that private sections are scoped to the correct generated clients."""
+import json
+import shutil
+import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+import yaml
+
+from support import ROOT
+from config_sync import mysurge
+from config_sync.common import parse_group_line
+from config_sync.profile_module import _sections
+import publish_gist as pub
+
+BASE = ROOT / 'Surge/MySurge.conf'
+STASH = ROOT / 'Clash/Script/MyStash.stoverride'
+SINGBOX = ROOT / 'sing-box/config.json'
+SOURCE = '''[Proxy]
+HK GoMaMi = snell, 192.0.2.1, 443, psk=synthetic-secret, version=6, tfo=true
+HK HKT = snell, 192.0.2.2, 443, psk=synthetic-secret, version=6, underlying-proxy="🇭🇰 HKT Relay"
+HK02 = snell, 192.0.2.3, 443, psk=synthetic-secret, version=6, underlying-proxy="🛜 Relay"
+
+[Proxy Group]
+Private = select, policy-path=https://example.invalid/private?key=test-only, icon-url=https://example.invalid/icon.png
+
+[MITM]
+# Reserved for local input.
+'''
+PRIVATE = 'ca-p12 = opaque==\nca-passphrase = 000abc=def\nh2 = false\n'
+
+
+def base():
+    return pub.overlay.render((ROOT / 'Clash/Mihomo.yaml').read_text(),
+                              json.loads((ROOT / '.github/scripts/templates/overlays/myscript.overlay.json').read_text()),
+                              'myscript.overlay.json')
+
+
+def gist(source):
+    return {'public': False, 'files': {'Snell.conf': {'content': source}}}
+
+
+def render(snapshot):
+    return pub._render_changes(snapshot, base(), False, False, None, STASH, SINGBOX, BASE)
+
+
+class SurgePublicationTests(unittest.TestCase):
+    def setUp(self):
+        for fn in ['_check_mihomo', '_check_singbox']:
+            p = patch.object(pub, fn)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_native_source_drives_four_clients_once(self):
+        snapshot = gist(SOURCE + PRIVATE)
+        changes = render(snapshot)
+        self.assertEqual(set(changes), {'surge.conf', 'mihomo.yaml', 'stash.yaml', 'sing-box.json'})
+        self.assertIn(PRIVATE, changes['surge.conf'])
+        self.assertEqual(changes['surge.conf'].count('h2 = '), 1)
+        self.assertIn('underlying-proxy="🇭🇰 HKT Relay"', changes['surge.conf'])
+        for key in ('mihomo.yaml', 'stash.yaml', 'sing-box.json'):
+            self.assertNotIn('test-only', changes[key])
+            self.assertNotIn('opaque', changes[key])
+            self.assertNotIn('000abc', changes[key])
+            self.assertNotIn('snell.yaml', changes[key])
+        for key in ('mihomo.yaml', 'stash.yaml'):
+            self.assertEqual(yaml.safe_load(changes[key])['proxies'][1]['dialer-proxy'], '🇸🇱 Relay')
+        self.assertEqual(next(o['detour'] for o in json.loads(changes['sing-box.json'])['outbounds']
+                              if o['tag'] == 'HK HKT'), '🇸🇱 Relay')
+        snapshot['files'].update({k: {'content': v} for k, v in changes.items()})
+        self.assertEqual(render(snapshot), {})
+        snapshot['files']['Snell.conf']['content'] = SOURCE
+        self.assertEqual(set(render(snapshot)), {'surge.conf'})
+        snapshot['files']['Snell.conf']['content'] = SOURCE.replace('key=test-only','key=rotated')
+        self.assertEqual(set(render(snapshot)), {'surge.conf'})
+
+    def test_profile_updates_propagate_through_the_generated_base(self):
+        source = (ROOT / 'Surge/Profile.conf').read_text()
+        updated = source.replace('test-timeout = 5', 'test-timeout = 7').replace(
+            'FINAL,🔰 Proxy,dns-failed', 'DOMAIN,example.invalid,🔘 DIRECT\nFINAL,🔰 Proxy,dns-failed')
+        initial = render(gist(SOURCE))
+        snapshot = gist(SOURCE)
+        snapshot['files'].update({name: {'content': body} for name, body in initial.items()})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'MySurge.conf'
+            path.write_text(mysurge.render(updated))
+            changes = pub._render_changes(snapshot, base(), False, False, None, STASH, SINGBOX, path)
+        self.assertEqual(set(changes), {'surge.conf'})
+        self.assertIn('test-timeout = 7', changes['surge.conf'])
+        self.assertIn('DOMAIN,example.invalid,🔘 DIRECT', changes['surge.conf'])
+        for part in ('Proxy', 'Proxy Group', 'MITM'):
+            self.assertEqual(_sections(changes['surge.conf'])[part], _sections(initial['surge.conf'])[part])
+
+    def test_subscription_is_inserted_only_in_existing_service_slots(self):
+        profile = render(gist(SOURCE))['surge.conf']
+        lines = _sections(profile)['Proxy Group']
+        slots = {g['name']: g['proxies'] for l in lines
+                 if (g := parse_group_line(l)) and 'Private' in g['proxies']}
+        self.assertEqual(set(slots), {'🔰 Proxy', '📺 CNTV', '🎬 Streaming', '🔴 YouTube',
+                                      '⚫️ Netflix', '🔵 Disney+', '🟣 HBO Max', '🥷 AntiIP'})
+        self.assertEqual(slots['🔰 Proxy'][-2:], ['Private', '🔘 DIRECT'])
+        self.assertEqual(slots['🎬 Streaming'][-2:], ['Private', '🔰 Proxy'])
+        self.assertEqual(slots['🥷 AntiIP'][-1], 'Private')
+        self.assertNotIn('ca-p12 =', profile)
+        private_line = next(l for l in lines if l.startswith('Private ='))
+        self.assertEqual(private_line.count('update-interval=-1'), 1)
+        self.assertEqual(render(gist(SOURCE.replace('icon-url=', 'update-interval=-1, icon-url=')))[
+            'surge.conf'].count('update-interval=-1'), 1)
+        self.assertNotIn('Private = select', render(gist(SOURCE.replace(
+            SOURCE[SOURCE.index('[Proxy Group]'):SOURCE.index('[MITM]')], '')))['surge.conf'])
+
+    def test_incomplete_invalid_or_cyclic_inputs_stop_all_writes(self):
+        for source in (SOURCE + 'ca-p12 = opaque\n',
+                       SOURCE.replace('https://example.invalid/private', 'http://example.invalid/private'),
+                       SOURCE.replace('icon-url=', 'update-interval=86400, icon-url='),
+                       SOURCE.replace('Private =', '🎬 Streaming ='),
+                       SOURCE.replace('🇭🇰 HKT Relay', '🛜 Relay'),
+                       SOURCE.replace('🇭🇰 HKT Relay', '🇯🇵 JP Relay'),
+                       SOURCE.replace('🇭🇰 HKT Relay', 'missing'),
+                       SOURCE.replace('HK HKT =', 'HK GoMaMi =')):
+            with self.assertRaises(pub.PublishError) as caught:
+                render(gist(source))
+            self.assertNotIn('test-only', str(caught.exception))
+            self.assertNotIn('synthetic-secret', str(caught.exception))
+
+    def test_never_recover_from_a_generated_file_or_the_old_source(self):
+        for files in ({'snell.yaml': {'content': 'proxies: []'}},
+                      {'Snell.conf': {'truncated': True, 'content': SOURCE}},
+                      {'Snell.conf': {'content': SOURCE}, 'snell.yaml': {'content': 'proxies: []'}},
+                      {'Snell.conf': {'content': SOURCE}, 'surge.conf': {'truncated': True}}):
+            with self.assertRaises(pub.PublishError):
+                render({'public': False, 'files': files})
+
+    @unittest.skipUnless(shutil.which('mihomo') and shutil.which('sing-box'), 'requires both pinned cores')
+    def test_native_publication_worker_uses_real_checks_and_stops_on_failure(self):
+        changes = pub._render_isolated(gist(SOURCE), base(), STASH, SINGBOX, BASE)
+        self.assertIn('surge.conf', changes)
+        with self.assertRaises(pub.PublishError):
+            pub._render_isolated(gist(SOURCE + 'ca-p12 = invalid'), base(), STASH, SINGBOX, BASE)

@@ -15,7 +15,7 @@
 | [config_sync/](config_sync/) | 解析 Surge 配置并生成各客户端配置 |
 | [rule_sync/](rule_sync/) | 规则分节、历史比对、ASN 展开 |
 | [module_sync/](module_sync/) | 模块合并、格式转换、QX 和 Loon 脚本适配 |
-| [gist_sync/](gist_sync/) | 节点校验及 Mihomo、Stash、sing-box 渲染 |
+| [gist_sync/](gist_sync/) | Validate shared nodes and render Surge, Mihomo, Stash and sing-box profiles |
 | [state/](state/) | 自动更新的规则、脚本归属记录和 ASN 快照，随对应产物一起提交 |
 | [tests/](../tests/) | 按 ci、config、rules、modules、gist 分组的离线测试，样本集中在 fixtures |
 | [dependabot.yml](../dependabot.yml) | 每周检查 GitHub Actions 依赖 |
@@ -73,12 +73,13 @@ Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验�
 | [parser.py](config_sync/parser.py) | 平台清单、基座与 Surge 源解析 |
 | [common.py](config_sync/common.py) | 路径、公共分组/规则工具与输出格式 |
 | [profile_module.py](config_sync/profile_module.py) | Surge Profile 增强模块，保留模块参数和列表合并方式 |
+| [mysurge.py](config_sync/mysurge.py) | Generate the public [MySurge.conf](../../Surge/MySurge.conf) template and validate policy references |
 | [clash.py](config_sync/clash.py) | Clash/Mihomo YAML、增强 JS 和结构化 overlay |
 | [stash.py](config_sync/stash.py) | Stash 转译及保留注释的 overlay |
 | [loon.py](config_sync/loon.py)、[qx.py](config_sync/qx.py)、[surfboard.py](config_sync/surfboard.py)、[singbox.py](config_sync/singbox.py) | 各平台输出 |
 | [pipeline.py](config_sync/pipeline.py) | 按依赖顺序组织生成 |
 
-产物包括 `Surge/Module/Profile.sgmodule`、`Clash/Sample.yaml`、`Mihomo.yaml`、`Clash/Script/` 的 JS/Stash 覆写、`Surge/Balloon.lcf`、`Surge/Surfboard.conf`、`Quantumult/Sample.conf` 和 `sing-box/config.json`。没有实质变化时保留原时间戳，避免空提交。
+产物包括 `Surge/MySurge.conf`、`Surge/Module/Profile.sgmodule`、`Clash/Sample.yaml`、`Mihomo.yaml`、`Clash/Script/` 的 JS/Stash 覆写、`Surge/Balloon.lcf`、`Surge/Surfboard.conf`、`Quantumult/Sample.conf` 和 `sing-box/config.json`。没有实质变化时保留原时间戳，避免空提交。
 
 `Profile.sgmodule` 从 `Surge/Profile.conf` 同步 `[General]`、`[Host]`，以及 `[Rule]` 开头至 `Bogus`（含）的一整段规则，仅排除标准 SSH 端口规则。Bypass、Reroute、Private 和 HTTPDNS 等内容保留源中的启用状态、顺序及附加选项；Ponte、节点、策略组、脚本、MITM 和 `Bogus` 后续规则不生成。[profile_module.ini](templates/profile_module.ini) 单独维护元数据、参数、`[Rule Selection]` 的结束边界和 `[General]` 的 `%APPEND%` / `%INSERT%` 操作符。参数声明为 `PROXY:🔰 Proxy,DIRECT:🔘 DIRECT,REJECT:⛔️ REJECT`；`[Rule Policy]` 将对应策略映射到参数，`Bogus` 同样使用 `REJECT` 参数。域名列表默认追加，DNS、开关和端口等普通设置覆盖。主配置、生成器及模板都已处于 `Sync Config` 的触发范围内；工作流会提交生成后的模块，修改产物本身不会反向修改主配置或模板。
 
@@ -240,35 +241,44 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 无法映射的配置会写入生成文件的 `# Not converted:` 注释并在 Action 中提示，不会伪造支持；Surge 的 `pre-matching`/`extended-matching` 不带入 Stash，这类规则参数省略提示只记录在 Action 日志，不写入覆写文件。未知参数、无效格式或来源下载失败会中止模块批次，保留上次产物。`http` 排在规则前，内部 MITM 排在重写与脚本前，依据 [Stash 官方示例](https://stash.wiki/configuration/example-config)。未列出的手工模块不参与清理。
 
-## 私人 Mihomo Gist
+<a name="私人-mihomo-gist"></a>
 
-[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 在 `Sync Config` 成功后，将 `Clash/Mihomo.yaml` 与 `templates/overlays/myscript.overlay.json` 合并，更新目标私密 Gist 的 `mihomo.yaml`。也可手动运行；只改生成器或工作流时会直接触发。公共基座和现有 JS/Stash 产物的生成方式不变。
+## Secret Gist publishing
 
-在仓库的 Actions Secrets 中配置 `MIHOMO_GIST_ID`（仅 ID）及 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。不要将这些值填进工作流或公开日志。发布器只接受私密 Gist，不修改其他文件或可见性；节点在内存中合并，在运行器的临时目录中离线校验，通过临时 Git 仓库发布。日志仅记录发布状态，临时仓库在本轮操作结束后清理。遇到 HTTP 401，更新 GIST_TOKEN 后手动补跑；令牌须能读写目标 Gist。
+[Sync Config](../workflows/sync-config.yml) builds the public [MySurge.conf](../../Surge/MySurge.conf) template from [Profile.conf](../../Surge/Profile.conf). It applies the group overrides, candidate insertions and extra groups from [myscript.overlay.json](templates/overlays/myscript.overlay.json), then the Surge changes in [mysurge.json](templates/overlays/mysurge.json). Shared icons come from [myscriptcolor.overlay.json](templates/overlays/myscriptcolor.overlay.json). The generator keeps Surge routing and strips the managed URL, API and controller settings, and sample CA material. Its `[Proxy]` section contains only built-in actions. Keep device-specific settings local.
 
-私密 Gist 只需预先创建 `snell.yaml`。三份生成文件均可从零创建。共享节点写入其顶层 `proxies` 和内联 Provider。编辑 Gist 后手动运行工作流即可同步，生成文件中的手动修改会被覆盖。Mihomo 的其他配置来自基座和 overlay，其中 `disabled_by_default` 在静态 YAML 中会移除对应分组和规则。
+[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) passes `--surge-base Surge/MySurge.conf` to the publisher. Follow the [setup instructions and example](README.md#generate-four-client-profiles-from-one-secret-gist) to create a Secret Gist. Anyone with the link can read its contents. Keep links, keys and certificates out of the public repository, logs and artifacts.
 
-[gist_sync/mihomo.py](gist_sync/mihomo.py) 复用 Stash 已解析、去重的本地节点，写入 Mihomo 顶层 `proxies`，支持节点及地区组间的 `dialer-proxy` 引用。共享 Snell 节点在去重前将 `user-key` 统一为 `userkey`，保留前导零。两个字段冲突时中止。旧版独立 Mihomo 手写区须直接使用 `userkey`。共享 HTTP Provider 沿用源文件中的选项，`headers` 转为 Mihomo 的 `header`。只有 Mihomo 使用的非 Snell 节点及订阅放在源文件的 `mihomo-only.proxies` 和 `mihomo-only.proxy-providers`，不会写入 Stash 或 sing-box。
+### Source and outputs
 
-首次切换时，若原 Mihomo 文件尚无生成标记且源文件没有 `mihomo-only`，发布器提取旧文件中的独立订阅和非 Snell 节点，在 `snell.yaml` 末尾追加该区域（如有），保留原文、注释和锚点。仅保留共享列表中的 Snell 节点，不从旧文件恢复已删除的 Snell。迁移与配置发布使用同一提交。若出现名称冲突、源文件截断或无法安全追加，整批停止。切换后可直接编辑或删除该区域，后续同步不会从带有生成标记的 Mihomo 文件导入节点。
+The publisher reads `Snell.conf` exactly as supplied. It never rewrites, restores or deletes this source. A missing or invalid source stops publication. Fix the source and rerun the workflow. Existing generated files cannot restore deleted nodes.
 
-`extra_pool_groups` 的 `insert_after` 控制分组位置，`tag` 控制该组前的分节注释。例如 Relay 首项使用 `"insert_after": "🇺🇳 Server", "tag": "Relay"`，派生 YAML/Stash 写入 `# Relay`，JS 写入 `// Relay`。修改或删除 `tag` 后注释跟随更新；它不作为代理组配置字段输出。
+- `[Proxy]` requires at least one uniquely named Snell node with a server, port, `psk` and explicit version 4, 5 or 6. Optional fields include `user-key` (alias `userkey`), `reuse`, `tfo`, `udp-relay` and `underlying-proxy`. Use `true` or `false` for switches. Only version 6 accepts `mode` (`default` or `unshaped`).
+- `[Proxy Group]` is optional. Only `select` subscriptions with an HTTPS `policy-path` are supported. The [Surge guide](../../Surge/README.md#generated-surge-profile) lists their destinations. Use `update-interval=-1` for manual updates.
+- `[MITM]` is required and may remain empty. Only `surge.conf` receives the subscription and MITM settings. Duplicate sections, duplicate node names and `#!` directives fail validation.
 
-同一私密 Gist 的 `stash.yaml` 从 `Clash/Script/MyStash.stoverride` 生成。发布器从同一 Gist 读取 `snell.yaml`，将顶层节点和内联 Provider 的 `payload` 按原顺序合并到 Stash 顶层 `proxies`，每个节点一行，参数保持原值。Stash 文件移除覆写展示元数据及合并标记，其余设置、策略、规则沿用 MyStash；不向仓库或构建产物写入私人节点。 独立配置不展开覆写参数：发布器按参数默认值还原规则，默认关闭的可选分流（Telegram、Speedtest）整组移除。
+| Output | Source and behavior |
+|---|---|
+| `surge.conf` | Merge native nodes, optional subscription groups and MITM settings into `Surge/MySurge.conf`. Preserve Surge relay names. |
+| `mihomo.yaml` | Apply `myscript.overlay.json` to `Clash/Mihomo.yaml`. Remove groups and rules disabled by default. |
+| `stash.yaml` | Render `Clash/Script/MyStash.stoverride` with its default options and local nodes. Strip override metadata and merge markers. |
+| `sing-box.json` | Replace sample nodes in `sing-box/config.json` using validated Stash nodes, group order and region filters. Omit empty regions and route their rules through the main proxy. |
 
-[gist_sync/singbox.py](gist_sync/singbox.py) 以 `sing-box/config.json` 为基座，从已校验的 Stash 结果读取本地 Snell 节点、分组顺序和地区筛选条件，替换全部示例节点。v6 保留版本，普通 v5 按 v4 生成。地区组使用 `urltest`，空组移除，原本指向空组的路由指向主代理。`dialer-proxy` 可以引用其他本地 Snell 节点、直连或已生成的策略组（含 Relay）。显式直连指向仅有 `type` 和 `tag` 的 direct 出站时，省略该 Snell 节点的 `detour`。配置了额外拨号参数的 direct 和中转依赖照常保留。中转组无可用节点、引用缺失或出现循环时停止发布。不下载 HTTP Provider。无本地 Snell 节点时，若 `sing-box.json` 不存在则跳过该文件，否则停止发布。请在 `snell.yaml` 修改节点，生成文件会被覆盖。
+In `extra_pool_groups`, `insert_after` sets the group position. The optional `tag` adds a section comment to the generated YAML, Stash and JavaScript files and stays out of the policy settings.
 
-Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成首次迁移后发布器只读 `snell.yaml`。文件缺失、被截断、节点缺少名称或类型、策略重名、引用缺失或出现循环依赖时，三份配置均停止发布。
+For Mihomo, Stash and sing-box, `underlying-proxy` becomes `dialer-proxy` and both `🛜 Relay` and `🇭🇰 HKT Relay` map to `🇸🇱 Relay`. sing-box uses `detour` for relay dependencies and omits it for a plain direct outbound. The converter preserves leading zeros in text keys and keeps ports and switches typed.
 
-三份配置的节点来源均不允许重复的 YAML 键。内联 Provider 必须提供列表类型的 `payload`。在 `snell.yaml` 中可用 `payload: []` 清空节点。Mihomo 专属的内联 Provider 不可为空。没有 Provider 且分组无候选项时使用 `REJECT`。
+### One-time migration
 
-渲染 Stash、sing-box 及整理 Mihomo 节点时，`psk`、`userkey` 和 `password` 等凭据按字符串保留，端口和布尔开关保留原类型。
+Before enabling native publishing on an existing Gist, the maintainer runs [`gist_sync.snell.migrate`](gist_sync/snell.py) locally on the previous `snell.yaml`. The converter checks that the generated native source parses back into the same ordered nodes. Review the result locally, then replace `snell.yaml` with `Snell.conf` in one commit against the same Gist revision. If the revision changes, repeat the conversion with the latest input. Scheduled runs never perform this migration.
 
-`Sync Mihomo Gist` 每天北京时间 12:00 检查一次（cron 为 UTC `0 4 * * *`），配置生成成功后及手动运行时也会同步三份文件；Gist 编辑本身不会触发仓库事件，定时执行时间可能受 GitHub 调度影响。内容相同不重复写入。三个文件基于同一 Gist 提交生成并通过一次普通快进推送发布。若有人同时编辑，发布器重新读取并合并最新节点，连续三次冲突会停止本次同步。
+Migration accepts a top-level `proxies` list of supported Snell nodes. Optional legacy groups must match the complete set of six recognized Relay selectors. Legacy rules may be empty or contain only `MATCH,DIRECT`. Providers, `mihomo-only` sections, custom groups or rules, unsupported fields and lossy conversions stop migration. Resolve these cases before switching. The legacy YAML publisher is available only when explicitly invoking the publisher without `--surge-base`.
 
-当前节点复用支持顶层节点、内联 Provider，以及具有 URL 的 HTTP Provider（`header` 转为 Stash `headers`，延迟测试由 MyStash 策略组管理）。无法跨设备读取本地 file Provider；尚未支持的 Provider 筛选或覆盖选项会停止发布，避免静默漏掉节点。Stash 的 `stash.yaml` 是派生产物，请在 `snell.yaml` 维护节点。
+### Validation and publication
 
-发布前检查常用协议的节点必填项，并使用固定版本的 Mihomo 校验本地节点、内联订阅、策略组和最终规则。离线校验使用临时节点、同类型内联规则和合成的 CN、ASN 数据替代外部资源。它检查规则语法与引用，未验证远程内容或实际分流。校验期间不访问订阅或输出内核日志。Stash 单独校验节点和分组依赖。sing-box 的最终 JSON 通过标准输入交给固定版本的 `sing-box check -c stdin` 检查，内核仅接收 PATH 和临时 HOME。任一检查失败时，三份配置均不发布。
+The publisher checks node fields and policy references before writing. [Surge validation](gist_sync/surge.py) checks both network branches for missing or circular relay dependencies and requires CA fields in pairs. Mihomo runs offline with synthetic external resources. Stash checks node and group dependencies. The pinned sing-box core checks the rendered JSON through `sing-box check -c stdin`. For local Surge validation, run `surge-cli --check Surge/MySurge.conf` on a Mac. Static validation does not exercise live subscriptions or routing.
+
+All four outputs use one Gist revision. A validation failure leaves the published files untouched. The publisher skips unchanged content and pushes changes together in one fast-forward update. Concurrent changes trigger a fresh read and render. Three conflicts stop the run. Check Gist write access if publication returns HTTP 401.
 
 ## 下载、验证与发布
 
@@ -279,7 +289,7 @@ Stash 策略组沿用模板的 `include-all: true` 和固定候选项。完成�
 | Lint Scripts | 配置、维护脚本、面板、清单与相关工作流变动；PR；手动 | 重新生成配置、共享验证、sing-box check；同一 ref 取消旧验证 |
 | Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / 🐳 成功后；手动 | 生成配置、共享验证、sing-box check |
 | Sync Rules | Surge 规则、模块来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
-| Sync Mihomo Gist | 基座/发布器变动；Sync Config 成功后；每天 UTC 04:00；手动 | 合并与节点保护测试，从 snell.yaml 同次生成 mihomo.yaml / stash.yaml / sing-box.json |
+| Sync Mihomo Gist | Base or publisher changes, successful Sync Config runs, daily at 04:00 UTC, manual runs | Validate and publish `surge.conf`, `mihomo.yaml`, `stash.yaml` and `sing-box.json` from `Snell.conf` |
 | snell-panel-ci | 面板目录或对应工作流变动 | 检查类型、构建、部署测试和 ShellCheck |
 | 🐳 | 只允许手动触发 | 改写指定分支的提交信息，完成后触发 Sync Config |
 

@@ -1,0 +1,47 @@
+{
+  "group_proxies_insert": {
+    "🔍 Google": {"after": "🇺🇸 America", "insert": ["🇸🇬 Singapore"]},
+    "📬 Telegram": {"after": "🔰 Proxy", "insert": ["🇯🇵 Japan"]},
+    "🤖 AIGC": {"after": "🇺🇸 America", "insert": ["🇩🇪 Germany"]}
+  },
+  "group_overrides": {
+    "🎬 Streaming": {"last": "🔰 Proxy"},
+    "🍏 Apple TV": {"glass": "Apple TV"},
+    "🤖 AIGC": {"glass": "AIGC"},
+    "🏠 Gateway": {"glass": "Home", "params": {"include-all-proxies": "true"}},
+    "📧 Mail": {"params": {"include-all-proxies": "true"}},
+    "⏱️ Speedtest": {"params": {"include-all-proxies": "true"}},
+    "🇬🇧 England": {"params": {"no-alert": "1"}},
+    "🇩🇪 Germany": {"params": {"no-alert": "1"}},
+    "🇸🇱 Relay": {"name": "🛜 Relay Wi-Fi", "tolerance": 100},
+    "🇭🇰 HK Relay": {"type": "select"},
+    "🇨🇳 TW Relay": {"type": "select"},
+    "🇯🇵 JP Relay": {"type": "select"},
+    "🇺🇸 US Relay": {"type": "select"},
+    "🇪🇺 EU Relay": {"type": "select"}
+  },
+  "extra_pool_groups": [
+    {"name": "🔴 YouTube", "type": "select", "insert_after": "🎬 Streaming", "candidates": "🎬 Streaming", "glass": "YouTube"},
+    {"name": "⚫️ Netflix", "type": "select", "insert_after": "🔴 YouTube", "candidates": "🎬 Streaming", "glass": "Netflix"},
+    {"name": "🔵 Disney+", "type": "select", "insert_after": "⚫️ Netflix", "candidates": "🎬 Streaming", "glass": "Disney+"},
+    {"name": "🟣 HBO Max", "type": "select", "insert_after": "🔵 Disney+", "candidates": "🎬 Streaming", "glass": "HBO Max"},
+    {"name": "👁️‍🗨️ APNs", "type": "subnet", "insert_after": "🍎 Apple", "glass": "Notify", "ios_only": true, "params": {"default": "🔰 Proxy", "\"TYPE:WIFI\"": "🔰 Proxy", "\"TYPE:CELLULAR\"": "🔘 DIRECT", "hidden": "1"}},
+    {"name": "🥷 AntiIP", "type": "select", "insert_after": "📧 Mail", "glass": "Ninja", "proxies": ["🔘 DIRECT", "🔰 Proxy"], "params": {"include-all-proxies": "true"}},
+    {"name": "🛜 Relay Cellular", "type": "fallback", "insert_after": "🛜 Relay Wi-Fi", "hidden": true, "filter": "(?i)^.*(HKT|GoMaMi|Neburst|Pro).*"},
+    {"name": "🛜 Relay", "type": "subnet", "insert_after": "🛜 Relay Cellular", "params": {"default": "🛜 Relay Wi-Fi", "\"TYPE:WIFI\"": "🛜 Relay Wi-Fi", "\"TYPE:CELLULAR\"": "🛜 Relay Cellular", "hidden": "1"}},
+    {"name": "🇭🇰 HKT Relay", "type": "subnet", "insert_after": "🛜 Relay", "params": {"default": "🛜 Relay Wi-Fi", "\"TYPE:WIFI\"": "🛜 Relay Wi-Fi", "\"TYPE:CELLULAR\"": "🔘 DIRECT", "hidden": "1"}}
+  ],
+  "move_after": {
+    "🚧 AdGuard": "🔰 Proxy",
+    "📺 CNTV": "🚧 AdGuard",
+    "🛜 Relay Wi-Fi": "🇩🇪 Germany",
+    "🛜 Relay Cellular": "🛜 Relay Wi-Fi",
+    "🛜 Relay": "🛜 Relay Cellular",
+    "🇭🇰 HKT Relay": "🛜 Relay",
+    "🇭🇰 HK Relay": "🇭🇰 HKT Relay",
+    "🇨🇳 TW Relay": "🇭🇰 HK Relay",
+    "🇯🇵 JP Relay": "🇨🇳 TW Relay",
+    "🇺🇸 US Relay": "🇯🇵 JP Relay",
+    "🇪🇺 EU Relay": "🇺🇸 US Relay"
+  }
+}

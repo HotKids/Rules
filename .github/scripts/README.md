@@ -26,14 +26,25 @@ Fork 本仓库并启用 GitHub Actions，按需调整订阅、策略及模块。
 
 手动更新时，在 Actions 页面选择对应任务并点击 **Run workflow**。
 
-## 生成私人 Mihomo / Stash / sing-box 配置
+<a name="生成私人-mihomo--stash--sing-box-配置"></a>
 
-只需在同一私密 Gist 维护 **`snell.yaml`**。[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 自动生成 `mihomo.yaml`、`stash.yaml` 和 `sing-box.json`。更新节点时请修改源文件，直接修改生成文件会在下次同步时被覆盖。
+## Generate four client profiles from one Secret Gist
 
-1. 在私密 Gist 的 `snell.yaml` 中填写顶层 `proxies` 或内联 Provider，参见 [Snell v6 示例](../../sing-box/README.md#从私密-gist-同步)。
-2. 在仓库 **Settings → Secrets and variables → Actions** 添加 `MIHOMO_GIST_ID`（Gist ID）与 `GIST_TOKEN`（具有 `gist` 权限的 classic PAT）。已配置的仓库沿用原值。
-3. 运行 **Sync Mihomo Gist**，将生成文件的 Raw 地址分别导入客户端。编辑 Gist 不触发同步，可手动运行或等待每日北京时间 12:00 的定时任务。
+[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) reads **`Snell.conf`** (capital S) and publishes `surge.conf`, `mihomo.yaml`, `stash.yaml` and `sing-box.json` in the same Gist. Edit only `Snell.conf`. The next sync replaces edits to generated files.
 
-Mihomo 和 Stash 使用共享的本地节点及 HTTP Provider。sing-box 只转换本地 Snell 节点。若没有本地 Snell 节点，首次同步跳过 `sing-box.json`，已有该文件时停止发布，避免覆盖现有配置。
+Anyone with the [Secret Gist URL](https://docs.github.com/en/get-started/writing-on-github/editing-and-sharing-content-with-gists/creating-gists#about-gists) can read the files and their history. Treat the Gist and raw URLs as sensitive. Keep the CA and its passphrase on your device whenever possible.
 
-首次切换时，旧 `mihomo.yaml` 的独立订阅和非 Snell 节点自动迁入 `snell.yaml` 的 `mihomo-only` 区域（如有）。原有 Snell 节点以共享列表为准。详见 [同步和迁移说明](MAINTENANCE.md#私人-mihomo-gist)。
+1. Create `Snell.conf` using the example below. Replace the synthetic node with your own Snell settings. For an existing YAML source, follow the [one-time migration](MAINTENANCE.md#one-time-migration) first.
+2. Under **Settings → Secrets and variables → Actions**, set `MIHOMO_GIST_ID` to the Gist ID and `GIST_TOKEN` to a classic personal access token with the `gist` scope. Existing installations can reuse these secrets.
+3. Run **Sync Mihomo Gist** and import the raw URL of each generated file into the corresponding client. Editing the Gist alone does not trigger a run. The workflow runs after **Sync Config** succeeds, on relevant repository changes, and daily at 12:00 Beijing time. Run it manually for immediate updates.
+
+```ini
+[Proxy]
+HK01 = snell, hk.example.invalid, 443, psk=example-only-key, version=6
+
+[Proxy Group]
+
+[MITM]
+```
+
+`[Proxy]` needs at least one Snell node. `[Proxy Group]` is optional and accepts only Surge `select` subscriptions with an HTTPS `policy-path`. Keep the `[MITM]` heading even when empty. See [Surge settings](../../Surge/README.md#generated-surge-profile) and the [publication checks](MAINTENANCE.md#secret-gist-publishing).

@@ -7,6 +7,7 @@
 | 客户端 / 用途 | 导入地址 | 使用前需要调整 |
 |---|---|---|
 | Surge 示例配置 | [Sample.conf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Sample.conf) | 将 `[Proxy]` 中的 `Subscription.conf` 替换为本地订阅文件名 |
+| Surge template | [MySurge.conf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/MySurge.conf) | [Generate a profile with your nodes](#generated-surge-profile) |
 | Surge 主配置 | [Profile.conf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Profile.conf) | 添加节点，检查 DNS、局域网访问和个人策略 |
 | Surge 通用设置模块 | [Profile.sgmodule](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Profile.sgmodule) | 填写当前配置的代理、直连和拒绝策略名 |
 | Loon | [Balloon.lcf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Balloon.lcf) | 在 `[Remote Proxy]` 填写并启用订阅 |
@@ -23,6 +24,15 @@ Surge 示例通过 `#!include` 引用主配置，订阅可独立保存。启用 
 Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 6.10 或更新版本。QUIC 遵循节点的 `block-quic` 设置；新内核的 `auto` 支持自适应回落 TCP，DIRECT 不拦截。Loon、Surfboard 须使用对应配置。
 
 Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval` 和 `tolerance`，优先使用 FilterMap 中的覆盖值。仅当 Surge 首条规则为 TCP 22 直连时同步到 Loon 本地规则，需要支持 [逻辑规则](https://nsloon.app/docs/Rule/logic_rule) 的 Loon 3.1.7+。
+
+### Generated Surge profile
+
+[Sync Config](../.github/workflows/sync-config.yml) builds [MySurge.conf](MySurge.conf) from [Profile.conf](Profile.conf), shared group definitions and [Surge overrides](../.github/scripts/templates/overlays/mysurge.json). This public template has no personal nodes, subscriptions, API credentials or CA. Edit the source files to change the template.
+
+For a complete profile, [set up a Secret Gist](../.github/scripts/README.md#generate-four-client-profiles-from-one-secret-gist). Edit only `Snell.conf` and import the generated `surge.conf` into Surge. The other clients share the Snell nodes.
+
+- An optional `[Proxy Group]` section accepts `select` subscriptions with an HTTPS `policy-path` and an optional HTTPS `icon-url`. For example, `Example = select, policy-path=https://example.invalid/nodes, update-interval=-1` adds Example as a candidate in Proxy, CNTV, Streaming, YouTube, Netflix, Disney+, HBO Max and AntiIP. Only the generated Surge profile receives these groups. The renderer sets `update-interval=-1` when omitted and rejects an automatic interval. Use Surge’s External Resources menu to refresh the subscription manually. The Gist job never downloads it.
+- Leave `[MITM]` empty to keep the CA and its passphrase on your device. This is recommended because anyone with the Gist link can read the contents and history. If you choose to add a certificate, provide `ca-passphrase` and `ca-p12` together. Only `surge.conf` receives these fields. The same applies to `h2`, `hostname`, `skip-server-cert-verify`, `auto-quic-block`, `client-source-address` and `client-process`.
 
 ### Surfboard 的地区组和节点
 
