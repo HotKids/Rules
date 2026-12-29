@@ -20,7 +20,10 @@ NATIVE = "mysurge.overlay.json"
 
 def format_group(group):
     tokens = [group["type"], *group["proxies"]]
-    tokens.extend(f"{key}={value}" for key, value in group["params"].items())
+    for key, value in group["params"].items():
+        if key == "icon-url" and value.strip('"').startswith("https://raw.githubusercontent.com/"):
+            value = _apply_gist_reverse_proxy(value, "fastly.jsdelivr.net")
+        tokens.append(f"{key}={value}")
     line = group["name"] + " = " + ", ".join(tokens)
     if requirement := group.get("requirement"):
         line += " " + requirement
@@ -31,11 +34,11 @@ def _overlay(filename):
     return json.loads((OVERLAYS / filename).read_text(encoding="utf-8"))
 
 
-def subscription_layout():
-    spec = _overlay(NATIVE)["subscriptions"]
+def private_group_layout(kind):
+    spec = _overlay(NATIVE)[kind]
     anchor = spec["insert_after"]
     if not isinstance(anchor, str) or not anchor.strip():
-        raise ValueError("Expected a subscription anchor group")
+        raise ValueError("Expected an anchor for private policy groups")
     return anchor, _overlay_tag(spec.get("tag", ""), NATIVE)
 
 
@@ -93,7 +96,7 @@ def _groups(lines, actions, rules):
             if group.get("hidden"):
                 params["hidden"] = "1"
         if icon:
-            params["icon-url"] = _apply_gist_reverse_proxy(icon, "fastly.jsdelivr.net")
+            params["icon-url"] = icon
         references = set(candidates)
         references.update(value for key, value in params.items()
                           if key in {"include-other-group", "default"} or key.startswith('"TYPE:'))

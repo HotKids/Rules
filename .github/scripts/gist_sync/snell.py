@@ -5,7 +5,8 @@ from .nodes import load_gist_yaml, validate_node
 
 
 _RELAY = '🇸🇱 Relay'
-_SECTIONS = {'[Proxy]', '[Proxy Group]', '[MITM]'}
+_SECTIONS = {'[Proxy]', '[Proxy Group]', '[MITM]', '[General]'}
+_GENERAL_SWITCHES = {'http-api-mcp', 'http-api-tls', 'http-api-web-dashboard'}
 _MITM_KEYS = {'ca-p12', 'ca-passphrase', 'hostname', 'skip-server-cert-verify', 'h2',
               'auto-quic-block', 'client-source-address', 'client-process'}
 _FIELDS = {'psk': 'psk', 'version': 'version', 'user-key': 'userkey', 'mode': 'mode',
@@ -73,8 +74,30 @@ def _node(line):
     return node
 
 
-def parse(conf_text: str) -> tuple[dict, str, str, str]:
-    """Return shared nodes and the exact private Proxy, MITM and Proxy Group bodies."""
+def _check_general(lines):
+    seen = set()
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith(('#', '//')):
+            continue
+        key, _, value = line.partition('=')
+        key, value = key.strip(), value.strip()
+        if key in seen:
+            raise ValueError('Duplicate General field')
+        seen.add(key)
+        if key in _GENERAL_SWITCHES:
+            if value not in {'true', 'false'}:
+                raise ValueError('Invalid General switch')
+        elif key in {'external-controller-access', 'http-api'}:
+            prefix = r'[^\s@,]+@' if key == 'http-api' else ''
+            match = re.fullmatch(prefix + r'127\.0\.0\.1:([0-9]{1,5})', value)
+            if not match or not 1 <= int(match[1]) <= 65535:
+                raise ValueError('Invalid loopback control endpoint')
+        else:
+            raise ValueError('Unsupported General field')
+
+
+def parse(conf_text: str) -> tuple[dict, str, str, str, str]:
+    """Return shared nodes and the private Proxy, MITM, Proxy Group and General bodies."""
     parts = _sections(conf_text)
     nodes, names = [], set()
     for line in parts['[Proxy]']:
@@ -98,8 +121,10 @@ def parse(conf_text: str) -> tuple[dict, str, str, str]:
         if not separator or key not in _MITM_KEYS or key in seen:
             raise ValueError('Unsupported or duplicate MITM field')
         seen.add(key)
+    general = parts.get('[General]', [])
+    _check_general(general)
     return ({'proxies': nodes}, ''.join(parts['[Proxy]']), ''.join(parts['[MITM]']),
-            ''.join(parts.get('[Proxy Group]', [])))
+            ''.join(parts.get('[Proxy Group]', [])), ''.join(general))
 
 
 def _check_legacy(source):

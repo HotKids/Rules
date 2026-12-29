@@ -1,6 +1,10 @@
 {
   "_comment": "Apply Surge changes after the shared MyScript groups. Use MyScriptColor icons and retain native device requirements.",
   "output": "Surge/MySurge.conf",
+  "device_groups": {
+    "insert_after": "🏠 Gateway",
+    "tag": "Ponte"
+  },
   "subscriptions": {
     "insert_after": "🇺🇳 Server",
     "tag": "Subscriptions"

@@ -266,19 +266,20 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 发布程序只读取 `Snell.conf`，不会改写、恢复或删除它。源文件缺失或无效时，发布停止。请修复源文件后重新运行工作流，程序不会从生成文件中恢复已删除的节点。
 
 - `[Proxy]` 至少需要一个名称唯一的 Snell 节点。必填项为服务器地址、端口、`psk` 和 `version`（4、5 或 6）。可选项包括 `user-key`（也可写作 `userkey`）、`reuse`、`tfo`、`udp-relay` 和 `underlying-proxy`。开关使用 `true` 或 `false`。只有 v6 支持 `mode`，可选 `default` 或 `unshaped`。
-- `[Proxy Group]` 可省略，仅接受使用 HTTPS `policy-path` 的 `select` 订阅组。订阅只允许手动更新，`update-interval` 须为 `-1`，省略时自动补齐。订阅组的插入位置见 [Surge 个人设置](../../Surge/README.md#snellconf-中的个人设置)。
-- `[MITM]` 须保留标题，内容可以留空。订阅和 MITM 设置仅写入 `surge.conf`。源文件中出现重复的配置段、重名节点或 `#!` 指令会导致校验失败。
+- `[General]` 可省略。本机控制仅允许监听 `127.0.0.1` 的 `http-api`、`external-controller-access` 和三个布尔开关 `http-api-mcp`、`http-api-tls`、`http-api-web-dashboard`。
+- `[Proxy Group]` 可省略。支持以 `DEVICE:` 为唯一候选的 `select` 设备组、带 SSID 和默认策略的 `subnet` 组，以及使用 HTTPS `policy-path` 的 `select` 订阅组。订阅只允许手动更新，`update-interval` 须为 `-1`，省略时自动补齐。订阅组的插入位置见 [Surge 个人设置](../../Surge/README.md#snellconf-中的个人设置)。
+- `[MITM]` 须保留标题，内容可以留空。本机控制、设备组、订阅和 MITM 设置仅写入 `surge.conf`。源文件中出现重复的配置段、重名节点或 `#!` 指令会导致校验失败。
 
 | 生成文件 | 处理方式 |
 |---|---|
-| `surge.conf` | 将原生节点、可选订阅组和 MITM 设置合入 `Surge/MySurge.conf`，保留中转组原名。首行的 `#!MANAGED-CONFIG` 用当前 Gist 的所有者和 ID 生成不含版本号的 Raw 地址，设置 `interval=86400`。 |
+| `surge.conf` | 将原生节点、本机控制、设备组、订阅和 MITM 设置合入 `Surge/MySurge.conf`，保留中转组原名。首行的 `#!MANAGED-CONFIG` 用当前 Gist 的所有者和 ID 生成不含版本号的 Raw 地址，设置 `interval=86400`。 |
 | `mihomo.yaml` | 对 `Clash/Mihomo.yaml` 应用 `myscript.overlay.json`，移除默认关闭的策略组和规则。 |
 | `stash.yaml` | 使用 `Clash/Script/MyStash.stoverride` 的默认参数和本地节点生成完整配置，移除覆写元数据和合并标记。 |
 | `sing-box.json` | 按已校验的 Stash 节点、分组顺序和地区筛选条件替换 `sing-box/config.json` 中的示例节点。省略没有节点的地区组，对应规则改用主代理。 |
 
 在 `extra_pool_groups` 中用 `insert_after` 指定分组位置。可选的 `tag` 用于在 Surge、YAML、Stash 和 JavaScript 文件中生成分段注释，不写入策略参数。
 
-在 [mysurge.overlay.json](templates/overlays/mysurge.overlay.json) 的 `subscriptions` 中，用 `insert_after` 和 `tag` 指定私人订阅段的位置和标题。只在生成 `surge.conf` 且存在订阅时插入该段。目标策略组不存在时停止发布。订阅名和地址保留在 `Snell.conf` 中。
+在 [mysurge.overlay.json](templates/overlays/mysurge.overlay.json) 中，`device_groups` 和 `subscriptions` 分别通过 `insert_after` 和 `tag` 指定设备组和订阅组的位置与标题。生成 `surge.conf` 时仅插入有内容的段落，找不到目标策略组时停止发布。私人策略组和公开模板共用图标处理逻辑。GitHub Raw 图标转为 `fastly.jsdelivr.net` 地址，订阅的 `policy-path` 保持原样。
 
 四个客户端共用 `Snell.conf` 中的中转组名称。Surge 从 `myscript.overlay.json` 继承六个中转组。`🇸🇱 Relay` 使用 `url-test`，容差为 50 毫秒。五个地区中转组使用 `fallback`。在 Surge 中，这六组启用后均每 300 秒检测一次，不区分网络类型。Mihomo 和 Stash 将 `underlying-proxy` 转为 `dialer-proxy`，sing-box 将其转为 `detour`，直连时省略 `detour`。转换时保留文本密钥的前导零，端口和开关分别保留为整数和布尔值。
 

@@ -21,7 +21,8 @@ class SnellSourceTests(unittest.TestCase):
             dict(NODE, name='US Test', **{'dialer-proxy': '🇺🇸 US Relay'}),
         ]
         native = snell.migrate(yaml.safe_dump({'proxies': nodes}))
-        shared, proxies, mitm, groups = snell.parse(native)
+        shared, proxies, mitm, groups, general = snell.parse(native)
+        self.assertEqual(general, '')
         self.assertEqual(shared, {'proxies': nodes})
         self.assertIn('reuse=false', proxies)
         self.assertEqual(proxies.count('underlying-proxy="🇸🇱 Relay"'), 2)
@@ -35,8 +36,13 @@ class SnellSourceTests(unittest.TestCase):
         proxy = LINE + ', user-key = "00091", tfo = false\n'
         group = 'Demo = select, policy-path=https://example.invalid/a?b=1&c=2\n'
         mitm = 'ca-passphrase = example-only\r\nca-p12 = TEST//OPAQUE==\r\nhostname = *.invalid\r\n'
-        source = f'[Proxy]\n{proxy}[Proxy Group]\n{group}[MITM]\n{mitm}'
-        shared, raw, cert, paths = snell.parse(source)
+        general = ('# Local control only\r\nhttp-api-tls=false\r\n'
+                   'external-controller-access = 127.0.0.1:1\r\n'
+                   'http-api = example-only==@127.0.0.1:65535\r\n'
+                   'http-api-mcp = true\r\nhttp-api-web-dashboard = false\r\n')
+        source = f'[General]\n{general}[Proxy]\n{proxy}[Proxy Group]\n{group}[MITM]\n{mitm}'
+        shared, raw, cert, paths, settings = snell.parse(source)
+        self.assertEqual(settings, general)
         self.assertEqual(raw, proxy)
         self.assertEqual(cert, mitm)
         self.assertEqual(paths, group)
@@ -48,10 +54,20 @@ class SnellSourceTests(unittest.TestCase):
         source = ('proxies: [{name: A, type: snell, server: 192.0.2.5, port: 80, '
                   'psk: 00000000000123, version: 6, user-key: 000123}]\n')
         native = snell.migrate(source)
-        shared, _, _, group = snell.parse(native.replace('[Proxy Group]', ''))
+        shared, _, _, group, _ = snell.parse(native.replace('[Proxy Group]', ''))
         self.assertEqual(shared['proxies'][0]['psk'], '00000000000123')
         self.assertEqual(shared['proxies'][0]['userkey'], '000123')
         self.assertEqual(group, '')
+
+    def test_private_general_requires_loopback_and_known_unique_keys(self):
+        for bad in ('dns-server = 127.0.0.1', 'http-api-mcp = 1', 'http-api-tls=true\nhttp-api-tls=false',
+                    'external-controller-access = 0.0.0.0:6170', 'external-controller-access = 127.0.0.1:0',
+                    'http-api = example-only@192.0.2.10:6171', 'http-api = @127.0.0.1:6171',
+                    'http-api = example-only@127.0.0.1:65536', 'http-api = example-only@127.0.0.1:6171,extra',
+                    'http-api = example-only@0.0.0.0:6171@127.0.0.1:6171', '[General]'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as error:
+                snell.parse(f'[Proxy]\n{LINE}\n[MITM]\n[General]\n{bad}\n')
+            self.assertNotIn('example-only', str(error.exception))
 
     def test_old_template_groups_and_explicit_udp_switch(self):
         names = ['🇸🇱 Relay', '🇭🇰 HK Relay', '🇨🇳 TW Relay', '🇯🇵 JP Relay', '🇺🇸 US Relay', '🇪🇺 EU Relay']

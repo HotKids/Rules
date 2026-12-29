@@ -31,6 +31,17 @@ Private = select, policy-path=https://example.invalid/private?key=test-only, ico
 PRIVATE = 'ca-p12 = opaque==\nca-passphrase = 000abc=def\nh2 = false\n'
 GIST_ID = 'a' * 32
 MANAGED = f'#!MANAGED-CONFIG https://gist.githubusercontent.com/Example-User/{GIST_ID}/raw/surge.conf interval=86400'
+CONTROL = """[General]
+external-controller-access = 127.0.0.1:9010
+http-api = sample-only@127.0.0.1:9011
+http-api-mcp = true
+http-api-tls = false
+http-api-web-dashboard = true
+
+"""
+DEVICES = '''Home = subnet, default=Desktop, "SSID:Test WiFi"=🔘 DIRECT
+Desktop = select, DEVICE:TESTMAC, hidden=1
+'''
 
 
 def base():
@@ -134,6 +145,7 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertIn('\n# Subscriptions\n# > Private\nPrivate = ', profile)
         self.assertNotIn('ca-p12 =', profile)
         private_line = next(l for l in lines if l.startswith('Private ='))
+        self.assertIn('icon-url=https://example.invalid/icon.png', private_line)
         self.assertEqual(private_line.count('update-interval=-1'), 1)
         self.assertEqual(render(gist(SOURCE.replace('icon-url=', 'update-interval=-1, icon-url=')))[
             'surge.conf'].count('update-interval=-1'), 1)
@@ -149,6 +161,47 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertEqual(lines[server+5:server+7], ['', '# Area'])
         self.assertNotIn('\n\n\n', '\n'.join(lines))
         self.assertNotIn('# Subscriptions', BASE.read_text())
+
+    def test_private_icons_share_the_public_cdn_without_rewriting_policy_paths(self):
+        raw = 'https://raw.githubusercontent.com/HotKids/Rules/master/'
+        cdn = 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/'
+        path = 'Quantumult/X/Images/Liquid%20Glass/TV.png'
+        source = SOURCE.replace('https://example.invalid/private', raw + 'example').replace(
+            'icon-url=https://example.invalid/icon.png', f'icon-url = "{raw}{path}"')
+        source = source.replace('[Proxy Group]\n', '[Proxy Group]\n' + DEVICES.rstrip() + f', icon-url={raw}{path}\n')
+        lines = _sections(render(gist(source))['surge.conf'])['Proxy Group']
+        private = next(l for l in lines if l.startswith('Private = '))
+        self.assertIn(f'policy-path={raw}example?key=test-only, icon-url="{cdn}{path}", update-interval=-1', private)
+        self.assertIn(f'Desktop = select, DEVICE:TESTMAC, hidden=1, icon-url={cdn}{path}', lines)
+
+    def test_device_groups_and_local_controllers_stay_private_and_out_of_subscription_slots(self):
+        original = render(gist(SOURCE))
+        source = CONTROL + SOURCE.replace('[Proxy Group]\n', '[Proxy Group]\n' + DEVICES + '\n')
+        updated = render(gist(source))
+        sections = _sections(updated['surge.conf'])
+        self.assertIn(CONTROL.split('\n', 1)[1].rstrip(), '\n'.join(sections['General']))
+        lines = sections['Proxy Group']
+        gateway = next(i for i, line in enumerate(lines) if line.startswith('🏠 Gateway = '))
+        self.assertEqual(lines[gateway+1:gateway+7], ['', '# Ponte', *DEVICES.splitlines(), '', '# Nodes'])
+        self.assertNotIn('Home', next(line for line in lines if line.startswith('🔰 Proxy = ')))
+        self.assertEqual(sections['Ponte'], _sections(BASE.read_text())['Ponte'])
+        self.assertEqual(sections['Rule'], _sections(BASE.read_text())['Rule'])
+        for file in ('mihomo.yaml', 'stash.yaml', 'sing-box.json'):
+            self.assertEqual(updated[file], original[file])
+
+    def test_device_only_profile_needs_no_subscription(self):
+        source = SOURCE[:SOURCE.index('Private =')] + DEVICES + '\n[MITM]\n'
+        rendered = render(gist(source))['surge.conf']
+        self.assertIn('# Ponte\n' + DEVICES, rendered)
+        self.assertNotIn('# Subscriptions', rendered)
+
+    def test_invalid_device_references_and_unrelated_groups_fail_closed(self):
+        for bad in (DEVICES.replace('default=Desktop', 'default=Missing'),
+                    DEVICES.replace('🔘 DIRECT', 'Missing'), DEVICES.replace('🔘 DIRECT', 'Home'),
+                    DEVICES.replace('DEVICE:TESTMAC', 'Unknown'), DEVICES.replace('DEVICE:TESTMAC', 'DEVICE:'),
+                    DEVICES.replace('hidden=1', 'policy-path=https://example.invalid/nodes')):
+            with self.subTest(bad=bad), self.assertRaises(pub.PublishError):
+                render(gist(SOURCE.replace('[Proxy Group]\n', '[Proxy Group]\n' + bad)))
 
     def test_subscription_layout_uses_overlay_and_preserves_source_order(self):
         source = SOURCE.replace('Private =', '\n# > Private\nPrivate =').replace(

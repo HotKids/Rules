@@ -43,7 +43,11 @@ Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval`
 
 #### Snell.conf 中的个人设置
 
+**本机控制**　可在 `[General]` 中设置 `external-controller-access`、`http-api`、`http-api-mcp`、`http-api-tls` 和 `http-api-web-dashboard`。两个监听地址均限 `127.0.0.1`。持有 Gist 链接的人能读取 API 口令，建议使用独立口令。
+
 **节点与中转**　在 `[Proxy]` 中填写 Snell 节点。在需要中转的节点末尾加上 `underlying-proxy="🇸🇱 Relay"`，即可在任意网络下按延迟自动选择中转节点。主中转组筛选名称中含 `GoMaMi`、`Neburst` 或 `Pro` 的节点。香港、台湾、日本、美国和欧洲的五个地区中转组按节点顺序依次尝试。引用的中转组须有匹配的节点，且不能选中依赖自身的节点。
+
+**Ponte 设备组**　在 `[Proxy Group]` 中用 `select` 引用一个 `DEVICE:设备名`，用 `subnet` 的 `default` 和 `"SSID:网络名"` 指定不同网络下的策略。设备组默认排在 `🏠 Gateway` 后，可在 [mysurge.overlay.json](../.github/scripts/templates/overlays/mysurge.overlay.json) 的 `device_groups` 中调整 `insert_after` 和 `tag`。设备组不会加入订阅候选列表。
 
 **订阅**　可在 `[Proxy Group]` 添加 `select` 类型的订阅组。`policy-path` 必填，`icon-url` 可选，两者均须使用 HTTPS。订阅组会加入 Proxy、CNTV、Streaming、YouTube、Netflix、Disney+、HBO Max 和 AntiIP 的候选列表。
 
@@ -58,7 +62,7 @@ Example = select, policy-path=https://example.invalid/nodes, update-interval=-1
 
 **MITM**　建议保留 `[MITM]` 标题并将内容留空，在设备上保管 CA 证书和密码。持有 Gist 链接的人都能查看文件和历史记录。如需写入证书，须同时提供 `ca-passphrase` 和 `ca-p12`。此处还支持 `h2`、`hostname`、`skip-server-cert-verify`、`auto-quic-block`、`client-source-address` 和 `client-process`。
 
-订阅和 MITM 设置只写入 `surge.conf`，其余三个客户端只共用 `[Proxy]` 中的 Snell 节点。
+本机控制、Ponte 设备组、订阅和 MITM 设置只写入 `surge.conf`，其余三个客户端只共用 `[Proxy]` 中的 Snell 节点。
 
 ### Surfboard 的地区组和节点
 

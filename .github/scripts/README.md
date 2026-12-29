@@ -36,7 +36,7 @@ Fork 本仓库并启用 GitHub Actions，按需调整订阅、策略及模块。
 
 | 客户端 | 导入文件 | 配置来源 |
 |---|---|---|
-| Surge | `surge.conf` | [MySurge 模板](../../Surge/README.md#自动生成-mysurge-配置) 加上节点、可选订阅和 MITM 设置 |
+| Surge | `surge.conf` | [MySurge 模板](../../Surge/README.md#自动生成-mysurge-配置) 加上节点及可选的本机控制、Ponte 设备组、订阅和 MITM 设置 |
 | Mihomo | `mihomo.yaml` | [Mihomo.yaml](../../Clash/Mihomo.yaml) 应用 [MyScript 覆写](templates/overlays/myscript.overlay.json)，默认开启局域网代理共享，DNS 监听 `0.0.0.0:1053` |
 | Stash | `stash.yaml` | 按 [MyStash](../../Clash/Script/MyStash.stoverride) 的默认参数生成完整配置，可直接导入 |
 | sing-box | `sing-box.json` | 使用 [sing-box 模板](../../sing-box/README.md#从私密-gist-同步)，沿用 MyStash 的地区筛选条件 |
@@ -59,6 +59,6 @@ HK01 = snell, hk.example.invalid, 443, psk=example-only-key, version=6, underlyi
 
 示例中的 `HK Pro` 是中转节点，`HK01` 通过 `🇸🇱 Relay` 使用它。只用一个节点时，可以只保留 `HK01` 并删除 `, underlying-proxy="🇸🇱 Relay"`。`[Proxy]` 至少需要一个 Snell 节点。
 
-`[Proxy Group]` 可省略，仅接受带 HTTPS `policy-path` 的 `select` 订阅组。`[MITM]` 可留空，须保留标题。Mihomo、Stash 和 sing-box 只读取 `[Proxy]` 中的节点。详见 [Surge 个人设置](../../Surge/README.md#snellconf-中的个人设置)和[发布校验](MAINTENANCE.md#校验与发布)。
+`[General]` 和 `[Proxy Group]` 可省略，分别用于本机 API 和控制器设置，以及 Ponte 设备组和订阅组。`[MITM]` 可留空，须保留标题。Mihomo、Stash 和 sing-box 只读取 `[Proxy]` 中的节点。详见 [Surge 个人设置](../../Surge/README.md#snellconf-中的个人设置)和[发布校验](MAINTENANCE.md#校验与发布)。
 
 修改 Gist 后不会立即触发同步。工作流在北京时间每天 12:00、**Sync Config** 成功后或仓库相关文件变更时运行。如需立即生成新配置，请手动运行 **Sync Mihomo Gist**。Surge 导入 `surge.conf` 后，主配置的自动更新间隔为 24 小时，外部订阅仍需手动刷新。
