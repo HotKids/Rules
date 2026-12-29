@@ -60,9 +60,6 @@ def _groups(lines, actions):
     for group in groups:
         name = group["name"]
         candidates = group.setdefault("proxies", [])
-        if last := group.get("last"):
-            candidates.remove(last)
-            candidates.append(last)
         if source := group.get("candidates"):
             candidates.extend(by_name[source]["proxies"])
         params = group.setdefault("params", {})

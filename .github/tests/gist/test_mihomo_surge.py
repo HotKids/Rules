@@ -100,7 +100,8 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertEqual(set(slots), {'🔰 Proxy', '📺 CNTV', '🎬 Streaming', '🔴 YouTube',
                                       '⚫️ Netflix', '🔵 Disney+', '🟣 HBO Max', '🥷 AntiIP'})
         self.assertEqual(slots['🔰 Proxy'][-2:], ['Private', '🔘 DIRECT'])
-        self.assertEqual(slots['🎬 Streaming'][-2:], ['Private', '🔰 Proxy'])
+        self.assertEqual(slots['🎬 Streaming'][0], '🔰 Proxy')
+        self.assertEqual(slots['🎬 Streaming'][-2:], ['🇺🇳 Server', 'Private'])
         self.assertEqual(slots['🥷 AntiIP'][-1], 'Private')
         self.assertNotIn('ca-p12 =', profile)
         private_line = next(l for l in lines if l.startswith('Private ='))

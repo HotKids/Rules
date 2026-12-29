@@ -42,18 +42,23 @@ class SurgeTests(unittest.TestCase):
 
     def test_shared_regions_and_surge_candidates_keep_their_order(self):
         policies = groups(surge.render(PROFILE))
+        defaults = groups(PROFILE)
         stream = policies['🎬 Streaming']['proxies']
-        self.assertEqual(stream[-4:], ['🇬🇧 England', '🇩🇪 Germany', '🇺🇳 Server', '🔰 Proxy'])
+        expected = defaults['🎬 Streaming']['proxies'].copy()
+        at = expected.index('🇺🇸 America') + 1
+        expected[at:at] = ['🇬🇧 England', '🇩🇪 Germany']
+        self.assertEqual(stream, expected)
         for name in ('🔴 YouTube', '⚫️ Netflix', '🔵 Disney+', '🟣 HBO Max'):
             self.assertEqual(policies[name]['proxies'], stream)
-        defaults = groups(PROFILE)
         for name in ('🔍 Google', '📬 Telegram'):
             with self.subTest(group=name):
                 self.assertEqual(policies[name]['proxies'], defaults[name]['proxies'])
         self.assertEqual(policies['🤖 AIGC']['proxies'][1], '🇩🇪 Germany')
         self.assertEqual(policies['🚧 AdGuard']['params']['policy-path'],
                          'https://raw.githubusercontent.com/HotKids/Rules/master/Surge/ADVERTISING.list')
-        for name in stream[:-2]:
+        for name in stream:
+            if name in ('🔰 Proxy', '🇺🇳 Server'):
+                continue
             self.assertEqual(policies[name]['type'], 'fallback')
             self.assertEqual(policies[name]['params']['timeout'], '3')
             self.assertEqual(policies[name]['params']['no-alert'], '1')
