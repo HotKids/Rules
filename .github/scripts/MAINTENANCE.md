@@ -217,6 +217,8 @@ Stash 转换模块统一存放在 `Surge/Module/Stash/`；两份面板覆写继�
 
 规则、映射、重写和脚本通过[行级条件](https://manual.nssurge.com/profile/requirement.html)判断对应开关是否为大写 `NO`。来源已有条件时取交集并保留其前置或后置写法。保留脚本接收的原参数名。
 
+在 [app_labels.py](module_sync/app_labels.py) 中按应用名和上游参数名维护子项的中文短标题。Surge 用 `应用名-标题` 保存设置，改名可能重置用户选择。标题在同一应用内须唯一。未收录的子项沿用上游参数名和说明，补齐标题后只保留通用说明和应用补充提示。
+
 Module 来源也支持 QX `.snippet`：先经 [qx_convert.py](module_sync/qx_convert.py) 转成 Surge 配置，再复用现有输出器。清单格式仍为 `URL,输出名 #!name=标题 #!category=分类`；例如 `BlockAds.sgmodule` 只生成 Surge 模块，不指定后缀仍同时生成两种格式。转换保留规则值、正则和顺序；四类域名规则的内置 REJECT 系列统一补上 `extended-matching`，增加 TLS SNI / HTTP Host 匹配。IPv4/IPv6 CIDR 的内置 REJECT 系列统一补上 `no-resolve`，不为未解析域名主动触发 DNS。已有标记不重复添加，DIRECT、代理、自定义策略以及 GEOIP/IP-ASN 保持来源设置，不额外添加 `pre-matching`。原生 Surge 模块继续保留上游参数。HTTP 200 拦截使用空响应映射，echo 脚本使用请求脚本返回模拟响应；只有能确认源码不读取请求正文（`$request` 仅以 `body`/`bodyBytes` 之外的固定属性出现）时，echo 路由才省略 `requires-body`，无法确认一律保留。未知可执行项中止同步，避免发布缺项配置。
 
 Module 来源支持 Loon `.plugin`、`.lpx` 及可确认的 Loon 脚本语法，由 [loon_convert.py](module_sync/loon_convert.py) 调用同一固定版本、校验 SHA-256 的本地 Script-Hub 转换器。`original` 说明追加到 `desc`，`tag` 映射为 `category`（显式分类及清单覆盖优先），输出移除 `original`、`tag`、`loon_version`。Loon 的直链判定独立于 QX。默认情况下，每一处 `$done` 都是直接调用，且参数为仅含 `body`、`headers`、`url` 普通属性的对象字面量时（适配层对这类结果原样放行），保留上游直链；出现 `status`、`response`、展开、计算属性、别名、注释或字符串中的 `$done` 等任何无法确认的写法都继续适配。其余受支持脚本由 [loon_scripts.py](module_sync/loon_scripts.py) 和 [loon_runtime.js](module_sync/loon_runtime.js) 生成独立适配，保留原业务源码及原生二进制正文，归一完成回调的状态码和模拟响应结构；需要 WebAPI 时设置对应脚本引擎。取舍：直链脚本与原生 Loon 行为一致，不经过适配文件的同步异常兜底（见下文）。Loon 和 QX 各自管理适配文件归属，名称冲突在写入前拒绝；来源转换、远程 jq 依赖及全部 JS 准备完成后才写入产物。未知配置或 API 不静默发布。

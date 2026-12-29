@@ -6,6 +6,7 @@ from unittest.mock import patch
 import yaml
 
 from support import ROOT, load_rules
+from module_sync.app_labels import APP_LABELS
 from module_sync.convert import module_targets, merge_modules, render_surge, render_stash, parse_module, app_controlled_line
 
 
@@ -111,6 +112,48 @@ Test = type=http-response, argument=one="{{{one}}}"&two="{{{two}}}"
         self.assertIn('argument="one={{{甲-one}}}&two={{{甲-two}}}"', sections['Script'][1])
         with self.assertRaisesRegex(ValueError, 'Unexpected switch query'):
             merge_modules([('test.plugin', text.replace('&two=', '&other='), options)])
+
+    def test_chinese_switch_titles_preserve_upstream_keys_order_and_defaults(self):
+        native = r'''#!arguments=searchHotArea:true,memberPointMall:false
+#!arguments-desc=• searchHotArea：搜索页热门商圈\n• memberPointMall：会员页积分商城
+[Script]
+Test = type=http-response,argument="searchHotArea={{{searchHotArea}}}&memberPointMall={{{memberPointMall}}}"
+'''
+        plugin = '''#!arguments=hide_home_hotitem:false
+[Script]
+Other = type=http-response,argument=hide_home_hotitem="{{{hide_home_hotitem}}}"
+'''
+        meta, sections, _ = merge_modules([
+            ('native', native, {'app': '亚朵:yaduo'}),
+            ('converted', plugin, {'app': '大麦:com', 'switch-query': 'true'}),
+        ])
+        self.assertEqual(meta['arguments'], '亚朵:yaduo,亚朵-搜索页热门商圈:true,亚朵-会员页积分商城:false,'
+                                            '大麦:com,大麦-首页必看演出:false')
+        self.assertNotIn('searchHotArea', meta['arguments-desc'])
+        scripts = '\n'.join(sections['Script'])
+        self.assertIn('argument="searchHotArea={{{亚朵-搜索页热门商圈}}}&memberPointMall={{{亚朵-会员页积分商城}}}"', scripts)
+        self.assertIn('argument="hide_home_hotitem={{{大麦-首页必看演出}}}"', scripts)
+
+    def test_switch_titles_are_unique_and_safe_in_surge_arguments(self):
+        for app, labels in APP_LABELS.items():
+            with self.subTest(app=app):
+                self.assertEqual(len(set(labels.values())), len(labels))
+                for title in labels.values():
+                    self.assertRegex(title, r'[一-龥]')
+                    self.assertRegex(title, r'^\w+$')
+
+    def test_new_switches_keep_their_help_and_cannot_shadow_localized_titles(self):
+        source = '''#!arguments=searchHotArea:true,newKey:false
+#!arguments-desc=newKey: New setting
+[Script]
+Test = type=http-response,argument=newKey={{{newKey}}}
+'''
+        options = {'app': '亚朵:yaduo'}
+        meta, sections, _ = merge_modules([('one', source, options)])
+        self.assertIn('亚朵-newKey: New setting', meta['arguments-desc'])
+        self.assertIn('newKey={{{亚朵-newKey}}}', sections['Script'][1])
+        with self.assertRaisesRegex(ValueError, 'Duplicate switch title'):
+            merge_modules([('one', source.replace('newKey', '搜索页热门商圈'), options)])
 
     def test_optional_apps_reject_ambiguous_or_uncontrolled_sources(self):
         text = '[MITM]\nhostname = %APPEND% api.aaa.example'
