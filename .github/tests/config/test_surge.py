@@ -24,8 +24,11 @@ class SurgeTests(unittest.TestCase):
             'FINAL,🔰 Proxy,dns-failed', 'FINAL,🔘 DIRECT,dns-failed')
         result = surge.render(changed)
         actual, original = _sections(result), _sections(changed)
-        for section in ['Host', 'Rule', 'Ponte']:
+        for section in ['Host', 'Ponte']:
             self.assertEqual(actual[section], original[section])
+        inherited = iter(actual['Rule'])
+        for rule in original['Rule']:
+            self.assertIn(rule, inherited)
         self.assertNotIn('Script', actual)
         proxies = original['Proxy'].copy()
         proxies.remove('🔘 DIRECT = direct')
@@ -48,6 +51,43 @@ class SurgeTests(unittest.TestCase):
         script = 'Example = type=cron, cronexp="0 8 * * *", script-path=example.js'
         source = PROFILE.replace('[MITM]', script + '\n\n[MITM]')
         self.assertEqual(_sections(surge.render(source))['Script'], [script, ''])
+
+    def test_streaming_rules_precede_the_shared_list_and_follow_device_requirements(self):
+        rendered = surge.render(PROFILE)
+        policies = groups(rendered)
+        rules = _sections(rendered)['Rule']
+        original = _sections(PROFILE)['Rule']
+        anchor = next(line for line in original if '/Streaming.list,🎬 Streaming,' in line)
+        start, end = original.index(anchor), rules.index(anchor)
+        self.assertEqual(rules[:start], original[:start])
+        inserted = [line for line in rules[start:end] if not line.startswith('#')]
+        services = [('🔴 YouTube', 'YouTube'), ('⚫️ Netflix', 'Netflix'),
+                    ('🔵 Disney+', 'Disney+'), ('🟣 HBO Max', 'HBO_Max')]
+        expected = []
+        for name, file in services:
+            path = f'Surge/RULE-SET/{file}.list'
+            self.assertTrue((ROOT / path).is_file())
+            expected.append(f'RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/{path},'
+                            f'{name},extended-matching ' + policies[name]['requirement'])
+        self.assertEqual(inserted, expected)
+
+    def test_apns_routes_only_on_ios_before_general_apple_rules(self):
+        rendered = surge.render(PROFILE)
+        rules = _sections(rendered)['Rule']
+        name = '👁️‍🗨️ APNs'
+        line = ('RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/'
+                f'Apple/APNS.list,{name},extended-matching ' + groups(rendered)[name]['requirement'])
+        self.assertEqual(rules.count(line), 1)
+        self.assertLess(rules.index(line), rules.index('# >> Apple Services'))
+
+    def test_antiip_uses_the_shared_geoloc_list_before_general_fallbacks(self):
+        rules = _sections(surge.render(PROFILE))['Rule']
+        targets = [line for line in rules if ',🥷 AntiIP' in line]
+        self.assertEqual(targets, [
+            'RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/'
+            'GeoLoc.list,🥷 AntiIP,extended-matching'
+        ])
+        self.assertLess(rules.index(targets[0]), rules.index('# > Speedtest'))
 
     def test_service_headings_follow_their_sections(self):
         lines = _sections(surge.render(PROFILE))['Proxy Group']

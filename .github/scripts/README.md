@@ -28,23 +28,37 @@ Fork 本仓库并启用 GitHub Actions，按需调整订阅、策略及模块。
 
 <a name="生成私人-mihomo--stash--sing-box-配置"></a>
 
-## Generate four client profiles from one Secret Gist
+<a name="generate-four-client-profiles-from-one-secret-gist"></a>
 
-[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) reads **`Snell.conf`** (capital S) and publishes `surge.conf`, `mihomo.yaml`, `stash.yaml` and `sing-box.json` in the same Gist. Edit only `Snell.conf`. The next sync replaces edits to generated files.
+## 用一个 Gist 生成四份配置
 
-Anyone with the [Secret Gist URL](https://docs.github.com/en/get-started/writing-on-github/editing-and-sharing-content-with-gists/creating-gists#about-gists) can read the files and their history. Treat the Gist and raw URLs as sensitive. Keep the CA and its passphrase on your device whenever possible.
+[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 从私密 Gist 读取 **`Snell.conf`**（首字母大写），在同一个 Gist 中生成以下文件。日常只需修改 `Snell.conf`，直接改动生成的文件会在下次同步时被覆盖。
 
-1. Create `Snell.conf` using the example below. Replace the synthetic node with your own Snell settings. For an existing YAML source, follow the [one-time migration](MAINTENANCE.md#one-time-migration) first.
-2. Under **Settings → Secrets and variables → Actions**, set `MIHOMO_GIST_ID` to the Gist ID and `GIST_TOKEN` to a classic personal access token with the `gist` scope. Existing installations can reuse these secrets.
-3. Run **Sync Mihomo Gist** and import the raw URL of each generated file into the corresponding client. Editing the Gist alone does not trigger a run. The workflow runs after **Sync Config** succeeds, on relevant repository changes, and daily at 12:00 Beijing time. Run it manually for immediate updates.
+| 客户端 | 导入文件 | 配置来源 |
+|---|---|---|
+| Surge | `surge.conf` | [MySurge 模板](../../Surge/README.md#自动生成-mysurge-配置) 加上节点、可选订阅和 MITM 设置 |
+| Mihomo | `mihomo.yaml` | [Mihomo.yaml](../../Clash/Mihomo.yaml) 应用 [MyScript 覆写](templates/overlays/myscript.overlay.json)，默认开启局域网代理共享，DNS 监听 `0.0.0.0:1053` |
+| Stash | `stash.yaml` | 按 [MyStash](../../Clash/Script/MyStash.stoverride) 的默认参数生成完整配置，可直接导入 |
+| sing-box | `sing-box.json` | 使用 [sing-box 模板](../../sing-box/README.md#从私密-gist-同步)，沿用 MyStash 的地区筛选条件 |
+
+**请妥善保管 Gist 和 Raw 链接。** 任何持有[私密 Gist 链接](https://docs.github.com/en/get-started/writing-on-github/editing-and-sharing-content-with-gists/creating-gists#about-gists)的人都能查看文件及其历史记录。建议将 CA 证书和密码保留在设备上。
+
+1. 创建私密 Gist（Secret gist），按下方示例新建 `Snell.conf`，将示例节点替换为自己的节点。已使用 `snell.yaml` 的用户请先[迁移旧版节点配置](MAINTENANCE.md#迁移旧版节点配置)。
+2. 在仓库的 **Settings → Secrets and variables → Actions** 中添加两个仓库密钥。`MIHOMO_GIST_ID` 填写 Gist ID，`GIST_TOKEN` 填写具有 `gist` 权限的个人访问令牌（classic）。已设置的密钥可继续使用。
+3. 在 Actions 中手动运行 **Sync Mihomo Gist**。成功后，将上表中对应文件的 Raw 地址导入客户端。
 
 ```ini
 [Proxy]
-HK01 = snell, hk.example.invalid, 443, psk=example-only-key, version=6
+HK Pro = snell, relay.example.invalid, 443, psk=example-only-key, version=6
+HK01 = snell, hk.example.invalid, 443, psk=example-only-key, version=6, underlying-proxy="🇸🇱 Relay"
 
 [Proxy Group]
 
 [MITM]
 ```
 
-`[Proxy]` needs at least one Snell node. `[Proxy Group]` is optional and accepts only Surge `select` subscriptions with an HTTPS `policy-path`. Keep the `[MITM]` heading even when empty. See [Surge settings](../../Surge/README.md#generated-surge-profile) and the [publication checks](MAINTENANCE.md#secret-gist-publishing).
+示例中的 `HK Pro` 是中转节点，`HK01` 通过 `🇸🇱 Relay` 使用它。只用一个节点时，可以只保留 `HK01` 并删除 `, underlying-proxy="🇸🇱 Relay"`。`[Proxy]` 至少需要一个 Snell 节点。
+
+`[Proxy Group]` 可省略，仅接受带 HTTPS `policy-path` 的 `select` 订阅组。`[MITM]` 可留空，须保留标题。Mihomo、Stash 和 sing-box 只读取 `[Proxy]` 中的节点。详见 [Surge 个人设置](../../Surge/README.md#snellconf-中的个人设置)和[发布校验](MAINTENANCE.md#校验与发布)。
+
+修改 Gist 后不会立即触发同步。工作流在北京时间每天 12:00、**Sync Config** 成功后或仓库相关文件变更时运行。如需立即更新，请手动运行 **Sync Mihomo Gist**。Surge 中的外部订阅仍需手动刷新。

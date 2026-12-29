@@ -122,7 +122,9 @@ class SurgePublicationTests(unittest.TestCase):
         no_subscription = SOURCE.replace(SOURCE[SOURCE.index('[Proxy Group]'):SOURCE.index('[MITM]')], '')
         for source in (SOURCE, no_subscription):
             with self.subTest(subscription=source == SOURCE):
-                lines = _sections(render(gist(source))['surge.conf'])['Proxy Group']
+                sections = _sections(render(gist(source))['surge.conf'])
+                lines = sections['Proxy Group']
+                self.assertEqual(sections['Rule'], _sections(BASE.read_text())['Rule'])
                 self.assertEqual('# Subscriptions' in lines, source == SOURCE)
                 by_name = {line.partition(' = ')[0]: line for line in lines if ' = ' in line}
                 stream = parse_group_line(by_name['🎬 Streaming'])['proxies']
@@ -132,6 +134,9 @@ class SurgePublicationTests(unittest.TestCase):
                     self.assertTrue(line.endswith(" #!REQUIREMENT DEVICE_MODEL=='Mac16,10'"))
                     self.assertEqual(line.count('#!'), 1)
                     self.assertEqual(parse_group_line(line)['proxies'], stream)
+                    targets = [r for r in sections['Rule'] if f',{name},' in r]
+                    self.assertEqual(len(targets), 1)
+                    self.assertTrue(targets[0].endswith(parse_group_line(line)['requirement']))
                 self.assertTrue(by_name['👁️‍🗨️ APNs'].endswith(' #!IOS-ONLY'))
 
     def test_incomplete_invalid_or_cyclic_inputs_stop_all_writes(self):

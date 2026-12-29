@@ -7,7 +7,7 @@
 | 客户端 / 用途 | 导入地址 | 使用前需要调整 |
 |---|---|---|
 | Surge 示例配置 | [Sample.conf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Sample.conf) | 将 `[Proxy]` 中的 `Subscription.conf` 替换为本地订阅文件名 |
-| Surge template | [MySurge.conf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/MySurge.conf) | [Generate a profile with your nodes](#generated-surge-profile) |
+| Surge 自动生成模板 | [MySurge.conf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/MySurge.conf) | [生成含个人节点的配置](#自动生成-mysurge-配置) |
 | Surge 主配置 | [Profile.conf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Profile.conf) | 添加节点，检查 DNS、局域网访问和个人策略 |
 | Surge 通用设置模块 | [Profile.sgmodule](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Profile.sgmodule) | 填写当前配置的代理、直连和拒绝策略名 |
 | Loon | [Balloon.lcf](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Balloon.lcf) | 在 `[Remote Proxy]` 填写并启用订阅 |
@@ -25,15 +25,36 @@ Surge 主配置及 Profile 模块使用 HTTPS 测速，需 Surge iOS 5.23 / Mac 
 
 Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval` 和 `tolerance`，优先使用 FilterMap 中的覆盖值。仅当 Surge 首条规则为 TCP 22 直连时同步到 Loon 本地规则，需要支持 [逻辑规则](https://nsloon.app/docs/Rule/logic_rule) 的 Loon 3.1.7+。
 
-### Generated Surge profile
+<a name="generated-surge-profile"></a>
 
-[Sync Config](../.github/workflows/sync-config.yml) builds [MySurge.conf](MySurge.conf) from [Profile.conf](Profile.conf), shared group definitions and [Surge overrides](../.github/scripts/templates/overlays/mysurge.overlay.json). This public template has no personal nodes, subscriptions, API credentials or CA. Edit the source files to change the template.
+### 自动生成 MySurge 配置
 
-For a complete profile, [set up a Secret Gist](../.github/scripts/README.md#generate-four-client-profiles-from-one-secret-gist). Edit only `Snell.conf` and import the generated `surge.conf` into Surge. The other clients share the Snell nodes.
+[Sync Config](../.github/workflows/sync-config.yml) 根据 [Profile.conf](Profile.conf)、[共用策略组](../.github/scripts/templates/overlays/myscript.overlay.json) 和 [mysurge.overlay.json](../.github/scripts/templates/overlays/mysurge.overlay.json) 自动生成 [MySurge.conf](MySurge.conf)。主配置和共用策略组更新后，模板会随之更新。只想调整 MySurge 的策略组、图标或分流规则时，修改 `mysurge.overlay.json` 即可。
 
-- Use `underlying-proxy="🇸🇱 Relay"` for automatic relay selection on any network. The five regional Relay groups use fallback in node order. The relay must not select a node that depends on it.
-- An optional `[Proxy Group]` section accepts `select` subscriptions with an HTTPS `policy-path` and an optional HTTPS `icon-url`. For example, `Example = select, policy-path=https://example.invalid/nodes, update-interval=-1` adds Example as a candidate in Proxy, CNTV, Streaming, YouTube, Netflix, Disney+, HBO Max and AntiIP. Only the generated Surge profile receives the subscription. The four individual streaming groups require `Mac16,10`. The shared Streaming group remains available on all devices. The renderer sets `update-interval=-1` when omitted and rejects an automatic interval. Use Surge’s External Resources menu to refresh the subscription manually. The Gist job never downloads it.
-- Leave `[MITM]` empty to keep the CA and its passphrase on your device. This is recommended because anyone with the Gist link can read the contents and history. If you choose to add a certificate, provide `ca-passphrase` and `ca-p12` together. Only `surge.conf` receives these fields. The same applies to `h2`, `hostname`, `skip-server-cert-verify`, `auto-quic-block`, `client-source-address` and `client-process`.
+公开模板不含个人节点、订阅、API 凭据或 CA 证书。要导入含节点的完整配置，请先[设置私密 Gist](../.github/scripts/README.md#用一个-gist-生成四份配置)，再将生成的 `surge.conf` 的 Raw 地址导入 Surge。日常只需在 Gist 中修改 `Snell.conf`。
+
+#### 分流规则
+
+- **流媒体**　所有设备都可使用 Streaming。仅 `Mac16,10` 启用 YouTube、Netflix、Disney+ 和 HBO Max 的独立策略组和规则。地区规则优先匹配，其次是这四项服务，最后是通用的 Streaming 规则。
+- **APNs**　仅在 iOS 上启用，先于通用 Apple 服务规则匹配。Wi-Fi 下使用 Proxy，蜂窝网络下直连。
+- **AntiIP**　直接引用 [GeoLoc.list](RULE-SET/GeoLoc.list)，匹配抖音和小红书的相关域名。需要调整时，可用本机模块覆盖。
+
+#### Snell.conf 中的个人设置
+
+**节点与中转**　在 `[Proxy]` 中填写 Snell 节点。在需要中转的节点末尾加上 `underlying-proxy="🇸🇱 Relay"`，即可在任意网络下按延迟自动选择中转节点。主中转组筛选名称中含 `GoMaMi`、`Neburst` 或 `Pro` 的节点。香港、台湾、日本、美国和欧洲的五个地区中转组按节点顺序依次尝试。引用的中转组须有匹配的节点，且不能选中依赖自身的节点。
+
+**订阅**　可在 `[Proxy Group]` 添加 `select` 类型的订阅组。`policy-path` 必填，`icon-url` 可选，两者均须使用 HTTPS。订阅组会加入 Proxy、CNTV、Streaming、YouTube、Netflix、Disney+、HBO Max 和 AntiIP 的候选列表。
+
+```ini
+[Proxy Group]
+Example = select, policy-path=https://example.invalid/nodes, update-interval=-1
+```
+
+订阅只允许手动更新。省略 `update-interval` 时，生成器会补上 `-1`，设置其他值会导致校验失败。工作流不会下载订阅，请在 Surge 的「外部资源」中手动更新。
+
+**MITM**　建议保留 `[MITM]` 标题并将内容留空，在设备上保管 CA 证书和密码。持有 Gist 链接的人都能查看文件和历史记录。如需写入证书，须同时提供 `ca-passphrase` 和 `ca-p12`。此处还支持 `h2`、`hostname`、`skip-server-cert-verify`、`auto-quic-block`、`client-source-address` 和 `client-process`。
+
+订阅和 MITM 设置只写入 `surge.conf`，其余三个客户端只共用 `[Proxy]` 中的 Snell 节点。
 
 ### Surfboard 的地区组和节点
 

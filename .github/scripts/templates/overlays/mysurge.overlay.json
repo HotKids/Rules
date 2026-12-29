@@ -148,5 +148,35 @@
     "🇯🇵 JP Relay": "🇨🇳 TW Relay",
     "🇺🇸 US Relay": "🇯🇵 JP Relay",
     "🇪🇺 EU Relay": "🇺🇸 US Relay"
-  }
+  },
+  "rules_insert": [
+    {
+      "before": "/Streaming.list,🎬 Streaming,",
+      "rules": [
+        "# >> YouTube",
+        "RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/YouTube.list,🔴 YouTube,extended-matching",
+        "# >> Netflix",
+        "RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Netflix.list,⚫️ Netflix,extended-matching",
+        "# >> Disney+",
+        "RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Disney+.list,🔵 Disney+,extended-matching",
+        "# >> HBO Max",
+        "RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/HBO_Max.list,🟣 HBO Max,extended-matching",
+        "# >> Other Streaming"
+      ]
+    },
+    {
+      "before": "# >> Apple Services",
+      "rules": [
+        "# >> APNs",
+        "RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/Apple/APNS.list,👁️‍🗨️ APNs,extended-matching"
+      ]
+    },
+    {
+      "before": "# > Speedtest",
+      "rules": [
+        "# > SNS",
+        "RULE-SET,https://raw.githubusercontent.com/HotKids/Rules/master/Surge/RULE-SET/GeoLoc.list,🥷 AntiIP,extended-matching"
+      ]
+    }
+  ]
 }

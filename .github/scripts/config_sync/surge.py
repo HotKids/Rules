@@ -31,7 +31,7 @@ def _overlay(filename):
     return json.loads((OVERLAYS / filename).read_text(encoding="utf-8"))
 
 
-def _groups(lines, actions):
+def _groups(lines, actions, rules):
     groups, headers = [], []
     for line in lines:
         if not line.strip() or line.strip().startswith(("//", ";")):
@@ -53,7 +53,7 @@ def _groups(lines, actions):
     native = _overlay(NATIVE)
     if native.get("output") != SURGE_OUTPUT:
         raise ValueError(f"{NATIVE} must target {SURGE_OUTPUT}")
-    _apply_overlay(groups, filters, [], structural, native, NATIVE)
+    _apply_overlay(groups, filters, rules, structural, native, NATIVE)
     icons = _overlay(COLOR)["icon_overrides"]
     by_name = {group["name"]: group for group in groups}
     if len(groups) != len(by_name) or actions.keys() & by_name.keys():
@@ -98,17 +98,22 @@ def _groups(lines, actions):
             if tag := group.get("_tag"):
                 output.append(f"# {tag}")
         output.append(format_group(group))
-    return output, policies
+    requirements = {g["name"]: g["requirement"] for g in groups if g.get("requirement")}
+    return output, policies, requirements
 
 
-def _validate_references(sections, policies):
-    for line in sections["Rule"]:
+def _resolve_references(sections, policies, requirements):
+    for i, line in enumerate(sections["Rule"]):
         if not line.strip() or line.strip().startswith(("#", "//", ";")):
             continue
         fields = [line[start:end].strip() for start, end in _rule_fields(line)]
         index = 1 if fields[0] == "FINAL" else 2
-        if index >= len(fields) or fields[index].strip('"') not in policies:
+        target = fields[index].strip('"') if index < len(fields) else None
+        if target not in policies:
             raise ValueError("Unknown Surge rule target")
+        # A rule must disappear on the same devices as the policy it targets.
+        if requirement := requirements.get(target):
+            sections["Rule"][i] = f"{line} {requirement}"
     for key, target in _settings(sections.get("Ponte", [])).items():
         if key.endswith("-proxy-name") and target.strip('"') not in policies:
             raise ValueError("Unknown Surge Ponte target")
@@ -136,8 +141,8 @@ def render(profile):
     if re.search(r"(?im)^\s*#!include\b", profile):
         raise ValueError("Surge base must be standalone")
     sections["Proxy"].sort(key=lambda line: line.partition("=")[2].strip().lower() != "direct")
-    sections["Proxy Group"], policies = _groups(sections["Proxy Group"], actions)
-    _validate_references(sections, policies)
+    sections["Proxy Group"], policies, requirements = _groups(sections["Proxy Group"], actions, sections["Rule"])
+    _resolve_references(sections, policies, requirements)
     # A managed URL, controller credentials or sample CA from Profile.conf
     # would override the user's private copy or trust settings.
     sections["MITM"] = [line for line in sections["MITM"]
