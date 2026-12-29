@@ -24,8 +24,12 @@ class SurgeTests(unittest.TestCase):
             'FINAL,🔰 Proxy,dns-failed', 'FINAL,🔘 DIRECT,dns-failed')
         result = surge.render(changed)
         actual, original = _sections(result), _sections(changed)
-        for section in ['Host', 'Rule', 'Ponte', 'Proxy', 'Script']:
+        for section in ['Host', 'Rule', 'Ponte']:
             self.assertEqual(actual[section], original[section])
+        self.assertNotIn('Script', actual)
+        proxies = original['Proxy'].copy()
+        proxies.remove('🔘 DIRECT = direct')
+        self.assertEqual(actual['Proxy'], ['🔘 DIRECT = direct', *proxies])
         self.assertEqual(_settings(actual['General']), {
             k: v for k, v in _settings(original['General']).items()
             if not k.startswith(('http-api', 'external-controller-access'))
@@ -39,6 +43,22 @@ class SurgeTests(unittest.TestCase):
         self.assertNotIn('ca-p12', result)
         self.assertNotIn('ca-passphrase', result)
         self.assertEqual(surge.render(PROFILE), (ROOT / 'Surge/MySurge.conf').read_text(encoding='utf-8'))
+
+    def test_script_definitions_survive_removal_of_the_module_catalog(self):
+        script = 'Example = type=cron, cronexp="0 8 * * *", script-path=example.js'
+        source = PROFILE.replace('[MITM]', script + '\n\n[MITM]')
+        self.assertEqual(_sections(surge.render(source))['Script'], [script, ''])
+
+    def test_service_headings_follow_their_sections(self):
+        lines = _sections(surge.render(PROFILE))['Proxy Group']
+        for group, title in (
+            ('🔴 YouTube', '> YouTube'), ('⚫️ Netflix', '> Netflix'),
+            ('🔵 Disney+', '> Disney+'), ('🟣 HBO Max', '> HBO Max'),
+            ('👁️‍🗨️ APNs', '> APNs'), ('🥷 AntiIP', 'SNS'),
+        ):
+            with self.subTest(group=group):
+                i = next(i for i, line in enumerate(lines) if line.startswith(group + ' = '))
+                self.assertEqual(lines[i-2:i], ['', '# ' + title])
 
     def test_shared_regions_and_surge_candidates_keep_their_order(self):
         policies = groups(surge.render(PROFILE))

@@ -3,7 +3,7 @@ from graphlib import TopologicalSorter
 import re
 from urllib.parse import urlsplit
 
-from config_sync.common import parse_group_line
+from config_sync.common import parse_group_line, strip_emoji
 from config_sync.surge import format_group
 from config_sync.profile_module import _sections, _settings
 from .snell import parse
@@ -52,10 +52,14 @@ def _groups(lines, extra):
     if missing:
         raise ValueError('Missing private subscription slot')
     if subscriptions:
-        result.append('')
+        result.extend(['', '# Subscriptions'])
         for line in extra.splitlines():
             if line.strip() and not line.lstrip().startswith(('#', '//')):
-                if 'update-interval' not in parse_group_line(line)['params']:
+                group = parse_group_line(line)
+                heading = '# > ' + (strip_emoji(group['name']) or group['name'])
+                if result[-1] != heading:
+                    result.append(heading)
+                if 'update-interval' not in group['params']:
                     line += ', update-interval=-1'
             result.append(line)
     return result

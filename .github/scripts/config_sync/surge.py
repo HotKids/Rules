@@ -135,6 +135,7 @@ def render(profile):
         raise ValueError("Public Surge base must contain only built-in proxies")
     if re.search(r"(?im)^\s*#!include\b", profile):
         raise ValueError("Surge base must be standalone")
+    sections["Proxy"].sort(key=lambda line: line.partition("=")[2].strip().lower() != "direct")
     sections["Proxy Group"], policies = _groups(sections["Proxy Group"], actions)
     _validate_references(sections, policies)
     # A managed URL, controller credentials or sample CA from Profile.conf
@@ -144,6 +145,11 @@ def render(profile):
     sections["General"] = list(_public_general(sections["General"]))
     parts = [f"# Generated from Surge/Profile.conf and .github/scripts/templates/overlays/{NATIVE}."]
     for name, lines in sections.items():
+        if name == "Script":
+            # Keep executable entries and #! directives out of the module catalog filter.
+            lines = [line for line in lines if line.strip() and not line.lstrip().startswith(("# ", "## "))]
+            if not lines:
+                continue
         parts.append("\n".join([f"[{name}]", *lines]).rstrip())
     return "\n\n".join(parts) + "\n"
 

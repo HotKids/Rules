@@ -77,6 +77,7 @@
     {
       "name": "🔴 YouTube",
       "insert_after": "🎬 Streaming",
+      "tag": "> YouTube",
       "type": "select",
       "candidates": "🎬 Streaming",
       "glass": "YouTube",
@@ -85,6 +86,7 @@
     {
       "name": "⚫️ Netflix",
       "insert_after": "🔴 YouTube",
+      "tag": "> Netflix",
       "type": "select",
       "candidates": "🎬 Streaming",
       "glass": "Netflix",
@@ -93,6 +95,7 @@
     {
       "name": "🔵 Disney+",
       "insert_after": "⚫️ Netflix",
+      "tag": "> Disney+",
       "type": "select",
       "candidates": "🎬 Streaming",
       "glass": "Disney+",
@@ -101,6 +104,7 @@
     {
       "name": "🟣 HBO Max",
       "insert_after": "🔵 Disney+",
+      "tag": "> HBO Max",
       "type": "select",
       "candidates": "🎬 Streaming",
       "glass": "HBO Max",
@@ -109,6 +113,7 @@
     {
       "name": "👁️‍🗨️ APNs",
       "insert_after": "🍎 Apple",
+      "tag": "> APNs",
       "type": "subnet",
       "glass": "Notify",
       "params": {
@@ -122,6 +127,7 @@
     {
       "name": "🥷 AntiIP",
       "insert_after": "📧 Mail",
+      "tag": "SNS",
       "type": "select",
       "proxies": [
         "🔘 DIRECT",

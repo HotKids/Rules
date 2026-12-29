@@ -57,6 +57,11 @@ class SurgePublicationTests(unittest.TestCase):
         changes = render(snapshot)
         self.assertEqual(set(changes), {'surge.conf', 'mihomo.yaml', 'stash.yaml', 'sing-box.json'})
         self.assertIn(PRIVATE, changes['surge.conf'])
+        self.assertNotIn('[Script]', changes['surge.conf'])
+        proxies = _sections(changes['surge.conf'])['Proxy']
+        self.assertEqual(proxies[0], '🔘 DIRECT = direct')
+        self.assertEqual([line for line in proxies if ' = snell,' in line],
+                         [line for line in _sections(SOURCE)['Proxy'] if line])
         self.assertEqual(changes['surge.conf'].count('h2 = '), 1)
         self.assertEqual(changes['surge.conf'].count('underlying-proxy="🇸🇱 Relay"'), 2)
         for key in ('mihomo.yaml', 'stash.yaml', 'sing-box.json'):
@@ -103,6 +108,8 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertEqual(slots['🎬 Streaming'][0], '🔰 Proxy')
         self.assertEqual(slots['🎬 Streaming'][-2:], ['🇺🇳 Server', 'Private'])
         self.assertEqual(slots['🥷 AntiIP'][-1], 'Private')
+        self.assertIn('\n# SNS\n🥷 AntiIP = ', profile)
+        self.assertIn('\n# Subscriptions\n# > Private\nPrivate = ', profile)
         self.assertNotIn('ca-p12 =', profile)
         private_line = next(l for l in lines if l.startswith('Private ='))
         self.assertEqual(private_line.count('update-interval=-1'), 1)
@@ -116,6 +123,7 @@ class SurgePublicationTests(unittest.TestCase):
         for source in (SOURCE, no_subscription):
             with self.subTest(subscription=source == SOURCE):
                 lines = _sections(render(gist(source))['surge.conf'])['Proxy Group']
+                self.assertEqual('# Subscriptions' in lines, source == SOURCE)
                 by_name = {line.partition(' = ')[0]: line for line in lines if ' = ' in line}
                 stream = parse_group_line(by_name['🎬 Streaming'])['proxies']
                 self.assertEqual('Private' in stream, source == SOURCE)
