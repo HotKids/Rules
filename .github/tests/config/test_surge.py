@@ -108,9 +108,10 @@ class SurgeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 surge.render(profile)
 
-    def test_icons_are_present_in_the_repository(self):
+    def test_icons_use_fastly_and_exist_in_the_repository(self):
+        base = 'https://fastly.jsdelivr.net/gh/HotKids/Rules@master/'
         for name, group in groups(surge.render(PROFILE)).items():
-            icon = group['params'].get('icon-url', '')
-            self.assertIn('/Quantumult/X/Images/', icon)
-            relative = 'Quantumult/' + unquote(icon.split('/Quantumult/')[1])
-            self.assertTrue((ROOT / relative).is_file(), name)
+            with self.subTest(group=name):
+                icon = group['params']['icon-url']
+                self.assertTrue(icon.startswith(base + 'Quantumult/X/Images/'), icon)
+                self.assertTrue((ROOT / unquote(icon.removeprefix(base))).is_file(), name)

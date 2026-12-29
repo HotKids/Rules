@@ -5,7 +5,10 @@ from urllib.parse import quote
 
 from _common import write_if_changed
 from .clash import _apply_overlay
-from .common import HOTKIDS_RAW_BASE, REPO_ROOT, SURGE_OUTPUT, _SURGE_BUILTIN_ACTIONS, parse_group_line
+from .common import (
+    HOTKIDS_RAW_BASE, REPO_ROOT, SURGE_OUTPUT, _SURGE_BUILTIN_ACTIONS,
+    _apply_gist_reverse_proxy, parse_group_line,
+)
 from .profile_module import _rule_fields, _sections, _settings
 
 
@@ -82,7 +85,7 @@ def _groups(lines, actions):
             if group.get("hidden"):
                 params["hidden"] = "1"
         if icon:
-            params["icon-url"] = icon
+            params["icon-url"] = _apply_gist_reverse_proxy(icon, "fastly.jsdelivr.net")
         references = set(candidates)
         references.update(value for key, value in params.items()
                           if key in {"include-other-group", "default"} or key.startswith('"TYPE:'))
