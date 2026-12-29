@@ -9,7 +9,7 @@ from unittest.mock import patch
 import yaml
 
 from support import ROOT
-from config_sync import mysurge
+from config_sync import surge
 from config_sync.common import parse_group_line
 from config_sync.profile_module import _sections
 import publish_gist as pub
@@ -19,8 +19,8 @@ STASH = ROOT / 'Clash/Script/MyStash.stoverride'
 SINGBOX = ROOT / 'sing-box/config.json'
 SOURCE = '''[Proxy]
 HK GoMaMi = snell, 192.0.2.1, 443, psk=synthetic-secret, version=6, tfo=true
-HK HKT = snell, 192.0.2.2, 443, psk=synthetic-secret, version=6, underlying-proxy="🇭🇰 HKT Relay"
-HK02 = snell, 192.0.2.3, 443, psk=synthetic-secret, version=6, underlying-proxy="🛜 Relay"
+HK HKT = snell, 192.0.2.2, 443, psk=synthetic-secret, version=6, underlying-proxy="🇸🇱 Relay"
+HK02 = snell, 192.0.2.3, 443, psk=synthetic-secret, version=6, underlying-proxy="🇸🇱 Relay"
 
 [Proxy Group]
 Private = select, policy-path=https://example.invalid/private?key=test-only, icon-url=https://example.invalid/icon.png
@@ -58,7 +58,7 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertEqual(set(changes), {'surge.conf', 'mihomo.yaml', 'stash.yaml', 'sing-box.json'})
         self.assertIn(PRIVATE, changes['surge.conf'])
         self.assertEqual(changes['surge.conf'].count('h2 = '), 1)
-        self.assertIn('underlying-proxy="🇭🇰 HKT Relay"', changes['surge.conf'])
+        self.assertEqual(changes['surge.conf'].count('underlying-proxy="🇸🇱 Relay"'), 2)
         for key in ('mihomo.yaml', 'stash.yaml', 'sing-box.json'):
             self.assertNotIn('test-only', changes[key])
             self.assertNotIn('opaque', changes[key])
@@ -84,7 +84,7 @@ class SurgePublicationTests(unittest.TestCase):
         snapshot['files'].update({name: {'content': body} for name, body in initial.items()})
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'MySurge.conf'
-            path.write_text(mysurge.render(updated))
+            path.write_text(surge.render(updated))
             changes = pub._render_changes(snapshot, base(), False, False, None, STASH, SINGBOX, path)
         self.assertEqual(set(changes), {'surge.conf'})
         self.assertIn('test-timeout = 7', changes['surge.conf'])
@@ -110,14 +110,30 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertNotIn('Private = select', render(gist(SOURCE.replace(
             SOURCE[SOURCE.index('[Proxy Group]'):SOURCE.index('[MITM]')], '')))['surge.conf'])
 
+    def test_device_requirements_survive_with_and_without_subscriptions(self):
+        no_subscription = SOURCE.replace(SOURCE[SOURCE.index('[Proxy Group]'):SOURCE.index('[MITM]')], '')
+        for source in (SOURCE, no_subscription):
+            with self.subTest(subscription=source == SOURCE):
+                lines = _sections(render(gist(source))['surge.conf'])['Proxy Group']
+                by_name = {line.partition(' = ')[0]: line for line in lines if ' = ' in line}
+                stream = parse_group_line(by_name['🎬 Streaming'])['proxies']
+                self.assertEqual('Private' in stream, source == SOURCE)
+                for name in ('🔴 YouTube', '⚫️ Netflix', '🔵 Disney+', '🟣 HBO Max'):
+                    line = by_name[name]
+                    self.assertTrue(line.endswith(" #!REQUIREMENT DEVICE_MODEL=='Mac16,10'"))
+                    self.assertEqual(line.count('#!'), 1)
+                    self.assertEqual(parse_group_line(line)['proxies'], stream)
+                self.assertTrue(by_name['👁️‍🗨️ APNs'].endswith(' #!IOS-ONLY'))
+
     def test_incomplete_invalid_or_cyclic_inputs_stop_all_writes(self):
         for source in (SOURCE + 'ca-p12 = opaque\n',
                        SOURCE.replace('https://example.invalid/private', 'http://example.invalid/private'),
                        SOURCE.replace('icon-url=', 'update-interval=86400, icon-url='),
+                       SOURCE.replace('icon.png', 'icon.png //!IOS-ONLY'),
                        SOURCE.replace('Private =', '🎬 Streaming ='),
-                       SOURCE.replace('🇭🇰 HKT Relay', '🛜 Relay'),
-                       SOURCE.replace('🇭🇰 HKT Relay', '🇯🇵 JP Relay'),
-                       SOURCE.replace('🇭🇰 HKT Relay', 'missing'),
+                       SOURCE.replace('HK HKT =', 'HK Pro ='),
+                       SOURCE.replace('🇸🇱 Relay', '🇯🇵 JP Relay'),
+                       SOURCE.replace('🇸🇱 Relay', 'missing'),
                        SOURCE.replace('HK HKT =', 'HK GoMaMi =')):
             with self.assertRaises(pub.PublishError) as caught:
                 render(gist(source))

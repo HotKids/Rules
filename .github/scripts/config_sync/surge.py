@@ -5,21 +5,23 @@ from urllib.parse import quote
 
 from _common import write_if_changed
 from .clash import _apply_overlay
-from .common import HOTKIDS_RAW_BASE, REPO_ROOT, _SURGE_BUILTIN_ACTIONS, parse_group_line
+from .common import HOTKIDS_RAW_BASE, REPO_ROOT, SURGE_OUTPUT, _SURGE_BUILTIN_ACTIONS, parse_group_line
 from .profile_module import _rule_fields, _sections, _settings
 
 
-OUTPUT = "Surge/MySurge.conf"
 OVERLAYS = REPO_ROOT / ".github/scripts/templates/overlays"
 SHARED = "myscript.overlay.json"
 COLOR = "myscriptcolor.overlay.json"
-NATIVE = "mysurge.json"
+NATIVE = "mysurge.overlay.json"
 
 
 def format_group(group):
     tokens = [group["type"], *group["proxies"]]
     tokens.extend(f"{key}={value}" for key, value in group["params"].items())
-    return group["name"] + " = " + ", ".join(tokens)
+    line = group["name"] + " = " + ", ".join(tokens)
+    if requirement := group.get("requirement"):
+        line += " " + requirement
+    return line
 
 
 def _overlay(filename):
@@ -40,13 +42,15 @@ def _groups(lines, actions):
         group["headers"], headers = headers, []
         groups.append(group)
 
-    # Apply the same ordered pool and candidate edits as Mihomo. Surge keeps its
-    # own routing rules, Telegram group, network selection and LAN settings.
+    # Share Mihomo pools and candidates while preserving Surge routing and LAN settings.
     common = _overlay(SHARED)
     shared = {key: common[key] for key in ("group_overrides", "group_proxies_insert", "extra_pool_groups")}
     filters, structural = {}, set()
     _apply_overlay(groups, filters, [], structural, shared, SHARED)
-    _apply_overlay(groups, filters, [], structural, _overlay(NATIVE), NATIVE)
+    native = _overlay(NATIVE)
+    if native.get("output") != SURGE_OUTPUT:
+        raise ValueError(f"{NATIVE} must target {SURGE_OUTPUT}")
+    _apply_overlay(groups, filters, [], structural, native, NATIVE)
     icons = _overlay(COLOR)["icon_overrides"]
     by_name = {group["name"]: group for group in groups}
     if len(groups) != len(by_name) or actions.keys() & by_name.keys():
@@ -93,7 +97,7 @@ def _groups(lines, actions):
             output.extend(group.get("headers", []))
             if tag := group.get("_tag"):
                 output.append(f"# {tag}")
-        output.append(format_group(group) + (" #!IOS-ONLY" if group.get("ios_only") else ""))
+        output.append(format_group(group))
     return output, policies
 
 
@@ -138,13 +142,13 @@ def render(profile):
     sections["MITM"] = [line for line in sections["MITM"]
                         if line.partition("=")[0].strip().lower() not in {"ca-passphrase", "ca-p12"}]
     sections["General"] = list(_public_general(sections["General"]))
-    parts = ["# Generated from Surge/Profile.conf and .github/scripts/templates/overlays/mysurge.json."]
+    parts = [f"# Generated from Surge/Profile.conf and .github/scripts/templates/overlays/{NATIVE}."]
     for name, lines in sections.items():
         parts.append("\n".join([f"[{name}]", *lines]).rstrip())
     return "\n\n".join(parts) + "\n"
 
 
-def _sync_mysurge(config):
+def _sync_surge(config):
     source = REPO_ROOT / config["Surge"]["source"]
-    changed = write_if_changed(REPO_ROOT / OUTPUT, render(source.read_text(encoding="utf-8")))
-    print(f"  ✓ {OUTPUT} {'updated' if changed else 'unchanged'}")
+    changed = write_if_changed(REPO_ROOT / SURGE_OUTPUT, render(source.read_text(encoding="utf-8")))
+    print(f"  ✓ {SURGE_OUTPUT} {'updated' if changed else 'unchanged'}")

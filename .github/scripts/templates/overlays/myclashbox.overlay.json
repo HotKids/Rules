@@ -1,0 +1,44 @@
+{
+  "_comment": "Inherit MyScriptColor icons and shared groups. Use the renamed group names for overrides and defaults. The Server filter excludes node names containing dns.",
+  "output": "Clash/Script/MyClashBox.js",
+  "extends": "myscriptcolor.overlay.json",
+  "share_lan": true,
+  "disabled_by_default": [
+    "OneDrive",
+    "Microsoft",
+    "Speedtest",
+    "Telegram"
+  ],
+  "rename_map": {
+    "🔰 Proxy": "Proxy",
+    "🎬 Streaming": "Streaming",
+    "📺 CNTV": "CNTV",
+    "🍎 Apple": "Apple",
+    "🔍 Google": "Google",
+    "☁️ OneDrive": "OneDrive",
+    "Ⓜ️ Microsoft": "Microsoft",
+    "📬 Telegram": "Telegram",
+    "🤖 AIGC": "AIGC",
+    "🪙 Crypto": "Crypto",
+    "💳 Finance": "Finance",
+    "📧 Mail": "Mail",
+    "⏱️ Speedtest": "Speedtest",
+    "🚧 AdGuard": "AdGuard",
+    "🔘 DIRECT": "Direct",
+    "⛔️ REJECT": "Reject",
+    "📛 REJECT-DROP": "Reject-Drop",
+    "🇺🇳 Server": "Server",
+    "🇭🇰 Hong Kong": "Hong Kong",
+    "🇨🇳 Taiwan": "Taiwan",
+    "🇸🇬 Singapore": "Singapore",
+    "🇯🇵 Japan": "Japan",
+    "🇺🇸 America": "America",
+    "🇬🇧 England": "England",
+    "🇩🇪 Germany": "Germany"
+  },
+  "group_overrides": {
+    "Server": {
+      "filter": "(?i)^(?!.*dns)"
+    }
+  }
+}

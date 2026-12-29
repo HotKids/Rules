@@ -5,8 +5,6 @@ from .nodes import load_gist_yaml, validate_node
 
 
 _RELAY = '🇸🇱 Relay'
-_SURGE_RELAY = '🛜 Relay'
-_HKT_RELAY = '🇭🇰 HKT Relay'
 _SECTIONS = {'[Proxy]', '[Proxy Group]', '[MITM]'}
 _MITM_KEYS = {'ca-p12', 'ca-passphrase', 'hostname', 'skip-server-cert-verify', 'h2',
               'auto-quic-block', 'client-source-address', 'client-process'}
@@ -67,8 +65,6 @@ def _node(line):
             if value not in {'4', '5', '6'}:
                 raise ValueError('Unsupported shared Snell version')
             value = int(value)
-        elif field == 'dialer-proxy' and value in {_SURGE_RELAY, _HKT_RELAY}:
-            value = _RELAY
         node[field] = value
     if 'version' not in node or ('mode' in node and (
             node['version'] != 6 or node['mode'] not in {'default', 'unshaped'})):
@@ -140,10 +136,6 @@ def _line(node):
         if isinstance(value, bool):
             value = str(value).lower()
         elif field == 'dialer-proxy':
-            if value == _RELAY:
-                # HKT itself belongs to the cellular pool. Use its direct
-                # cellular branch to avoid a recursive underlying proxy.
-                value = _HKT_RELAY if 'HK HKT' in node['name'] else _SURGE_RELAY
             value = f'"{value}"'
         fields.append(f'{key}={value}')
     return ', '.join(fields)

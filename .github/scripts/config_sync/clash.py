@@ -13,6 +13,7 @@ from .common import (
     HOTKIDS_RAW_BASE,
     PendingHeaders,
     REPO_ROOT,
+    SURGE_OUTPUT,
     _CLASH_BUILTIN_PREFERRED,
     _CLASH_SUPPORTED_ACTIONS,
     _CLASH_TYPE_RENAMES,
@@ -734,7 +735,7 @@ def _apply_overlay(
     overlay_label: str,
 ) -> None:
     """把私人差异声明（如 templates/overlays/myscript.overlay.json、
-    clashbox.overlay.json）叠加到自动生成的基座上，就地修改 groups / pool_filters /
+    myclashbox.overlay.json）叠加到自动生成的基座上，就地修改 groups / pool_filters /
     rules / structural_pool_names。各类差异对应 overlay 里的字段（按此处的处理顺序）：
 
     - rule_policy_redirect：把 rules 里以某分组为策略目标的行改指另一分组
@@ -1483,12 +1484,8 @@ def _sync_clash(
     # 本脚本产出的全部脚本文件（绝对路径），用于事后清理失效残留（见下方 prune）
     expected_scripts = {(REPO_ROOT / script_path).resolve()}
 
-    # 个人差异声明（overlays/ 下）：自动扫描所有 *.overlay.json，每份生成一份派生
-    # 脚本，输出路径由 overlay 自己的 output 字段声明（仓库根相对路径，如
-    # "Clash/Script/MyClashBox.js"）——以后新增一份 overlay 文件即可自动生成对应脚本，
-    # 无需改动本脚本。公共部分自动跟随 Script.js 同步；overlay 可用 extends 声明基于
-    # 另一份 overlay（而非从 Mihomo.yaml 重新起步）叠加，避免多份个人配置之间重复
-    # 声明同样的地区/Relay 链差异，依赖顺序按 extends 自动拓扑解析。
+    # Surge owns its profile. Check output collisions across all overlays
+    # before resolving inheritance among the script overlays.
     enhanced_dir = REPO_ROOT / ".github" / "scripts" / "templates" / "overlays"
     overlays: dict[str, dict] = {}
     output_owner: dict[str, str] = {}  # 归一化 output 路径 → 声明它的 overlay 文件名
@@ -1507,7 +1504,8 @@ def _sync_clash(
                 f"{overlay['output']!r}，会互相覆盖；请给每份 overlay 用不同的 output"
             )
         output_owner[out_key] = overlay_path.name
-        overlays[overlay_path.name] = overlay
+        if out_key != str((REPO_ROOT / SURGE_OUTPUT).resolve()):
+            overlays[overlay_path.name] = overlay
 
     resolved_states: dict[str, tuple] = {}
 

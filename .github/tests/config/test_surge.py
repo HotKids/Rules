@@ -4,7 +4,7 @@ import unittest
 from urllib.parse import unquote
 
 from support import ROOT
-from config_sync import mysurge
+from config_sync import surge
 from config_sync.common import parse_group_line
 from config_sync.profile_module import _sections, _settings
 
@@ -18,11 +18,11 @@ def groups(rendered):
             if not line.startswith('#') and (group := parse_group_line(line))}
 
 
-class MySurgeTests(unittest.TestCase):
+class SurgeTests(unittest.TestCase):
     def test_profile_tracks_public_sections_without_certificates_or_managed_url(self):
         changed = PROFILE.replace('test-timeout = 5', 'test-timeout = 7').replace(
             'FINAL,🔰 Proxy,dns-failed', 'FINAL,🔘 DIRECT,dns-failed')
-        result = mysurge.render(changed)
+        result = surge.render(changed)
         actual, original = _sections(result), _sections(changed)
         for section in ['Host', 'Rule', 'Ponte', 'Proxy', 'Script']:
             self.assertEqual(actual[section], original[section])
@@ -38,21 +38,21 @@ class MySurgeTests(unittest.TestCase):
         self.assertNotIn('#!include', result)
         self.assertNotIn('ca-p12', result)
         self.assertNotIn('ca-passphrase', result)
-        self.assertEqual(mysurge.render(PROFILE), (ROOT / mysurge.OUTPUT).read_text(encoding='utf-8'))
+        self.assertEqual(surge.render(PROFILE), (ROOT / 'Surge/MySurge.conf').read_text(encoding='utf-8'))
 
     def test_shared_regions_and_surge_candidates_keep_their_order(self):
-        policies = groups(mysurge.render(PROFILE))
+        policies = groups(surge.render(PROFILE))
         stream = policies['🎬 Streaming']['proxies']
         self.assertEqual(stream[-4:], ['🇬🇧 England', '🇩🇪 Germany', '🇺🇳 Server', '🔰 Proxy'])
         for name in ('🔴 YouTube', '⚫️ Netflix', '🔵 Disney+', '🟣 HBO Max'):
             self.assertEqual(policies[name]['proxies'], stream)
-        self.assertEqual(policies['📬 Telegram']['proxies'],
-                         ['🔰 Proxy', '🇯🇵 Japan', '🇸🇬 Singapore', '🔘 DIRECT'])
+        defaults = groups(PROFILE)
+        for name in ('🔍 Google', '📬 Telegram'):
+            with self.subTest(group=name):
+                self.assertEqual(policies[name]['proxies'], defaults[name]['proxies'])
         self.assertEqual(policies['🤖 AIGC']['proxies'][1], '🇩🇪 Germany')
         self.assertEqual(policies['🚧 AdGuard']['params']['policy-path'],
                          'https://raw.githubusercontent.com/HotKids/Rules/master/Surge/ADVERTISING.list')
-        self.assertTrue(any('APNs' in line and line.endswith('#!IOS-ONLY')
-                            for line in _sections(mysurge.render(PROFILE))['Proxy Group']))
         for name in stream[:-2]:
             self.assertEqual(policies[name]['type'], 'fallback')
             self.assertEqual(policies[name]['params']['timeout'], '3')
@@ -60,22 +60,38 @@ class MySurgeTests(unittest.TestCase):
         for name in ['🥷 AntiIP', '📧 Mail', '⏱️ Speedtest', '🏠 Gateway']:
             self.assertEqual(policies[name]['params']['include-all-proxies'], 'true')
 
-    def test_relay_filters_and_network_switches(self):
-        policies = groups(mysurge.render(PROFILE))
+    def test_device_requirements_are_separate_from_candidates_and_icons(self):
+        rendered = surge.render(PROFILE)
+        policies = groups(rendered)
+        mac = "#!REQUIREMENT DEVICE_MODEL=='Mac16,10'"
+        expected = {name: mac for name in ('🔴 YouTube', '⚫️ Netflix', '🔵 Disney+', '🟣 HBO Max')}
+        expected['👁️‍🗨️ APNs'] = '#!IOS-ONLY'
+        self.assertEqual({name: group['requirement'] for name, group in policies.items()
+                          if 'requirement' in group}, expected)
+        for name, directive in expected.items():
+            line = next(line for line in rendered.splitlines() if line.startswith(name + ' = '))
+            self.assertTrue(line.endswith(' ' + directive))
+            self.assertEqual(surge.format_group(policies[name]), line)
+            self.assertNotIn('#!', policies[name]['params']['icon-url'])
+
+    def test_shared_relay_pools_do_not_switch_by_network(self):
+        policies = groups(surge.render(PROFILE))
         def matches(name, candidate):
             return re.search(policies[name]['params']['policy-regex-filter'], candidate) is not None
         self.assertTrue(matches('🇭🇰 Hong Kong', 'HK Node'))
         self.assertFalse(matches('🇭🇰 Hong Kong', 'HK Pro'))
         self.assertTrue(matches('🇭🇰 HK Relay', 'HK Pro'))
         self.assertTrue(matches('🇬🇧 England', 'UK Node'))
-        self.assertTrue(matches('🛜 Relay Wi-Fi', 'JP Pro'))
-        self.assertFalse(matches('🛜 Relay Wi-Fi', 'HK HKT'))
-        self.assertTrue(matches('🛜 Relay Cellular', 'HK HKT'))
-        self.assertEqual(policies['🛜 Relay Wi-Fi']['params']['tolerance'], '100')
-        self.assertEqual(policies['🛜 Relay']['params']['"TYPE:CELLULAR"'], '🛜 Relay Cellular')
-        self.assertEqual(policies['🇭🇰 HKT Relay']['params']['"TYPE:CELLULAR"'], '🔘 DIRECT')
-        for name in ['🇯🇵 JP Relay', '🇭🇰 HK Relay', '🇨🇳 TW Relay', '🇪🇺 EU Relay', '🇺🇸 US Relay']:
-            self.assertEqual(policies[name]['type'], 'select')
+        relays = ['🇸🇱 Relay', '🇭🇰 HK Relay', '🇨🇳 TW Relay', '🇯🇵 JP Relay', '🇺🇸 US Relay', '🇪🇺 EU Relay']
+        self.assertEqual([name for name in policies if 'Relay' in name], relays)
+        self.assertTrue(matches('🇸🇱 Relay', 'JP Pro'))
+        self.assertFalse(matches('🇸🇱 Relay', 'HK HKT'))
+        self.assertEqual(policies['🇸🇱 Relay']['params']['tolerance'], '50')
+        for name in relays:
+            self.assertEqual(policies[name]['type'], 'url-test' if name == '🇸🇱 Relay' else 'fallback')
+            self.assertEqual(policies[name]['params']['interval'], '300')
+            self.assertEqual(policies[name]['params']['hidden'], '1')
+        self.assertEqual(policies['👁️‍🗨️ APNs']['params']['"TYPE:CELLULAR"'], '🔘 DIRECT')
 
     def test_public_profile_rejects_nodes_and_dangling_candidates(self):
         for profile in (PROFILE.replace('[Proxy]', '[Proxy]\nSynthetic = snell, 192.0.2.1, 443'),
@@ -85,13 +101,11 @@ class MySurgeTests(unittest.TestCase):
                         PROFILE.replace('[Proxy]', '[Proxy]\n#!include Snell.conf'),
                         PROFILE.replace('[Proxy Group]', '[Proxy Group]\n🔰 Proxy = select, DIRECT')):
             with self.assertRaises(ValueError):
-                mysurge.render(profile)
+                surge.render(profile)
 
     def test_icons_are_present_in_the_repository(self):
-        for name, group in groups(mysurge.render(PROFILE)).items():
-            icon = group['params'].get('icon-url', '').split(' #!', 1)[0]
-            if 'Relay' in name:
-                continue
+        for name, group in groups(surge.render(PROFILE)).items():
+            icon = group['params'].get('icon-url', '')
             self.assertIn('/Quantumult/X/Images/', icon)
             relative = 'Quantumult/' + unquote(icon.split('/Quantumult/')[1])
             self.assertTrue((ROOT / relative).is_file(), name)

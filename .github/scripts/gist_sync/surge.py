@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlsplit
 
 from config_sync.common import parse_group_line
-from config_sync.mysurge import format_group
+from config_sync.surge import format_group
 from config_sync.profile_module import _sections, _settings
 from .snell import parse
 
@@ -20,7 +20,8 @@ def _subscriptions(text):
         group = parse_group_line(line)
         if (not group or not group['name'] or group['type'] != 'select' or group['proxies']
                 or group['name'] in names or any(c in group['name'] for c in ',="')
-                or '#!' in line or set(group['params']) - {'policy-path', 'icon-url', 'update-interval'}
+                or '#!' in line or 'requirement' in group
+                or set(group['params']) - {'policy-path', 'icon-url', 'update-interval'}
                 or line.count(',') != len(group['params']) or 'policy-path' not in group['params']):
             raise ValueError('Invalid private subscription')
         if group['params'].get('update-interval', '-1') != '-1':
@@ -61,8 +62,8 @@ def _groups(lines, extra):
 
 
 def _validate_routes(sections):
-    # Check both subnet branches. A tested relay can select a node that depends
-    # on the same relay, even when the currently selected path is acyclic.
+    # A tested relay can select a node that depends on the same relay,
+    # even when the currently selected path is acyclic.
     proxies = _settings(sections['Proxy'])
     nodes = {name for name, value in proxies.items() if value.partition(',')[0].strip() == 'snell'}
     groups = {}

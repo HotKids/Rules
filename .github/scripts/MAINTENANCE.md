@@ -73,7 +73,7 @@ Lint 在原始 checkout 检查产物，再在独立工作树重新生成并验�
 | [parser.py](config_sync/parser.py) | 平台清单、基座与 Surge 源解析 |
 | [common.py](config_sync/common.py) | 路径、公共分组/规则工具与输出格式 |
 | [profile_module.py](config_sync/profile_module.py) | Surge Profile 增强模块，保留模块参数和列表合并方式 |
-| [mysurge.py](config_sync/mysurge.py) | Generate the public [MySurge.conf](../../Surge/MySurge.conf) template and validate policy references |
+| [surge.py](config_sync/surge.py) | Generate the public [MySurge.conf](../../Surge/MySurge.conf) template and validate policy references |
 | [clash.py](config_sync/clash.py) | Clash/Mihomo YAML、增强 JS 和结构化 overlay |
 | [stash.py](config_sync/stash.py) | Stash 转译及保留注释的 overlay |
 | [loon.py](config_sync/loon.py)、[qx.py](config_sync/qx.py)、[surfboard.py](config_sync/surfboard.py)、[singbox.py](config_sync/singbox.py) | 各平台输出 |
@@ -106,7 +106,7 @@ Builtin 中的 `# 说明 // 关键词` 以段落注释为插入锚点；规则�
 
 ### 私人 overlay
 
-通用脚本为 `Clash/Script/Script.js`。`templates/overlays/*.overlay.json` 通过 `output` 声明定制 JS 路径，支持继承、改名、图标、分组覆盖/插入、额外节点池、规则插入和默认关闭项。以当前 overlay 文件为可用字段示例，不直接修改生成后的 `My*` 文件。
+Use `my<name>.overlay.json` for each variant. Set `output` to its repository-relative path. JavaScript overlays derive from `Clash/Script/Script.js` or the overlay named in `extends`. Use `stash_output` for an additional Stash override. The Surge generator owns `Surge/MySurge.conf`. Edit the overlays instead of generated files.
 
 声明 `stash_output` 的 overlay 还生成定制 Stash 覆写。Stash 没有 JS 运行时开关，两份 Stash 覆写把 `ruleOptionsEnable` 对应的可选分流做成覆写参数（`arguments-version: 1`），关闭时规则不再命中并隐藏策略组。参数名取策略组名中的小写字母数字（如 `microsoft`、`onedrive`、`telegram`）。Stash 覆写参数只能在带引号的字符串中引用、没有条件块，一个参数也只能替换成一种内容，因此参数值取 `hidden` 的 `true` / `false`：策略组写 `hidden: '${args.<参数>}'`，规则写 `'RULE-SET,<规则集>-${args.<参数>},<策略组>'`，`<规则集>-false` 是原规则集，`<规则集>-true` 指向不会命中的占位规则集 `Clash/Disabled.yaml`（关闭后流量按后续规则处理）。只有全部规则都是单一 `RULE-SET` 的可选组才会成为参数。默认全部开启，`⏱️ Speedtest` 在两份覆写中默认关闭；`disabled_by_default` 中属于可选分流的组改为该参数默认关闭，其余组仍会移除对应组、路由和候选引用，并清理失去引用的规则集。遇到 Stash 尚未支持的 overlay 字段会报错，避免静默遗漏。
 
@@ -245,7 +245,7 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 ## Secret Gist publishing
 
-[Sync Config](../workflows/sync-config.yml) builds the public [MySurge.conf](../../Surge/MySurge.conf) template from [Profile.conf](../../Surge/Profile.conf). It applies the group overrides, candidate insertions and extra groups from [myscript.overlay.json](templates/overlays/myscript.overlay.json), then the Surge changes in [mysurge.json](templates/overlays/mysurge.json). Shared icons come from [myscriptcolor.overlay.json](templates/overlays/myscriptcolor.overlay.json). The generator keeps Surge routing and strips the managed URL, API and controller settings, and sample CA material. Its `[Proxy]` section contains only built-in actions. Keep device-specific settings local.
+[Sync Config](../workflows/sync-config.yml) builds the public [MySurge.conf](../../Surge/MySurge.conf) template from [Profile.conf](../../Surge/Profile.conf). It applies the group overrides, candidate insertions and extra groups from [myscript.overlay.json](templates/overlays/myscript.overlay.json), then the Surge changes in [mysurge.overlay.json](templates/overlays/mysurge.overlay.json). The `requirement` field preserves a native line directive when private subscriptions are added. YouTube, Netflix, Disney+ and HBO Max require `Mac16,10`. APNs is iOS-only. Shared icons come from [myscriptcolor.overlay.json](templates/overlays/myscriptcolor.overlay.json). The generator keeps Surge routing and strips the managed URL, API and controller settings, and sample CA material. Its `[Proxy]` section contains only built-in actions. Keep device-specific settings local.
 
 [Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) passes `--surge-base Surge/MySurge.conf` to the publisher. Follow the [setup instructions and example](README.md#generate-four-client-profiles-from-one-secret-gist) to create a Secret Gist. Anyone with the link can read its contents. Keep links, keys and certificates out of the public repository, logs and artifacts.
 
@@ -266,7 +266,7 @@ The publisher reads `Snell.conf` exactly as supplied. It never rewrites, restore
 
 In `extra_pool_groups`, `insert_after` sets the group position. The optional `tag` adds a section comment to the generated YAML, Stash and JavaScript files and stays out of the policy settings.
 
-For Mihomo, Stash and sing-box, `underlying-proxy` becomes `dialer-proxy` and both `🛜 Relay` and `🇭🇰 HKT Relay` map to `🇸🇱 Relay`. sing-box uses `detour` for relay dependencies and omits it for a plain direct outbound. The converter preserves leading zeros in text keys and keeps ports and switches typed.
+All four clients use the relay names in `Snell.conf`. Surge inherits the six shared pools from `myscript.overlay.json`. The main `🇸🇱 Relay` uses `url-test` with a 50 ms tolerance. The five regional pools use `fallback`. All six test every 300 seconds when active, regardless of the network type. Mihomo and Stash use `dialer-proxy` for `underlying-proxy`. sing-box uses `detour` for relay dependencies and omits it for a plain direct outbound. The converter preserves leading zeros in text keys and keeps ports and switches typed.
 
 ### One-time migration
 
@@ -276,7 +276,7 @@ Migration accepts a top-level `proxies` list of supported Snell nodes. Optional 
 
 ### Validation and publication
 
-The publisher checks node fields and policy references before writing. [Surge validation](gist_sync/surge.py) checks both network branches for missing or circular relay dependencies and requires CA fields in pairs. Mihomo runs offline with synthetic external resources. Stash checks node and group dependencies. The pinned sing-box core checks the rendered JSON through `sing-box check -c stdin`. For local Surge validation, run `surge-cli --check Surge/MySurge.conf` on a Mac. Static validation does not exercise live subscriptions or routing.
+The publisher checks node fields and policy references before writing. [Surge validation](gist_sync/surge.py) checks all candidate nodes for missing or circular relay dependencies and requires CA fields in pairs. Mihomo runs offline with synthetic external resources. Stash checks node and group dependencies. The pinned sing-box core checks the rendered JSON through `sing-box check -c stdin`. For local Surge validation, run `surge-cli --check Surge/MySurge.conf` on a Mac. Static validation does not exercise live subscriptions or routing.
 
 All four outputs use one Gist revision. A validation failure leaves the published files untouched. The publisher skips unchanged content and pushes changes together in one fast-forward update. Concurrent changes trigger a fresh read and render. Three conflicts stop the run. Check Gist write access if publication returns HTTP 401.
 

@@ -228,6 +228,14 @@ process.stdout.write(JSON.stringify(context.result));
         self.assertEqual(len(set(paths.values())), 1)
         return paths
 
+    def test_surge_overlay_does_not_generate_clash_or_stash_outputs(self):
+        self.general.write_text('mode: rule\ndns:\n  nameserver: [192.0.2.53]\n', encoding='utf-8')
+        original = self.generate()
+        source = ROOT / '.github/scripts/templates/overlays/mysurge.overlay.json'
+        self.overlay.with_name(source.name).write_bytes(source.read_bytes())
+        self.assertEqual(self.generate(), original)
+        self.assertFalse((self.root / 'Surge/MySurge.conf').exists())
+
     def test_lan_download_mapping_and_cache_version_follow_effective_ip_rules(self):
         self.general.write_text('''mixed-port: 7890
 mode: rule

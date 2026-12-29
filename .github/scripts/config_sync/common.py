@@ -8,8 +8,10 @@ import re
 import subprocess
 
 from _common import write_if_changed
+from module_sync.convert import _TRAILING_REQUIREMENT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+SURGE_OUTPUT = "Surge/MySurge.conf"
 
 
 SYNC_CONFIG_TXT = REPO_ROOT / ".github" / "scripts" / "sync_config.txt"
@@ -347,11 +349,11 @@ def _parse_surge_alt_groups(profile_path: Path) -> dict[str, dict]:
 
 
 def parse_group_line(line: str) -> dict | None:
-    """解析一行 Surge Proxy Group 定义。
-
-    格式：GroupName = type,proxy1,proxy2,...,key=val,...
-    返回 {name, type, proxies, params} 或 None。
-    """
+    """Parse a Surge group, keeping any trailing device requirement separate."""
+    # A device model can contain a comma, which is not a policy separator.
+    requirement = _TRAILING_REQUIREMENT.search(line)
+    if requirement:
+        line = line[:requirement.start()].rstrip()
     name, sep, rest = line.partition(" = ")
     if not sep:
         name, sep, rest = line.partition("=")
@@ -374,7 +376,10 @@ def parse_group_line(line: str) -> dict | None:
         else:
             proxies.append(tok)
 
-    return {"name": name.strip(), "type": tokens[0].lower(), "proxies": proxies, "params": params}
+    group = {"name": name.strip(), "type": tokens[0].lower(), "proxies": proxies, "params": params}
+    if requirement:
+        group["requirement"] = requirement[0].rstrip()
+    return group
 
 
 # ---------------------------------------------------------------------------

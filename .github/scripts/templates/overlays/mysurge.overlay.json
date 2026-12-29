@@ -1,0 +1,149 @@
+{
+  "_comment": "Apply Surge changes after the shared MyScript groups. Use MyScriptColor icons and retain native device requirements.",
+  "output": "Surge/MySurge.conf",
+  "group_overrides": {
+    "🎬 Streaming": {
+      "last": "🔰 Proxy"
+    },
+    "🍏 Apple TV": {
+      "glass": "Apple TV"
+    },
+    "🤖 AIGC": {
+      "glass": "AIGC"
+    },
+    "🏠 Gateway": {
+      "glass": "Home",
+      "params": {
+        "include-all-proxies": "true"
+      }
+    },
+    "📧 Mail": {
+      "params": {
+        "include-all-proxies": "true"
+      }
+    },
+    "⏱️ Speedtest": {
+      "params": {
+        "include-all-proxies": "true"
+      }
+    },
+    "🇬🇧 England": {
+      "params": {
+        "no-alert": "1"
+      }
+    },
+    "🇩🇪 Germany": {
+      "params": {
+        "no-alert": "1"
+      }
+    },
+    "🇸🇱 Relay": {
+      "params": {
+        "interval": "300"
+      }
+    },
+    "🇭🇰 HK Relay": {
+      "params": {
+        "interval": "300"
+      }
+    },
+    "🇨🇳 TW Relay": {
+      "params": {
+        "interval": "300"
+      }
+    },
+    "🇯🇵 JP Relay": {
+      "params": {
+        "interval": "300"
+      }
+    },
+    "🇺🇸 US Relay": {
+      "params": {
+        "interval": "300"
+      }
+    },
+    "🇪🇺 EU Relay": {
+      "params": {
+        "interval": "300"
+      }
+    }
+  },
+  "group_proxies_insert": {
+    "🤖 AIGC": {
+      "after": "🇺🇸 America",
+      "insert": [
+        "🇩🇪 Germany"
+      ]
+    }
+  },
+  "extra_pool_groups": [
+    {
+      "name": "🔴 YouTube",
+      "insert_after": "🎬 Streaming",
+      "type": "select",
+      "candidates": "🎬 Streaming",
+      "glass": "YouTube",
+      "requirement": "#!REQUIREMENT DEVICE_MODEL=='Mac16,10'"
+    },
+    {
+      "name": "⚫️ Netflix",
+      "insert_after": "🔴 YouTube",
+      "type": "select",
+      "candidates": "🎬 Streaming",
+      "glass": "Netflix",
+      "requirement": "#!REQUIREMENT DEVICE_MODEL=='Mac16,10'"
+    },
+    {
+      "name": "🔵 Disney+",
+      "insert_after": "⚫️ Netflix",
+      "type": "select",
+      "candidates": "🎬 Streaming",
+      "glass": "Disney+",
+      "requirement": "#!REQUIREMENT DEVICE_MODEL=='Mac16,10'"
+    },
+    {
+      "name": "🟣 HBO Max",
+      "insert_after": "🔵 Disney+",
+      "type": "select",
+      "candidates": "🎬 Streaming",
+      "glass": "HBO Max",
+      "requirement": "#!REQUIREMENT DEVICE_MODEL=='Mac16,10'"
+    },
+    {
+      "name": "👁️‍🗨️ APNs",
+      "insert_after": "🍎 Apple",
+      "type": "subnet",
+      "glass": "Notify",
+      "params": {
+        "default": "🔰 Proxy",
+        "\"TYPE:WIFI\"": "🔰 Proxy",
+        "\"TYPE:CELLULAR\"": "🔘 DIRECT",
+        "hidden": "1"
+      },
+      "requirement": "#!IOS-ONLY"
+    },
+    {
+      "name": "🥷 AntiIP",
+      "insert_after": "📧 Mail",
+      "type": "select",
+      "proxies": [
+        "🔘 DIRECT",
+        "🔰 Proxy"
+      ],
+      "glass": "Ninja",
+      "params": {
+        "include-all-proxies": "true"
+      }
+    }
+  ],
+  "move_after": {
+    "🚧 AdGuard": "🔰 Proxy",
+    "📺 CNTV": "🚧 AdGuard",
+    "🇸🇱 Relay": "🇩🇪 Germany",
+    "🇭🇰 HK Relay": "🇸🇱 Relay",
+    "🇨🇳 TW Relay": "🇭🇰 HK Relay",
+    "🇯🇵 JP Relay": "🇨🇳 TW Relay",
+    "🇺🇸 US Relay": "🇯🇵 JP Relay",
+    "🇪🇺 EU Relay": "🇺🇸 US Relay"
+  }
+}

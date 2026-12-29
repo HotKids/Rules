@@ -27,11 +27,12 @@ Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval`
 
 ### Generated Surge profile
 
-[Sync Config](../.github/workflows/sync-config.yml) builds [MySurge.conf](MySurge.conf) from [Profile.conf](Profile.conf), shared group definitions and [Surge overrides](../.github/scripts/templates/overlays/mysurge.json). This public template has no personal nodes, subscriptions, API credentials or CA. Edit the source files to change the template.
+[Sync Config](../.github/workflows/sync-config.yml) builds [MySurge.conf](MySurge.conf) from [Profile.conf](Profile.conf), shared group definitions and [Surge overrides](../.github/scripts/templates/overlays/mysurge.overlay.json). This public template has no personal nodes, subscriptions, API credentials or CA. Edit the source files to change the template.
 
 For a complete profile, [set up a Secret Gist](../.github/scripts/README.md#generate-four-client-profiles-from-one-secret-gist). Edit only `Snell.conf` and import the generated `surge.conf` into Surge. The other clients share the Snell nodes.
 
-- An optional `[Proxy Group]` section accepts `select` subscriptions with an HTTPS `policy-path` and an optional HTTPS `icon-url`. For example, `Example = select, policy-path=https://example.invalid/nodes, update-interval=-1` adds Example as a candidate in Proxy, CNTV, Streaming, YouTube, Netflix, Disney+, HBO Max and AntiIP. Only the generated Surge profile receives these groups. The renderer sets `update-interval=-1` when omitted and rejects an automatic interval. Use Surge’s External Resources menu to refresh the subscription manually. The Gist job never downloads it.
+- Use `underlying-proxy="🇸🇱 Relay"` for automatic relay selection on any network. The five regional Relay groups use fallback in node order. The relay must not select a node that depends on it.
+- An optional `[Proxy Group]` section accepts `select` subscriptions with an HTTPS `policy-path` and an optional HTTPS `icon-url`. For example, `Example = select, policy-path=https://example.invalid/nodes, update-interval=-1` adds Example as a candidate in Proxy, CNTV, Streaming, YouTube, Netflix, Disney+, HBO Max and AntiIP. Only the generated Surge profile receives the subscription. The four individual streaming groups require `Mac16,10`. The shared Streaming group remains available on all devices. The renderer sets `update-interval=-1` when omitted and rejects an automatic interval. Use Surge’s External Resources menu to refresh the subscription manually. The Gist job never downloads it.
 - Leave `[MITM]` empty to keep the CA and its passphrase on your device. This is recommended because anyone with the Gist link can read the contents and history. If you choose to add a certificate, provide `ca-passphrase` and `ca-p12` together. Only `surge.conf` receives these fields. The same applies to `h2`, `hostname`, `skip-server-cert-verify`, `auto-quic-block`, `client-source-address` and `client-process`.
 
 ### Surfboard 的地区组和节点
