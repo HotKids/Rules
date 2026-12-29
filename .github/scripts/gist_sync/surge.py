@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlsplit
 
 from config_sync.common import parse_group_line, strip_emoji
-from config_sync.surge import format_group
+from config_sync.surge import format_group, subscription_layout
 from config_sync.profile_module import _sections, _settings
 from .snell import parse
 
@@ -38,10 +38,15 @@ def _subscriptions(text):
 
 def _groups(lines, extra):
     subscriptions = _subscriptions(extra)
-    missing = _SUBSCRIPTION_GROUPS.copy() if subscriptions else set()
+    if not subscriptions:
+        return lines
+    anchor, tag = subscription_layout()
+    missing = _SUBSCRIPTION_GROUPS.copy()
     result = []
+    position = None
     for line in lines:
-        if line.partition('=')[0].strip() in missing:
+        name = line.partition('=')[0].strip()
+        if name in missing:
             group = parse_group_line(line)
             members = group['proxies']
             at = members.index('🇺🇳 Server') + 1 if '🇺🇳 Server' in members else len(members)
@@ -49,19 +54,28 @@ def _groups(lines, extra):
             missing.remove(group['name'])
             line = format_group(group)
         result.append(line)
+        if name == anchor and '=' in line and not line.lstrip().startswith(('#', '//', ';')):
+            position = len(result)
     if missing:
         raise ValueError('Missing private subscription slot')
-    if subscriptions:
-        result.extend(['', '# Subscriptions'])
-        for line in extra.splitlines():
-            if line.strip() and not line.lstrip().startswith(('#', '//')):
-                group = parse_group_line(line)
-                heading = '# > ' + (strip_emoji(group['name']) or group['name'])
-                if result[-1] != heading:
-                    result.append(heading)
-                if 'update-interval' not in group['params']:
-                    line += ', update-interval=-1'
-            result.append(line)
+    if position is None:
+        raise ValueError('Missing subscription anchor group')
+
+    block = ['']
+    if tag:
+        block.append('# ' + tag)
+    for line in extra.strip('\r\n').splitlines():
+        if line.strip() and not line.lstrip().startswith(('#', '//')):
+            group = parse_group_line(line)
+            heading = '# > ' + (strip_emoji(group['name']) or group['name'])
+            if block[-1] != heading:
+                block.append(heading)
+            if 'update-interval' not in group['params']:
+                line += ', update-interval=-1'
+        block.append(line)
+    if position < len(result) and result[position].strip():
+        block.append('')
+    result[position:position] = block
     return result
 
 
@@ -106,7 +120,11 @@ def _validate_routes(sections):
     graph.prepare()
 
 
-def render(template, source):
+def render(template, source, *, owner, gist_id):
+    if (not isinstance(owner, str) or not re.fullmatch(r'[a-zA-Z0-9-]+', owner)
+            or not isinstance(gist_id, str) or not re.fullmatch(r'[0-9a-fA-F]{5,64}', gist_id)):
+        raise ValueError('Invalid Gist identity')
+    managed_url = f'https://gist.githubusercontent.com/{owner}/{gist_id}/raw/surge.conf'
     shared, proxies, mitm, subscriptions = parse(source)
     sections = _sections(template)
     if {n['name'] for n in shared['proxies']} & _settings(sections['Proxy']).keys():
@@ -121,7 +139,8 @@ def render(template, source):
     # The private block replaces only explicitly supplied settings. Never
     # decode, reformat or project its certificate fields into another client.
     sections['MITM'] = [line for line in sections['MITM'] if line.partition('=')[0].strip() not in keys]
-    text = ['# Generated from Surge/MySurge.conf and Snell.conf. Edit Snell.conf to update private settings.']
+    text = [f'#!MANAGED-CONFIG {managed_url} interval=86400\n'
+            '# Generated from Surge/MySurge.conf and Snell.conf. Edit Snell.conf to update private settings.']
     for name, lines in sections.items():
         block = '\n'.join([f'[{name}]', *lines]).rstrip('\n')
         if name == 'MITM' and mitm:

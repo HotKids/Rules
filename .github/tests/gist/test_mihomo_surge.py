@@ -29,6 +29,8 @@ Private = select, policy-path=https://example.invalid/private?key=test-only, ico
 # Reserved for local input.
 '''
 PRIVATE = 'ca-p12 = opaque==\nca-passphrase = 000abc=def\nh2 = false\n'
+GIST_ID = 'a' * 32
+MANAGED = f'#!MANAGED-CONFIG https://gist.githubusercontent.com/Example-User/{GIST_ID}/raw/surge.conf interval=86400'
 
 
 def base():
@@ -38,7 +40,8 @@ def base():
 
 
 def gist(source):
-    return {'public': False, 'files': {'Snell.conf': {'content': source}}}
+    return {'public': False, 'id': GIST_ID, 'owner': {'login': 'Example-User'},
+            'files': {'Snell.conf': {'content': source}}}
 
 
 def render(snapshot):
@@ -56,6 +59,8 @@ class SurgePublicationTests(unittest.TestCase):
         snapshot = gist(SOURCE + PRIVATE)
         changes = render(snapshot)
         self.assertEqual(set(changes), {'surge.conf', 'mihomo.yaml', 'stash.yaml', 'sing-box.json'})
+        self.assertEqual(changes['surge.conf'].splitlines()[0], MANAGED)
+        self.assertEqual(changes['surge.conf'].count('#!MANAGED-CONFIG'), 1)
         self.assertIn(PRIVATE, changes['surge.conf'])
         self.assertNotIn('[Script]', changes['surge.conf'])
         proxies = _sections(changes['surge.conf'])['Proxy']
@@ -65,6 +70,7 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertEqual(changes['surge.conf'].count('h2 = '), 1)
         self.assertEqual(changes['surge.conf'].count('underlying-proxy="🇸🇱 Relay"'), 2)
         for key in ('mihomo.yaml', 'stash.yaml', 'sing-box.json'):
+            self.assertNotIn(GIST_ID, changes[key])
             self.assertNotIn('test-only', changes[key])
             self.assertNotIn('opaque', changes[key])
             self.assertNotIn('000abc', changes[key])
@@ -79,6 +85,22 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertEqual(set(render(snapshot)), {'surge.conf'})
         snapshot['files']['Snell.conf']['content'] = SOURCE.replace('key=test-only','key=rotated')
         self.assertEqual(set(render(snapshot)), {'surge.conf'})
+
+    def test_managed_url_follows_current_gist_even_if_an_old_profile_exists(self):
+        snapshot = gist(SOURCE)
+        initial = render(snapshot)
+        snapshot['files'].update({k: {'content': v} for k, v in initial.items()})
+        snapshot['files']['surge.conf']['raw_url'] = 'https://example.invalid/raw/old-version/surge.conf'
+        snapshot['id'] = 'b' * 32
+        snapshot['owner']['login'] = 'NewOwner'
+        changes = render(snapshot)
+        expected = MANAGED.replace(GIST_ID, snapshot['id']).replace('Example-User', 'NewOwner')
+        self.assertEqual(changes, {'surge.conf': initial['surge.conf'].replace(MANAGED, expected)})
+
+    def test_invalid_managed_source_stops_publication(self):
+        for invalid in ({'id': 'invalid/path'}, {'owner': {'login': 'bad\n[Rule]'}}, {'owner': None}):
+            with self.subTest(invalid=invalid), self.assertRaises(pub.PublishError):
+                render({**gist(SOURCE), **invalid})
 
     def test_profile_updates_propagate_through_the_generated_base(self):
         source = (ROOT / 'Surge/Profile.conf').read_text()
@@ -117,6 +139,39 @@ class SurgePublicationTests(unittest.TestCase):
             'surge.conf'].count('update-interval=-1'), 1)
         self.assertNotIn('Private = select', render(gist(SOURCE.replace(
             SOURCE[SOURCE.index('[Proxy Group]'):SOURCE.index('[MITM]')], '')))['surge.conf'])
+
+    def test_subscription_block_follows_server_with_single_blank_lines(self):
+        profile = render(gist(SOURCE))['surge.conf']
+        lines = _sections(profile)['Proxy Group']
+        server = next(i for i, line in enumerate(lines) if line.startswith('🇺🇳 Server = '))
+        self.assertEqual(lines[server+1:server+4], ['', '# Subscriptions', '# > Private'])
+        self.assertTrue(lines[server+4].startswith('Private = select, '))
+        self.assertEqual(lines[server+5:server+7], ['', '# Area'])
+        self.assertNotIn('\n\n\n', '\n'.join(lines))
+        self.assertNotIn('# Subscriptions', BASE.read_text())
+
+    def test_subscription_layout_uses_overlay_and_preserves_source_order(self):
+        source = SOURCE.replace('Private =', '\n# > Private\nPrivate =').replace(
+            '[MITM]', '// Keep this note\nSecond = select, policy-path=https://example.invalid/b\n\n[MITM]')
+        layout = {'insert_after': '🇪🇺 EU Relay', 'tag': 'External'}
+        with patch.object(surge, '_overlay', return_value={'subscriptions': layout}):
+            profile = render(gist(source))['surge.conf']
+        lines = _sections(profile)['Proxy Group']
+        anchor = next(i for i, line in enumerate(lines) if line.startswith('🇪🇺 EU Relay = '))
+        self.assertEqual(lines[anchor+1:anchor+4], ['', '# External', '# > Private'])
+        self.assertEqual(lines[anchor+5:anchor+8], ['', '// Keep this note', '# > Second'])
+        self.assertTrue(lines[anchor+8].startswith('Second = select, '))
+        self.assertEqual(lines[anchor+9:], [''])
+        self.assertEqual(profile.count('update-interval=-1'), 2)
+        self.assertIn('🇺🇳 Server, Private, Second, 🔘 DIRECT', profile)
+        self.assertNotIn('# Subscriptions', lines)
+
+    def test_invalid_subscription_layout_stops_publication(self):
+        for layout in ({'insert_after': 'Missing', 'tag': 'Subscriptions'},
+                       {'insert_after': '🇺🇳 Server', 'tag': 'External\n[Script]'}):
+            with self.subTest(layout=layout), patch.object(surge, '_overlay', return_value={'subscriptions': layout}):
+                with self.assertRaises(pub.PublishError):
+                    render(gist(SOURCE))
 
     def test_device_requirements_survive_with_and_without_subscriptions(self):
         no_subscription = SOURCE.replace(SOURCE[SOURCE.index('[Proxy Group]'):SOURCE.index('[MITM]')], '')
@@ -165,6 +220,6 @@ class SurgePublicationTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('mihomo') and shutil.which('sing-box'), 'requires both pinned cores')
     def test_native_publication_worker_uses_real_checks_and_stops_on_failure(self):
         changes = pub._render_isolated(gist(SOURCE), base(), STASH, SINGBOX, BASE)
-        self.assertIn('surge.conf', changes)
+        self.assertEqual(changes['surge.conf'].splitlines()[0], MANAGED)
         with self.assertRaises(pub.PublishError):
             pub._render_isolated(gist(SOURCE + 'ca-p12 = invalid'), base(), STASH, SINGBOX, BASE)

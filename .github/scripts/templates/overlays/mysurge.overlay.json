@@ -1,6 +1,10 @@
 {
   "_comment": "Apply Surge changes after the shared MyScript groups. Use MyScriptColor icons and retain native device requirements.",
   "output": "Surge/MySurge.conf",
+  "subscriptions": {
+    "insert_after": "🇺🇳 Server",
+    "tag": "Subscriptions"
+  },
   "group_overrides": {
     "🍏 Apple TV": {
       "glass": "Apple TV"

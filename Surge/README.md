@@ -33,6 +33,8 @@ Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval`
 
 公开模板不含个人节点、订阅、API 凭据或 CA 证书。要导入含节点的完整配置，请先[设置私密 Gist](../.github/scripts/README.md#用一个-gist-生成四份配置)，再将生成的 `surge.conf` 的 Raw 地址导入 Surge。日常只需在 Gist 中修改 `Snell.conf`。
 
+`surge.conf` 首行的 `#!MANAGED-CONFIG` 使用当前 Gist 的固定 Raw 地址。[托管配置](https://manual.nssurge.com/profile/managed-profile.html)的自动更新间隔为 24 小时（`interval=86400`）。这是最短间隔，实际更新需要 Surge 主程序运行。外部订阅仍须手动更新。
+
 #### 分流规则
 
 - **流媒体**　所有设备都可使用 Streaming。仅 `Mac16,10` 启用 YouTube、Netflix、Disney+ 和 HBO Max 的独立策略组和规则。地区规则优先匹配，其次是这四项服务，最后是通用的 Streaming 规则。
@@ -51,6 +53,8 @@ Example = select, policy-path=https://example.invalid/nodes, update-interval=-1
 ```
 
 订阅只允许手动更新。省略 `update-interval` 时，生成器会补上 `-1`，设置其他值会导致校验失败。工作流不会下载订阅，请在 Surge 的「外部资源」中手动更新。
+
+要调整订阅组在 `surge.conf` 中的显示位置，请修改 [mysurge.overlay.json](../.github/scripts/templates/overlays/mysurge.overlay.json) 的 `subscriptions`。把 `insert_after` 设为目标策略组的完整名称（默认 `🇺🇳 Server`），用 `tag` 设置分段标题（默认 `Subscriptions`）。多个订阅按 `Snell.conf` 中的顺序排列。移动整段不会改变各策略组的候选顺序。
 
 **MITM**　建议保留 `[MITM]` 标题并将内容留空，在设备上保管 CA 证书和密码。持有 Gist 链接的人都能查看文件和历史记录。如需写入证书，须同时提供 `ca-passphrase` 和 `ca-p12`。此处还支持 `h2`、`hostname`、`skip-server-cert-verify`、`auto-quic-block`、`client-source-address` 和 `client-process`。
 

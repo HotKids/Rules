@@ -4,7 +4,7 @@ import re
 from urllib.parse import quote
 
 from _common import write_if_changed
-from .clash import _apply_overlay
+from .clash import _apply_overlay, _overlay_tag
 from .common import (
     HOTKIDS_RAW_BASE, REPO_ROOT, SURGE_OUTPUT, _SURGE_BUILTIN_ACTIONS,
     _apply_gist_reverse_proxy, parse_group_line,
@@ -29,6 +29,14 @@ def format_group(group):
 
 def _overlay(filename):
     return json.loads((OVERLAYS / filename).read_text(encoding="utf-8"))
+
+
+def subscription_layout():
+    spec = _overlay(NATIVE)["subscriptions"]
+    anchor = spec["insert_after"]
+    if not isinstance(anchor, str) or not anchor.strip():
+        raise ValueError("Expected a subscription anchor group")
+    return anchor, _overlay_tag(spec.get("tag", ""), NATIVE)
 
 
 def _groups(lines, actions, rules):

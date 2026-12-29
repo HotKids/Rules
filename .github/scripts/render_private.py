@@ -7,9 +7,8 @@ from publish_gist import _render_changes
 
 
 def main():
-    files, template = json.load(sys.stdin)
-    changes = _render_changes({'public': False, 'files': files}, template, False, False, None,
-                              *map(Path, sys.argv[1:]))
+    snapshot, template = json.load(sys.stdin)
+    changes = _render_changes(snapshot, template, False, False, None, *map(Path, sys.argv[1:]))
     json.dump(changes, sys.stdout)
 
 

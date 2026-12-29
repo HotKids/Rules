@@ -115,15 +115,20 @@ _OUTPUTS = {'surge.conf', 'mihomo.yaml', 'stash.yaml', 'sing-box.json'}
 
 
 def _render_isolated(gist, content, stash_base, singbox_base, surge_base):
-    # The generator needs the profile bodies, never GitHub credentials, revision
-    # metadata, raw URLs or unrelated Gist files.
+    # Only the owner and ID are needed to build a stable managed URL. Never
+    # forward GitHub credentials, revision metadata or unrelated Gist files.
     if gist.get('public') is not False or not isinstance(gist.get('files'), dict):
         raise PublishError('Expected a secret Gist with a file list.')
     files = gist['files']
     if 'snell.yaml' in files:
         raise PublishError('Migrate snell.yaml to Snell.conf before running the four-client workflow.')
     selected = {'Snell.conf'} | (_OUTPUTS & files.keys())
-    snapshot = {k: {'content': _file_content(files, k)} for k in selected}
+    snapshot = {
+        'public': False,
+        'files': {k: {'content': _file_content(files, k)} for k in selected},
+        'id': gist.get('id'),
+        'owner': {'login': gist['owner'].get('login') if isinstance(gist.get('owner'), dict) else None},
+    }
     try:
         result = subprocess.run(
             [sys.executable, '-B', str(Path(__file__).with_name('render_private.py')),
@@ -250,7 +255,8 @@ def _render_changes(gist, content, migrate_inline, compact_inline, provider_name
             native = _file_content(files, 'Snell.conf')
             previous = _file_content(files, 'surge.conf') if 'surge.conf' in files else None
             try:
-                shared, generated = surge.render(Path(surge_base).read_text(encoding='utf-8'), native)
+                shared, generated = surge.render(Path(surge_base).read_text(encoding='utf-8'), native,
+                                                 owner=gist['owner']['login'], gist_id=gist['id'])
                 source = json.dumps(shared, ensure_ascii=False)
             except Exception:
                 raise PublishError('Cannot assemble surge.conf from Snell.conf. No changes published.') from None

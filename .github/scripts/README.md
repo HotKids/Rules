@@ -61,4 +61,4 @@ HK01 = snell, hk.example.invalid, 443, psk=example-only-key, version=6, underlyi
 
 `[Proxy Group]` 可省略，仅接受带 HTTPS `policy-path` 的 `select` 订阅组。`[MITM]` 可留空，须保留标题。Mihomo、Stash 和 sing-box 只读取 `[Proxy]` 中的节点。详见 [Surge 个人设置](../../Surge/README.md#snellconf-中的个人设置)和[发布校验](MAINTENANCE.md#校验与发布)。
 
-修改 Gist 后不会立即触发同步。工作流在北京时间每天 12:00、**Sync Config** 成功后或仓库相关文件变更时运行。如需立即更新，请手动运行 **Sync Mihomo Gist**。Surge 中的外部订阅仍需手动刷新。
+修改 Gist 后不会立即触发同步。工作流在北京时间每天 12:00、**Sync Config** 成功后或仓库相关文件变更时运行。如需立即生成新配置，请手动运行 **Sync Mihomo Gist**。Surge 导入 `surge.conf` 后，主配置的自动更新间隔为 24 小时，外部订阅仍需手动刷新。
