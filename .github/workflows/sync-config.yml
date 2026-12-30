@@ -11,21 +11,14 @@ on:
       - 'Clash/General.yaml'
       - '.github/scripts/sync_config.py'
       - '.github/scripts/config_sync/**'
-      - '.github/scripts/_common.py'
       - '.github/workflows/sync-config.yml'
       - '.github/scripts/sync_config.txt'
       - '.github/scripts/templates/**'
-      - '.github/scripts/validate.py'
-      - '.github/scripts/requirements.txt'
-      - '.github/scripts/publish_generated.py'
-      - '.github/scripts/install_cores.py'
-      - '.github/scripts/toolchain.json'
-      - '.github/actions/**'
   workflow_dispatch:
   # Sync Rules 使用 GITHUB_TOKEN 提交产物，其 push 不会触发另一个工作流。
   # 等编译产物发布成功，再同步 LAN 的不可变 CDN 地址。
   workflow_run:
-    workflows: [Sync Rules, '🐳']
+    workflows: [Sync Rules, Rewrite Commit Messages]
     branches: [master]
     types: [completed]
 
@@ -70,11 +63,11 @@ jobs:
         if: steps.previous.outputs.cache-hit != 'true'
         run: python3 .github/scripts/publish_generated.py capture --kind config --state "$RUNNER_TEMP/config-publish.json"
 
-      - name: Run sync script
+      - name: Generate client configurations
         if: steps.previous.outputs.cache-hit != 'true'
         run: python3 .github/scripts/sync_config.py
 
-      - name: Validate before publishing
+      - name: Validate generated configurations
         if: steps.previous.outputs.cache-hit != 'true'
         run: python3 .github/scripts/validate.py
 

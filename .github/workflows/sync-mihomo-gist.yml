@@ -1,4 +1,4 @@
-name: Sync Mihomo Gist
+name: Sync Gist
 
 on:
   workflow_dispatch:
@@ -10,18 +10,12 @@ on:
     paths:
       - 'Surge/MySurge.conf'
       - 'Clash/Mihomo.yaml'
+      - 'Clash/Script/MyStash.stoverride'
       - 'sing-box/config.json'
       - '.github/scripts/gist_sync/**'
-      - 'Clash/Script/MyStash.stoverride'
       - '.github/scripts/render_mihomo_overlay.py'
       - '.github/scripts/publish_gist.py'
       - '.github/scripts/render_private.py'
-      - '.github/scripts/validate.py'
-      - '.github/tests/gist/**'
-      - '.github/scripts/requirements.txt'
-      - '.github/actions/setup-runtime/**'
-      - '.github/scripts/install_cores.py'
-      - '.github/scripts/toolchain.json'
       - '.github/workflows/sync-mihomo-gist.yml'
   # Overlay changes trigger Sync Config first. Wait for its validated base output.
   # The bot's generated commit does not itself trigger another push workflow.
@@ -69,14 +63,14 @@ jobs:
         run: python3 .github/scripts/validate.py --artifacts-only
       - name: Check private publication and overlay generation
         if: steps.previous.outputs.cache-hit != 'true'
-        run: python3 -m unittest discover -s .github/tests -p 'test_mihomo_*.py'
-      - name: Generate temporary configuration
+        run: python3 -m unittest discover -s .github/tests/gist -t .github/tests -p 'test_*.py'
+      - name: Render the temporary Mihomo configuration
         run: >-
           python3 .github/scripts/render_mihomo_overlay.py
           --base Clash/Mihomo.yaml
-          --overlay .github/scripts/templates/overlays/myscript.overlay.json
+          --overlay .github/scripts/templates/overlays/my_script.overlay.json
           --output "$RUNNER_TEMP/mihomo.yaml"
-      - name: Update Surge, Mihomo, Stash and sing-box in the same private Gist
+      - name: Publish all four profiles to the same Gist
         env:
           MIHOMO_GIST_ID: ${{ secrets.MIHOMO_GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}

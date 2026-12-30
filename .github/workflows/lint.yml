@@ -1,13 +1,11 @@
-name: Lint Scripts
+name: Validate Configurations
 
 on:
   push:
     branches: [master]
     paths: &check_paths
       - '.github/**'
-      - 'Surge/Profile.conf'
-      - 'Surge/RULE-SET/**'
-      - 'Surge/Module/**'
+      - 'Surge/**'
       - 'Clash/**'
       - 'sing-box/**'
       - 'Quantumult/**'

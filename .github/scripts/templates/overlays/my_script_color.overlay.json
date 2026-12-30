@@ -1,7 +1,7 @@
 {
   "_comment": "Inherit MyScript groups and routes and apply Liquid Glass icons. Set the Telegram default here because disabled groups are not inherited.",
   "output": "Clash/Script/MyScriptColor.js",
-  "extends": "myscript.overlay.json",
+  "extends": "my_script.overlay.json",
   "share_lan": true,
   "disabled_by_default": [
     "📬 Telegram"

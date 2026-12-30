@@ -6,11 +6,11 @@
  * 策略组、分流规则与基础设置，不必依赖机场自带配置。
  *
  * 自动生成，请勿手动修改：由 sync_config.py 从 Surge/Profile.conf 与 Clash/General.yaml（经
- * Clash/Mihomo.yaml）叠加 templates/overlays/myclashbox.overlay.json（私人差异声明）
+ * Clash/Mihomo.yaml）叠加 templates/overlays/my_clash_box.overlay.json（私人差异声明）
  * 而来，直接修改本文件将在下次同步时被覆盖。通用设置请修改 Clash/General.yaml；
  * 策略/规则请修改 Surge/Profile.conf；
  * 私人差异（改名 / 换图标 / 额外分组 / 分组类型 / 候选节点 / 默认开关等）
- * 请改 myclashbox.overlay.json。
+ * 请改 my_clash_box.overlay.json。
  *
  * 本地唯一可临时修改的是下方 ruleOptionsEnable 的取值，用于按需开关某个分组。
  *

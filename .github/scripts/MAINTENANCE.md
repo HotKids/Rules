@@ -4,7 +4,7 @@
 
 ## 目录约定
 
-工作流沿用既有文件名和显示名称。Python、JavaScript、模板和状态文件使用小写下划线命名。外部客户端的文件名和 URL 按各自协议保留。
+工作流和本地 Action 路径使用小写短横线命名，沿用已有入口地址。工作流显示名按动作和对象命名。Python、JavaScript、模板和状态文件使用小写下划线命名。测试按目录区分职责，统一使用 `test_<主题>.py` 或 `test_<主题>.cjs`。外部客户端的文件名和 URL 按各自协议保留。
 
 | 目录 | 维护内容 |
 |---|---|
@@ -106,7 +106,7 @@ Builtin 中的 `# 说明 // 关键词` 以段落注释为插入锚点；规则�
 
 ### 私人 overlay
 
-每个定制版本使用一个 `my<name>.overlay.json` 文件。`output` 填写相对于仓库根目录的输出路径。JavaScript 覆写以 `Clash/Script/Script.js` 或 `extends` 指定的覆写为基础。Surge 生成器固定输出 `Surge/MySurge.conf`。定制时请修改对应的覆写文件，直接修改生成的文件会在下次同步时被覆盖。
+每个定制版本使用一个 `my_<name>.overlay.json` 文件。`output` 填写相对于仓库根目录的输出路径。JavaScript 覆写以 `Clash/Script/Script.js` 或 `extends` 指定的覆写为基础。Surge 生成器固定输出 `Surge/MySurge.conf`。定制时请修改对应的覆写文件，直接修改生成的文件会在下次同步时被覆盖。
 
 声明 `stash_output` 的 overlay 还生成定制 Stash 覆写。Stash 没有 JS 运行时开关，两份 Stash 覆写把 `ruleOptionsEnable` 对应的可选分流做成覆写参数（`arguments-version: 1`），关闭时规则不再命中并隐藏策略组。参数名取策略组名中的小写字母数字（如 `microsoft`、`onedrive`、`telegram`）。Stash 覆写参数只能在带引号的字符串中引用、没有条件块，一个参数也只能替换成一种内容，因此参数值取 `hidden` 的 `true` / `false`：策略组写 `hidden: '${args.<参数>}'`，规则写 `'RULE-SET,<规则集>-${args.<参数>},<策略组>'`，`<规则集>-false` 是原规则集，`<规则集>-true` 指向不会命中的占位规则集 `Clash/RuleSet/Disabled.yaml`（关闭后流量按后续规则处理）。只有全部规则都是单一 `RULE-SET` 的可选组才会成为参数。默认全部开启，`⏱️ Speedtest` 在两份覆写中默认关闭；`disabled_by_default` 中属于可选分流的组改为该参数默认关闭，其余组仍会移除对应组、路由和候选引用，并清理失去引用的规则集。遇到 Stash 尚未支持的 overlay 字段会报错，避免静默遗漏。
 
@@ -253,7 +253,7 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 ## 发布到私密 Gist
 
-[Sync Config](../workflows/sync-config.yml) 以 [Profile.conf](../../Surge/Profile.conf) 为基础生成公开模板 [MySurge.conf](../../Surge/MySurge.conf)。生成器先应用 [myscript.overlay.json](templates/overlays/myscript.overlay.json) 中的策略组修改、候选项插入和新增分组，再应用 [mysurge.overlay.json](templates/overlays/mysurge.overlay.json) 中的 Surge 专用设置。共用图标来自 [myscriptcolor.overlay.json](templates/overlays/myscriptcolor.overlay.json)，模板中的策略组图标统一使用 `fastly.jsdelivr.net`。
+[Sync Config](../workflows/sync-config.yml) 以 [Profile.conf](../../Surge/Profile.conf) 为基础生成公开模板 [MySurge.conf](../../Surge/MySurge.conf)。生成器先应用 [my_script.overlay.json](templates/overlays/my_script.overlay.json) 中的策略组修改、候选项插入和新增分组，再应用 [my_surge.overlay.json](templates/overlays/my_surge.overlay.json) 中的 Surge 专用设置。共用图标来自 [my_script_color.overlay.json](templates/overlays/my_script_color.overlay.json)，模板中的策略组图标统一使用 `fastly.jsdelivr.net`。
 
 生成器会移除托管地址、API 和控制器设置、示例证书及模块推荐注释。`[Script]` 没有内容时省略整段。`[Proxy]` 将 `🔘 DIRECT` 放在首位，其余内置策略沿用主配置的顺序。
 
@@ -263,7 +263,7 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 - APNs 仅在 iOS 上启用，排在通用 Apple 服务规则之前，不修改隧道设置。
 - AntiIP 直接引用 [GeoLoc.list](../../Surge/RULE-SET/GeoLoc.list)。如需对个别设备另作调整，可在本机用模块覆盖。
 
-[Sync Mihomo Gist](../workflows/sync-mihomo-gist.yml) 通过 `--surge-base Surge/MySurge.conf` 指定公开模板。首次配置请参阅 [Gist 设置与示例](README.md#用一个-gist-生成四份配置)。任何持有链接的人都能查看 Gist，请勿将私人链接、密钥或证书写入公开仓库、日志或构建产物。
+[Sync Gist](../workflows/sync-mihomo-gist.yml) 通过 `--surge-base Surge/MySurge.conf` 指定公开模板。首次配置请参阅 [Gist 设置与示例](README.md#用一个-gist-生成四份配置)。任何持有链接的人都能查看 Gist，请勿将私人链接、密钥或证书写入公开仓库、日志或构建产物。
 
 <a name="source-and-outputs"></a>
 
@@ -279,15 +279,15 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 | 生成文件 | 处理方式 |
 |---|---|
 | `surge.conf` | 将原生节点、本机控制、设备组、订阅和 MITM 设置合入 `Surge/MySurge.conf`，保留中转组原名。首行的 `#!MANAGED-CONFIG` 用当前 Gist 的所有者和 ID 生成不含版本号的 Raw 地址，设置 `interval=86400`。 |
-| `mihomo.yaml` | 对 `Clash/Mihomo.yaml` 应用 `myscript.overlay.json`，移除默认关闭的策略组和规则。 |
+| `mihomo.yaml` | 对 `Clash/Mihomo.yaml` 应用 `my_script.overlay.json`，移除默认关闭的策略组和规则。 |
 | `stash.yaml` | 使用 `Clash/Script/MyStash.stoverride` 的默认参数和本地节点生成完整配置，移除覆写元数据和合并标记。 |
 | `sing-box.json` | 按已校验的 Stash 节点、分组顺序和地区筛选条件替换 `sing-box/config.json` 中的示例节点。省略没有节点的地区组，对应规则改用主代理。 |
 
 在 `extra_pool_groups` 中用 `insert_after` 指定分组位置。可选的 `tag` 用于在 Surge、YAML、Stash 和 JavaScript 文件中生成分段注释，不写入策略参数。
 
-在 [mysurge.overlay.json](templates/overlays/mysurge.overlay.json) 中，`device_groups` 和 `subscriptions` 分别通过 `insert_after` 和 `tag` 指定设备组和订阅组的位置与标题。生成 `surge.conf` 时仅插入有内容的段落，找不到目标策略组时停止发布。私人策略组和公开模板共用图标处理逻辑。GitHub Raw 图标转为 `fastly.jsdelivr.net` 地址，订阅的 `policy-path` 保持原样。
+在 [my_surge.overlay.json](templates/overlays/my_surge.overlay.json) 中，`device_groups` 和 `subscriptions` 分别通过 `insert_after` 和 `tag` 指定设备组和订阅组的位置与标题。生成 `surge.conf` 时仅插入有内容的段落，找不到目标策略组时停止发布。私人策略组和公开模板共用图标处理逻辑。GitHub Raw 图标转为 `fastly.jsdelivr.net` 地址，订阅的 `policy-path` 保持原样。
 
-四个客户端共用 `Snell.conf` 中的中转组名称。Surge 从 `myscript.overlay.json` 继承六个中转组。`🇸🇱 Relay` 使用 `url-test`，容差为 50 毫秒。五个地区中转组使用 `fallback`。在 Surge 中，这六组启用后均每 300 秒检测一次，不区分网络类型。Mihomo 和 Stash 将 `underlying-proxy` 转为 `dialer-proxy`，sing-box 将其转为 `detour`，直连时省略 `detour`。转换时保留文本密钥的前导零，端口和开关分别保留为整数和布尔值。
+四个客户端共用 `Snell.conf` 中的中转组名称。Surge 从 `my_script.overlay.json` 继承六个中转组。`🇸🇱 Relay` 使用 `url-test`，容差为 50 毫秒。五个地区中转组使用 `fallback`。在 Surge 中，这六组启用后均每 300 秒检测一次，不区分网络类型。Mihomo 和 Stash 将 `underlying-proxy` 转为 `dialer-proxy`，sing-box 将其转为 `detour`，直连时省略 `detour`。转换时保留文本密钥的前导零，端口和开关分别保留为整数和布尔值。
 
 <a name="one-time-migration"></a>
 
@@ -311,21 +311,21 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 | 工作流 | 主要触发条件 | 发布前处理 |
 |---|---|---|
-| Lint Scripts | 配置、维护脚本、面板、清单与相关工作流变动；PR；手动 | 重新生成配置、共享验证、sing-box check；同一 ref 取消旧验证 |
-| Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / 🐳 成功后；手动 | 生成配置、共享验证、sing-box check |
+| Validate Configurations | 配置、维护脚本、面板、清单与相关工作流变动；PR；手动 | 重新生成配置、共享验证、sing-box check；同一 ref 取消旧验证 |
+| Sync Config | 主配置、平台基座、overlay 与生成器变动；master 的 Sync Rules / Rewrite Commit Messages 成功后；手动 | 生成配置、共享验证、sing-box check |
 | Sync Rules | Surge 规则、模块来源清单与同步器变动；每天 UTC 16:07；手动 | 同步、编译 SRS/MRS、验证 |
-| Sync Mihomo Gist | 基础配置或发布程序变更、Sync Config 成功后、每天 UTC 04:00 或手动运行 | 根据 `Snell.conf` 生成、校验并发布 `surge.conf`、`mihomo.yaml`、`stash.yaml` 和 `sing-box.json` |
-| snell-panel-ci | 面板目录或对应工作流变动 | 检查类型、构建、部署测试和 ShellCheck |
-| 🐳 | 只允许手动触发 | 改写指定分支的提交信息，完成后触发 Sync Config |
+| Sync Gist | 基础配置或发布程序变更、Sync Config 成功后、每天 UTC 04:00 或手动运行 | 根据 `Snell.conf` 生成、校验并发布 `surge.conf`、`mihomo.yaml`、`stash.yaml` 和 `sing-box.json` |
+| Validate Snell Panel | 面板目录或对应工作流变动 | 检查类型、构建、部署测试和 ShellCheck |
+| Rewrite Commit Messages | 只允许手动触发 | 改写指定分支的提交信息，完成后触发 Sync Config |
 
-自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Mihomo Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。
+自动触发的 Sync Config 按实际检出的提交复用成功记录。Sync Gist 仅跳过同一提交已通过的公开配置和测试检查，仍会读取最新 Gist 并校验私人配置。缓存只包含公开提交号，手动运行、重跑和定时任务均执行完整检查。
 
-Lint Scripts 在只读任务中校验 Script-Hub 解析器和哈啰上游脚本的 SHA-256，随后运行集成测试。若上游内容变动，请审查差异后更新对应校验值。离线测试未提供这两份文件时仍可跳过对应测试。
+Validate Configurations 在只读任务中校验 Script-Hub 解析器和哈啰上游脚本的 SHA-256，随后运行集成测试。若上游内容变动，请审查差异后更新对应校验值。离线测试未提供这两份文件时仍可跳过对应测试。
 
-共享验证入口和依赖变动会触发相应同步工作流；测试变动始终触发 Lint，规则和模块测试另触发 Sync Rules，Gist 测试另触发 Sync Mihomo Gist。完整路径过滤以 [workflows/](../workflows/) 为准；面板修改不再无关地触发全部模块下载。
+共享运行环境、校验工具和发布辅助脚本变动从 Sync Rules 开始，成功后依次触发 Sync Config 和 Sync Gist。单改测试只触发 Validate Configurations。若同一次提交还包含多条链路各自的输入，仍可能启动多个任务。完整路径见 [workflows/](../workflows/)。
 
-三个同步任务和既有手动历史工作流共用 `push-master`，启用 `queue: max`。任务捕获生成输入后再验证发布；远端仅发生明确无关的文档等修改时有限重试，输入或产物发生变化则停止，要求重新生成。推送前确认远端仍为本地提交祖先，并绑定已校验的远端 SHA，避免在竞态中覆盖变化。自动生成提交不依赖再次触发 push CI，因此每个发布任务都在提交前运行 [validate.py](validate.py)。
+Sync Rules、Sync Config 和手动历史维护共用 `push-master` 队列，Sync Gist 单独排队，两条队列均使用 `queue: max`。任务捕获生成输入后再验证发布；远端仅发生明确无关的文档等修改时有限重试，输入或产物发生变化则停止，要求重新生成。推送前确认远端仍为本地提交祖先，并绑定已校验的远端 SHA，避免在竞态中覆盖变化。自动生成提交不依赖再次触发 push CI，因此每个发布任务都在提交前运行 [validate.py](validate.py)。
 
-工作流设置 job 超时，第三方 Action 固定到提交，由 Dependabot 提醒更新。Lint 保留广泛的脚本/测试覆盖以防漏验，通过取消同一 ref 的旧运行减少重复。定时规则和模块任务错峰，但 GitHub 不保证准点；Gist 保留北京时间中午 12 点。手动 🐳 历史维护保留祖先已全部完成清理的前缀，只改写其后的提交，并使用租约保护；普通同步不执行历史改写。当前客户端 URL 保持原样，大产物迁移到独立发布分支涉及 URL 迁移，暂不自动执行。
+工作流设置 job 超时，第三方 Action 固定到提交，由 Dependabot 提醒更新。验证工作流覆盖脚本和测试，同一 ref 只保留最新一次运行。定时规则和模块任务错峰，但 GitHub 不保证准点；Gist 保留北京时间中午 12 点。手动历史维护工作流保留祖先已全部完成清理的前缀，只改写其后的提交，并使用租约保护；普通同步不执行历史改写。当前客户端 URL 保持原样，大产物迁移到独立发布分支涉及 URL 迁移，暂不自动执行。
 
 修改转换或检测逻辑时，在 [tests/](../tests/) 增加对应行为的回归样例，再执行验证。模拟测试覆盖边界行为；实际客户端兼容性、节点可用性和第三方接口变化仍需结合运行结果判断。

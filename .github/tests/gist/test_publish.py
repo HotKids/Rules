@@ -58,7 +58,7 @@ class SubscriptionProbeTests(unittest.TestCase):
 class CoreCheckTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('mihomo'), 'requires Mihomo')
     def test_mihomo_checks_overlay_rules_including_geo_and_asn_offline(self):
-        overlay = ROOT / '.github/scripts/templates/overlays/myscript.overlay.json'
+        overlay = ROOT / '.github/scripts/templates/overlays/my_script.overlay.json'
         config = publisher.overlay.render((ROOT / 'Clash/Mihomo.yaml').read_text(),
                                           json.loads(overlay.read_text()), 'MyScript')
         publisher._check_mihomo(config)

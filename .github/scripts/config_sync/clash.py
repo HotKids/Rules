@@ -734,8 +734,8 @@ def _apply_overlay(
     overlay: dict,
     overlay_label: str,
 ) -> None:
-    """把私人差异声明（如 templates/overlays/myscript.overlay.json、
-    myclashbox.overlay.json）叠加到自动生成的基座上，就地修改 groups / pool_filters /
+    """把私人差异声明（如 templates/overlays/my_script.overlay.json、
+    my_clash_box.overlay.json）叠加到自动生成的基座上，就地修改 groups / pool_filters /
     rules / structural_pool_names。各类差异对应 overlay 里的字段（按此处的处理顺序）：
 
     - rule_policy_redirect：把 rules 里以某分组为策略目标的行改指另一分组
@@ -763,7 +763,7 @@ def _apply_overlay(
       规则行（如 Telegram 前插 IP-ASN/IP-CIDR 分区分流）。落点分组须已存在、用
       基座 emoji 名书写，后续 rename_map 会一并改写。
 
-    overlay_label 只用于报错信息里指明是哪个 overlay 文件（如 'myscript.overlay.json'）。
+    overlay_label 只用于报错信息里指明是哪个 overlay 文件（如 'my_script.overlay.json'）。
     """
     by_name = {g["name"]: g for g in groups}
 

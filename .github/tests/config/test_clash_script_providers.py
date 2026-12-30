@@ -39,7 +39,7 @@ class PrivateScriptProviderTests(unittest.TestCase):
                 self.assertFalse(any(r.startswith('GEOSITE,geolocation-!cn,') for r in result['rules']))
 
     def test_provider_only_inputs_keep_sources_and_route_pools_through_providers(self):
-        filters = json.loads((ROOT / '.github/scripts/templates/overlays/myscript.overlay.json').read_text())
+        filters = json.loads((ROOT / '.github/scripts/templates/overlays/my_script.overlay.json').read_text())
         hk_filter = filters['group_overrides']['🇭🇰 Hong Kong']['filter']
         kinds = ({'type': 'inline', 'payload': [
                     {'name': 'HK payload', 'type': 'socks5', 'server': 'example.invalid', 'port': 1080}]},

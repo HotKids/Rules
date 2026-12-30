@@ -29,7 +29,7 @@ Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval`
 
 ### 自动生成 MySurge 配置
 
-[Sync Config](../.github/workflows/sync-config.yml) 根据 [Profile.conf](Profile.conf)、[共用策略组](../.github/scripts/templates/overlays/myscript.overlay.json) 和 [mysurge.overlay.json](../.github/scripts/templates/overlays/mysurge.overlay.json) 自动生成 [MySurge.conf](MySurge.conf)。主配置和共用策略组更新后，模板会随之更新。只想调整 MySurge 的策略组、图标或分流规则时，修改 `mysurge.overlay.json` 即可。
+[Sync Config](../.github/workflows/sync-config.yml) 根据 [Profile.conf](Profile.conf)、[共用策略组](../.github/scripts/templates/overlays/my_script.overlay.json) 和 [my_surge.overlay.json](../.github/scripts/templates/overlays/my_surge.overlay.json) 自动生成 [MySurge.conf](MySurge.conf)。主配置和共用策略组更新后，模板会随之更新。只想调整 MySurge 的策略组、图标或分流规则时，修改 `my_surge.overlay.json` 即可。
 
 公开模板不含个人节点、订阅、API 凭据或 CA 证书。要导入含节点的完整配置，请先[设置私密 Gist](../.github/scripts/README.md#用一个-gist-生成四份配置)，再将生成的 `surge.conf` 的 Raw 地址导入 Surge。日常只需在 Gist 中修改 `Snell.conf`。
 
@@ -47,7 +47,7 @@ Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval`
 
 **节点与中转**　在 `[Proxy]` 中填写 Snell 节点。在需要中转的节点末尾加上 `underlying-proxy="🇸🇱 Relay"`，即可在任意网络下按延迟自动选择中转节点。主中转组筛选名称中含 `GoMaMi`、`Neburst` 或 `Pro` 的节点。香港、台湾、日本、美国和欧洲的五个地区中转组按节点顺序依次尝试。引用的中转组须有匹配的节点，且不能选中依赖自身的节点。
 
-**Ponte 设备组**　在 `[Proxy Group]` 中用 `select` 引用一个 `DEVICE:设备名`，用 `subnet` 的 `default` 和 `"SSID:网络名"` 指定不同网络下的策略。设备组默认排在 `🏠 Gateway` 后，可在 [mysurge.overlay.json](../.github/scripts/templates/overlays/mysurge.overlay.json) 的 `device_groups` 中调整 `insert_after` 和 `tag`。设备组不会加入订阅候选列表。
+**Ponte 设备组**　在 `[Proxy Group]` 中用 `select` 引用一个 `DEVICE:设备名`，用 `subnet` 的 `default` 和 `"SSID:网络名"` 指定不同网络下的策略。设备组默认排在 `🏠 Gateway` 后，可在 [my_surge.overlay.json](../.github/scripts/templates/overlays/my_surge.overlay.json) 的 `device_groups` 中调整 `insert_after` 和 `tag`。设备组不会加入订阅候选列表。
 
 **订阅**　可在 `[Proxy Group]` 添加 `select` 类型的订阅组。`policy-path` 必填，`icon-url` 可选，两者均须使用 HTTPS。订阅组会加入 Proxy、CNTV、Streaming、YouTube、Netflix、Disney+、HBO Max 和 AntiIP 的候选列表。
 
@@ -58,7 +58,7 @@ Example = select, policy-path=https://example.invalid/nodes, update-interval=-1
 
 订阅只允许手动更新。省略 `update-interval` 时，生成器会补上 `-1`，设置其他值会导致校验失败。工作流不会下载订阅，请在 Surge 的「外部资源」中手动更新。
 
-要调整订阅组在 `surge.conf` 中的显示位置，请修改 [mysurge.overlay.json](../.github/scripts/templates/overlays/mysurge.overlay.json) 的 `subscriptions`。把 `insert_after` 设为目标策略组的完整名称（默认 `🇺🇳 Server`），用 `tag` 设置分段标题（默认 `Subscriptions`）。多个订阅按 `Snell.conf` 中的顺序排列。移动整段不会改变各策略组的候选顺序。
+要调整订阅组在 `surge.conf` 中的显示位置，请修改 [my_surge.overlay.json](../.github/scripts/templates/overlays/my_surge.overlay.json) 的 `subscriptions`。把 `insert_after` 设为目标策略组的完整名称（默认 `🇺🇳 Server`），用 `tag` 设置分段标题（默认 `Subscriptions`）。多个订阅按 `Snell.conf` 中的顺序排列。移动整段不会改变各策略组的候选顺序。
 
 **MITM**　建议保留 `[MITM]` 标题并将内容留空，在设备上保管 CA 证书和密码。持有 Gist 链接的人都能查看文件和历史记录。如需写入证书，须同时提供 `ca-passphrase` 和 `ca-p12`。此处还支持 `h2`、`hostname`、`skip-server-cert-verify`、`auto-quic-block`、`client-source-address` 和 `client-process`。
 

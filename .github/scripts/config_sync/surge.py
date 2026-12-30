@@ -13,9 +13,9 @@ from .profile_module import _rule_fields, _sections, _settings
 
 
 OVERLAYS = REPO_ROOT / ".github/scripts/templates/overlays"
-SHARED = "myscript.overlay.json"
-COLOR = "myscriptcolor.overlay.json"
-NATIVE = "mysurge.overlay.json"
+SHARED = "my_script.overlay.json"
+COLOR = "my_script_color.overlay.json"
+NATIVE = "my_surge.overlay.json"
 
 
 def format_group(group):

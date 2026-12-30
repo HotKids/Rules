@@ -46,8 +46,8 @@ Desktop = select, DEVICE:TESTMAC, hidden=1
 
 def base():
     return pub.overlay.render((ROOT / 'Clash/Mihomo.yaml').read_text(),
-                              json.loads((ROOT / '.github/scripts/templates/overlays/myscript.overlay.json').read_text()),
-                              'myscript.overlay.json')
+                              json.loads((ROOT / '.github/scripts/templates/overlays/my_script.overlay.json').read_text()),
+                              'my_script.overlay.json')
 
 
 def gist(source):

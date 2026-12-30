@@ -11,8 +11,7 @@ on:
       - '.github/scripts/rule_sync/**'
       - '.github/scripts/module_sync/**'
       - '.github/scripts/state/**'
-      - '.github/tests/modules/**'
-      - '.github/tests/rules/**'
+      # Shared runtime changes enter the Rules → Config → Gist chain here.
       - '.github/scripts/_common.py'
       # 编译步骤（.srs / .mrs）改动后立即重编译
       - '.github/workflows/sync-rules.yml'
@@ -51,7 +50,7 @@ jobs:
       - name: Capture generation inputs
         run: python3 .github/scripts/publish_generated.py capture --kind rules --state "$RUNNER_TEMP/rules-publish.json"
 
-      - name: Run sync script
+      - name: Sync rules and modules
         env:
           SYNC_EVENT_NAME: ${{ github.event_name }}
           SYNC_BASE_SHA: ${{ github.event.before }}
@@ -61,7 +60,7 @@ jobs:
       - name: Compile sing-box and Mihomo rule sets
         run: python3 .github/scripts/compile_rules.py
 
-      - name: Validate before publishing
+      - name: Validate generated rules and modules
         run: python3 .github/scripts/validate.py
 
       - name: Publish validated rules

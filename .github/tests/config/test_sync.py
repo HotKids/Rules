@@ -105,7 +105,7 @@ LAN => https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/lancidr
 ''', encoding='utf-8')
         self.ini = scripts / 'templates/clash.ini'
         self.ini.write_text('<< Clash/General.yaml\n', encoding='utf-8')
-        self.overlay = enhanced / 'MyStash.overlay.json'
+        self.overlay = enhanced / 'my_stash.overlay.json'
         self.overlay.write_text(json.dumps({
             'output': 'Clash/Script/MyStash.js',
             'stash_output': 'Clash/Script/MyStash.stoverride',
@@ -231,7 +231,7 @@ process.stdout.write(JSON.stringify(context.result));
     def test_surge_overlay_does_not_generate_clash_or_stash_outputs(self):
         self.general.write_text('mode: rule\ndns:\n  nameserver: [192.0.2.53]\n', encoding='utf-8')
         original = self.generate()
-        source = ROOT / '.github/scripts/templates/overlays/mysurge.overlay.json'
+        source = ROOT / '.github/scripts/templates/overlays/my_surge.overlay.json'
         self.overlay.with_name(source.name).write_bytes(source.read_bytes())
         self.assertEqual(self.generate(), original)
         self.assertFalse((self.root / 'Surge/MySurge.conf').exists())
@@ -755,7 +755,7 @@ proxy-groups:""")
     def test_private_overlay_inherits_the_same_dns_without_changing_sample(self):
         directory = self.root / '.github/scripts/templates/overlays'
         directory.mkdir(parents=True)
-        (directory / 'MyStash.overlay.json').write_text(json.dumps({
+        (directory / 'my_stash.overlay.json').write_text(json.dumps({
             'stash_output': 'Clash/MyStash.stoverride',
             'group_overrides': {'Proxy': {'type': 'url-test'}},
         }), encoding='utf-8')
@@ -770,7 +770,7 @@ proxy-groups:""")
     def test_regeneration_removes_previously_synced_ca_from_both_stash_outputs(self):
         directory = self.root / '.github/scripts/templates/overlays'
         directory.mkdir(parents=True)
-        (directory / 'MyStash.overlay.json').write_text(json.dumps({
+        (directory / 'my_stash.overlay.json').write_text(json.dumps({
             'stash_output': 'Clash/MyStash.stoverride',
             'group_overrides': {'Proxy': {'type': 'url-test'}},
         }), encoding='utf-8')
@@ -815,7 +815,7 @@ proxy-groups:''')
     def test_http_engine_follows_only_active_template_values_in_both_overrides(self):
         directory = self.root / '.github/scripts/templates/overlays'
         directory.mkdir(parents=True)
-        (directory / 'MyStash.overlay.json').write_text(json.dumps({
+        (directory / 'my_stash.overlay.json').write_text(json.dumps({
             'stash_output': 'Clash/MyStash.stoverride',
         }), encoding='utf-8')
         for general, expected in (

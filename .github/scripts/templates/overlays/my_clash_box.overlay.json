@@ -1,7 +1,7 @@
 {
   "_comment": "Inherit MyScriptColor icons and shared groups. Use the renamed group names for overrides and defaults. The Server filter excludes node names containing dns.",
   "output": "Clash/Script/MyClashBox.js",
-  "extends": "myscriptcolor.overlay.json",
+  "extends": "my_script_color.overlay.json",
   "share_lan": true,
   "disabled_by_default": [
     "OneDrive",

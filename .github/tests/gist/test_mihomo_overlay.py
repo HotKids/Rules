@@ -16,8 +16,8 @@ class MihomoOverlayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base = (ROOT / 'Clash/Mihomo.yaml').read_text()
-        cls.overlay = json.loads((ROOT / '.github/scripts/templates/overlays/myscript.overlay.json').read_text())
-        cls.rendered = renderer.render(cls.base, cls.overlay, 'myscript.overlay.json')
+        cls.overlay = json.loads((ROOT / '.github/scripts/templates/overlays/my_script.overlay.json').read_text())
+        cls.rendered = renderer.render(cls.base, cls.overlay, 'my_script.overlay.json')
 
     def test_lan_sharing_is_opt_in_and_quic_follows_exceptions(self):
         for file in ['Clash/Sample.yaml', 'Clash/Mihomo.yaml',
@@ -109,7 +109,7 @@ process.stdout.write(JSON.stringify(context.result));'''
         overlay = deepcopy(self.overlay)
         first = next(g for g in overlay['extra_pool_groups'] if g['name'] == '🇸🇱 Relay')
         first['tag'] = 'Transit'
-        native = renderer.render(self.base, overlay, 'myscript.overlay.json')
+        native = renderer.render(self.base, overlay, 'my_script.overlay.json')
         self.assertIn('  # Transit\n', native)
         self.assertNotIn('  # Relay\n', native)
         script, state = clash._gen_clash_script_js(self.base, overlay=overlay, overlay_label='test')
@@ -148,7 +148,7 @@ process.stdout.write(JSON.stringify(context.result));'''
         merged = renderer.apply_manual_proxies(self.rendered, existing)
         self.assertIn(block, merged)
         self.assertEqual(renderer.apply_manual_proxies(self.rendered, merged), merged)
-        self.assertEqual(renderer.render(self.base, self.overlay, 'myscript.overlay.json'), self.rendered)
+        self.assertEqual(renderer.render(self.base, self.overlay, 'my_script.overlay.json'), self.rendered)
         self.assertEqual((ROOT / 'Clash/Mihomo.yaml').read_text(), self.base)
 
     def test_blank_line_before_provider_heading_survives_sync(self):
