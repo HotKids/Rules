@@ -7,7 +7,9 @@ import yaml
 
 from support import ROOT, load_rules
 from module_sync.app_labels import APP_LABELS
-from module_sync.convert import module_targets, merge_modules, render_surge, render_stash, parse_module, app_controlled_line
+from module_sync.convert import (
+    _arguments, _options, app_controlled_line, merge_modules, module_targets, parse_module, render_stash, render_surge,
+)
 
 
 class ModuleTests(unittest.TestCase):
@@ -113,6 +115,24 @@ Test = type=http-response, argument=one="{{{one}}}"&two="{{{two}}}"
         with self.assertRaisesRegex(ValueError, 'Unexpected switch query'):
             merge_modules([('test.plugin', text.replace('&two=', '&other='), options)])
 
+    def test_optional_app_headings_use_pinyin_order_and_individual_credits(self):
+        source = '''[Rule]
+DOMAIN,ads.example,REJECT
+[Script]
+Test = type=http-response,pattern=example,script-path=https://example.org/test.js
+'''
+        credit = '#!author=甲[https://example.org/a], 乙🅥[https://example.org/b]\n'
+        meta, sections, _ = merge_modules([
+            ('one', credit + source, {'app': '中国移动:one', 'name': '合集'}),
+            ('two', source, {'app': '百度地图:two', 'author': '丙'}),
+        ])
+        self.assertNotIn('author', meta)
+        self.assertEqual(meta['name'], '合集')
+        self.assertEqual(meta['arguments'], '百度地图:two,中国移动:one')
+        for section in ('Rule', 'Script'):
+            titles = [line for line in sections[section] if line.startswith('# > ')]
+            self.assertEqual(titles, ['# > 百度地图去广告 by 丙', '# > 中国移动去广告 by 甲、乙'])
+
     def test_chinese_switch_titles_preserve_upstream_keys_order_and_defaults(self):
         native = r'''#!arguments=searchHotArea:true,memberPointMall:false
 #!arguments-desc=• searchHotArea：搜索页热门商圈\n• memberPointMall：会员页积分商城
@@ -127,8 +147,8 @@ Other = type=http-response,argument=hide_home_hotitem="{{{hide_home_hotitem}}}"
             ('native', native, {'app': '亚朵:yaduo'}),
             ('converted', plugin, {'app': '大麦:com', 'switch-query': 'true'}),
         ])
-        self.assertEqual(meta['arguments'], '亚朵:yaduo,亚朵-搜索页热门商圈:true,亚朵-会员页积分商城:false,'
-                                            '大麦:com,大麦-首页必看演出:false')
+        self.assertEqual(meta['arguments'], '大麦:com,大麦-首页必看演出:false,'
+                                            '亚朵:yaduo,亚朵-搜索页热门商圈:true,亚朵-会员页积分商城:false')
         self.assertNotIn('searchHotArea', meta['arguments-desc'])
         scripts = '\n'.join(sections['Script'])
         self.assertIn('argument="searchHotArea={{{亚朵-搜索页热门商圈}}}&memberPointMall={{{亚朵-会员页积分商城}}}"', scripts)
@@ -353,6 +373,25 @@ h2 = true
         self.assertNotIn('script-providers', data)
         self.assertEqual(len(warnings), 2)
         with self.assertRaises(ValueError): self.convert('[Rule]\nDOMAIN,a.invalid,{{{missing}}}')
+
+    def test_carrier_modules_only_load_cleanup_and_settings_scripts(self):
+        meta, sections = parse_module((ROOT / 'Surge/Module/BlockAds.sgmodule').read_text())
+        defaults = _arguments(meta['arguments'])
+        for app, source in [('中国移动', 'cmcc'), ('中国联通', 'unicom')]:
+            with self.subTest(app=app):
+                labels = APP_LABELS[app]
+                switches = {key for key in defaults if key.startswith(app + '-')}
+                self.assertEqual(switches, {app + '-' + title for title in labels.values()})
+                guard = " //!REQUIREMENT \"'{{{" + app + "}}}' != 'NO'\""
+                scripts = [line for line in sections['Script'] if line.endswith(guard)]
+                options = [_options(line.removesuffix(guard).split(' = ', 1)[1], ',') for line in scripts]
+                self.assertCountEqual([opt['type'] for opt in options], ['http-request', 'http-response'])
+                for opt in options:
+                    self.assertEqual(opt['script-path'].partition('?')[0],
+                                     f'https://raw.githubusercontent.com/Tag36/Surge/main/{source}-ad-clean.js')
+                    self.assertCountEqual(opt['argument'].split('&'), [
+                        key + '={{{' + app + '-' + title + '}}}' for key, title in labels.items()
+                    ])
 
     def test_existing_modules_keep_all_supported_active_entries(self):
         root = ROOT

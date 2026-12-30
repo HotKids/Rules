@@ -83,11 +83,12 @@ Mobile 2.37.0+ 可在本地保留节点和策略组，用 [分段引用](https:/
 
 > **去广告规则及脚本由对应上游项目维护，本仓库仅作收录、同步及格式适配。去广告效果或脚本逻辑问题，请向对应上游仓库反馈，来源见模块注释。**
 
-[去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.sgmodule) 默认启用 26 款 App，子项直接显示应用名和中文功能名，例如 `亚朵-搜索页热门商圈`。部分 App 需清除缓存或重新安装后才会生效。
+[去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.sgmodule) 默认启用 28 款 App。开关和分节标题按应用名拼音排序，标题标注各自的作者。子项直接显示应用名和中文功能名，例如 `亚朵-搜索页热门商圈`。部分 App 需清除缓存或重新安装后才会生效。
 
 - [杏九](https://github.com/xingjiu29) 的原生 Surge 模块包括大众点评、盒马、优酷、猫眼、瑞幸咖啡、亚朵、希尔顿、菜鸟、百度地图和美团外卖。飞猪、麦当劳、山姆、沃尔玛、星巴克、航旅纵横、大麦、得物和海底捞由 Loon 插件转换。
 - [QingRex/LoonKissSurge](https://github.com/QingRex/LoonKissSurge) 提供百度网盘、酷安、芒果TV、喜马拉雅、下厨房和香港抖音的 Surge 模块。
 - 哈啰出行由 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx/blob/main/helloobike.snippet) 转换。
+- Tag36 提供[中国移动](https://github.com/Tag36/Surge/blob/main/cmcc-ad-clean.sgmodule)和[中国联通](https://github.com/Tag36/Surge/blob/main/unicom-ad-clean.sgmodule)纯净化模块。上游设置页可能显示签到选项，合集不包含登录采集脚本或自动签到任务。
 
 **从旧版迁移**。原 BlockAds 用户可直接刷新。原杏九或哈啰用户请改用上面的合集地址，移除旧的基础模块和独立订阅，避免重复加载。旧版美团去广告已下架，合集中的「美团外卖」来自杏九的独立模块。原「优酷视频」现为「优酷」。子项改用中文参数名，之前自定义的子项值可能需要重新设置。
 
@@ -98,6 +99,8 @@ Mobile 2.37.0+ 可在本地保留节点和策略组，用 [分段引用](https:/
 - **菜鸟小程序**。杏九的[菜鸟模块](https://github.com/xingjiu29/Cainiao/blob/main/Cainiao.sgmodule) 会将支付宝网关 `mobilegw.alipay.com` 和 `mobilegw-sibling.alipay.com` 加入 MITM，并将 `alicdn.com` 及其子域名设为直连。如不希望启用这些规则，请将「菜鸟」改为 `NO`。
 - **百度地图**。[上游模块](https://github.com/xingjiu29/BaiduMap/blob/main/BaiduMap.sgmodule) 默认隐藏部分非广告内容。将对应的 `百度地图-` 子项改为 `false` 可恢复显示，例如关闭 `百度地图-首页推荐与精选` 可恢复首页信息流。模块会阻止 `map.baidu.com` 及其子域名和 `yongche.baidu.com` 的 QUIC 连接，还会拦截其他 App 可能共用的广告 SDK 域名。
 - **美团外卖**。[上游模块](https://github.com/xingjiu29/Meituan-Waimai/blob/main/Meituan%20Waimai.sgmodule) 默认隐藏底栏神券、我的资产、我的钱包和更多推荐，保留收藏、功能和服务。将对应的 `美团外卖-` 子项设为 `false` 可恢复显示。模块会阻止 `meituan.com` 及其子域名的 QUIC 连接。停用外卖后，大众点评和猫眼仍可能命中各自的共享域名规则。
+- **中国移动** 的总开关默认值为 `10086`。8 个子项默认只隐藏底栏灵犀，应用内「我的 → 我的服务 → 净化设置」保存的选择优先。若同时订阅 [Rewrite](Module/Rewrite.sgmodule)，请一并更新，避免旧规则将启动响应替换为空对象。
+- **中国联通** 的总开关默认值为 `10010`。8 个子项默认保留首页流量余量提醒，隐藏其余 7 项。应用内「我的」页「我的订单」旁的净化设置优先。上游会把底栏「商城」「权益」换成「签到」「通通客服」，签到入口仅供手动使用。
 
 [Module/](Module/) 提供单独的 App 模块。按说明启用脚本、重写及 MITM，避免重复加载相同功能。
 

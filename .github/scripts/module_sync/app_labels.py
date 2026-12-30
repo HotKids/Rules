@@ -205,6 +205,26 @@ APP_LABELS = {
         "hide_mine_favorite": "我的收藏",
         "hide_mine_functions": "我的功能",
         "hide_mine_services": "我的服务"
+    },
+    "中国移动": {
+        "HideTopFamily": "顶栏爱家",
+        "HideTopAge": "顶栏网龄",
+        "HideTopPhone": "顶栏手机",
+        "HideTopNearby": "顶栏附近厅",
+        "HideTopAI": "顶栏AI尝鲜",
+        "HideTopEnterprise": "顶栏政企",
+        "HideBottomAI": "底栏灵犀",
+        "HideBottomVideo": "底栏视频与探索"
+    },
+    "中国联通": {
+        "HideNearbyTab": "首页附近闪送",
+        "HideHomeTabs": "首页购物频道栏",
+        "HideHomeFeed": "首页推荐流",
+        "HideReminder": "首页服务提醒",
+        "HideMyDevice": "我的设备",
+        "HideMyPoints": "我的到期积分",
+        "HideMyWallet": "我的钱包",
+        "HideMyGrid": "我的推广图标"
     }
 }
 
@@ -213,4 +233,6 @@ APP_NOTES = {
     "优酷": "子项与应用内的开关面板双向同步，以最后一次修改为准。修改后请重启优酷。",
     "亚朵": "首页快捷入口包括签到、任务中心、企业专享和亚朵锦囊。底部入口包括中国体验和企业服务。",
     "希尔顿": "会员专属包括联名卡、当季活动、滴滴和积分竞拍。积分活动包括赚取和使用积分。",
+    "中国移动": "应用内「我的 → 我的服务 → 净化设置」优先。底栏视频与探索开关也控制娱乐入口。",
+    "中国联通": "应用内「我的」页「我的订单」旁的净化设置优先。首页默认保留流量余量提醒。",
 }

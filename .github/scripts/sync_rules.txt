@@ -46,7 +46,7 @@ DOMAIN-SET,https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/re
 https://raw.githubusercontent.com/kokoryh/Sparkle/master/release/surge/module/bilibili.sgmodule,Bilibili #!name=哔哩哔哩去广告 #!desc=哔哩哔哩去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=kokoryh #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Bilibili.png #!category=去广告
 https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/partX/Xiaohongshu.sgmodule,RedNote #!name=小红书去广告 #!desc=小红书去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=fmz200 #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/RedPaper.png #!category=去广告
 https://raw.githubusercontent.com/fmz200/wool_scripts/main/Surge/module/split/partW/WeiBo.sgmodule,Weibo #!name=微博去广告 #!desc=微博去广告，部分 App 需清除缓存或重新安装后才会生效 #!author=fmz200 #!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Weibo.png #!category=去广告
-https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.sgmodule,BlockAds.sgmodule #!name=去广告合集 #!desc=部分 App 需清除缓存或重新安装后才会生效 #!author=杏九、SummerSun、可莉、RuCu6、TG@ZenMoFiShi #!category=去广告 #!app=大众点评:com
+https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.sgmodule,BlockAds.sgmodule #!name=去广告合集 #!desc=部分 App 需清除缓存或重新安装后才会生效 #!category=去广告 #!app=大众点评:com
 https://raw.githubusercontent.com/xingjiu29/Fliggy/main/Fliggy.plugin,BlockAds.sgmodule #!app=飞猪:taobao
 https://raw.githubusercontent.com/xingjiu29/Freshippo/main/Freshippo.sgmodule,BlockAds.sgmodule #!app=盒马:freshippo
 https://raw.githubusercontent.com/xingjiu29/McDonalds/main/McDonalds.plugin,BlockAds.sgmodule #!app=麦当劳:mcd
@@ -72,6 +72,9 @@ https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/喜马拉雅�
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/下厨房去广告.sgmodule,BlockAds.sgmodule #!app=下厨房:xiachufang
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/香港抖音去广告.sgmodule,BlockAds.sgmodule #!app=香港抖音:com
 https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/helloobike.snippet,BlockAds.sgmodule #!name=哈啰出行去广告 #!app=哈啰出行:.
+# 移动和联通只收录纯净化版，不引入账号采集和定时签到。
+https://raw.githubusercontent.com/Tag36/Surge/main/cmcc-ad-clean.sgmodule,BlockAds.sgmodule #!app=中国移动:10086 #!author=Tag36
+https://raw.githubusercontent.com/Tag36/Surge/main/unicom-ad-clean.sgmodule,BlockAds.sgmodule #!app=中国联通:10010 #!author=Tag36
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/高德地图去广告.sgmodule,Amap.stoverride #!category=去广告
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/百度网盘去广告.sgmodule,BaiduNetdisk.stoverride #!category=去广告
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/菜鸟去广告.sgmodule,Cainiao.stoverride #!category=去广告

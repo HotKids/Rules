@@ -1,9 +1,8 @@
 #!name=去广告合集
 #!desc=部分 App 需清除缓存或重新安装后才会生效
-#!author=杏九、SummerSun、可莉、RuCu6、TG@ZenMoFiShi
 #!icon=https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.png
-#!arguments=大众点评:com,大众点评-首页瀑布流:false,大众点评-顶栏城市频道:false,大众点评-顶栏热点:true,大众点评-顶栏附近:true,大众点评-顶栏关注:true,大众点评-顶栏口袋专辑:true,大众点评-顶栏品质外卖:true,大众点评-顶栏周末去哪:true,大众点评-顶栏旅行:true,大众点评-侧边浮窗:true,大众点评-我的卡券钱包:true,大众点评-笔记达人中心:true,大众点评-足迹与评友中心:true,大众点评-首页美食:false,大众点评-首页休闲玩乐:false,大众点评-首页酒店民宿:true,大众点评-首页景点游玩:true,大众点评-首页美团外卖:true,大众点评-首页医疗口腔:true,大众点评-首页特价团:true,大众点评-首页商场购物:true,大众点评-首页养车用车:true,大众点评-首页电影演出:false,大众点评-首页生活服务:true,大众点评-首页闪购:true,大众点评-首页小象超市:true,大众点评-首页看病买药:true,大众点评-首页男士理发:true,大众点评-首页按摩足疗:true,大众点评-首页洗浴汗蒸:true,大众点评-首页KTV:true,大众点评-首页医学美容:true,大众点评-首页酒吧:true,大众点评-首页游泳健身:true,大众点评-首页亲子乐园:true,大众点评-首页美容SPA:true,大众点评-首页资质规则:true,大众点评-首页全部服务:false,大众点评-首页员工餐:true,大众点评-首页员工差旅:true,大众点评-首页宠物:true,大众点评-首页丽人美发:true,飞猪:taobao,盒马:freshippo,盒马-我的会员卡:true,盒马-我的省钱卡:true,盒马-我的常用工具栏:true,麦当劳:mcd,山姆:walmartmobile,沃尔玛:walmartmobile,沃尔玛-首页新人三单:true,沃尔玛-我的页领购物卡:true,星巴克:starbucks,航旅纵横:umetrip,优酷:com,优酷-底栏短剧:true,优酷-底栏会员:true,优酷-底栏淘好片:true,优酷-首页新剧开播卡:true,优酷-首页学习时刻图标:true,优酷-首页活动悬浮球:true,优酷-首页限时特惠横幅:true,优酷-顶栏剧集:true,优酷-顶栏电影:true,优酷-顶栏动漫:true,优酷-顶栏综艺:true,优酷-顶栏少儿:true,优酷-顶栏纪录片:true,优酷-顶栏剧好看:true,优酷-顶栏体育:true,优酷-顶栏人文:true,优酷-顶栏AI专区:true,优酷-顶栏直播:true,优酷-顶栏娱乐:true,优酷-顶栏游戏:true,优酷-顶栏资讯:true,优酷-顶栏帧享:true,优酷-顶栏新知:true,优酷-顶栏乐学:true,优酷-顶栏健康:true,优酷-顶栏汽车:true,优酷-顶栏其他频道:true,优酷-侧栏酷金币兑好礼:true,优酷-侧栏周边好物:true,优酷-侧栏即点即玩:true,优酷-搜索框预设热词:true,优酷-搜索页AI图标:true,优酷-搜索页AI提示气泡:true,优酷-搜索结果问AI入口:true,优酷-搜索发现:true,优酷-搜索页榜单:true,优酷-搜索页筛选找片:true,优酷-搜索短视频标签:true,优酷-搜索结果相关搜索:true,优酷-搜索结果相关作品:false,优酷-搜索短视频推荐:true,优酷-搜索结果更多作品:true,优酷-我的页热播推荐:true,优酷-我的会员特惠横条:true,优酷-我的会员权益:true,优酷-我的兴趣活动:true,优酷-我的福利中心:true,优酷-我的今日专属推荐:true,优酷-我的猜你喜欢:true,优酷-会员酷金币兑好物:true,优酷-播放页免流提示:true,优酷-播放页88VIP推广:true,优酷-播放页看点标签:true,优酷-播放页直通卡标签:true,优酷-播放页抽书签标签:true,优酷-播放页角色墙标签:true,优酷-播放页云周边标签:true,优酷-播放页对对碰标签:true,优酷-播放页剧乐部标签:true,优酷-播放页星星卡标签:true,优酷-播放页其他活动:true,优酷-播放页花絮与片段:true,优酷-播放页周边与专题:true,优酷-播放页榜单:true,优酷-播放页为你推荐:true,优酷-讨论区滚动公告:true,优酷-讨论区团建与热聊:true,猫眼:com,猫眼-首页抢票播报站:true,猫眼-首页爆款周边入口:true,猫眼-首页爆款周边专区:true,猫眼-首页景点门票:false,猫眼-首页必看演出:false,猫眼-首页底部瀑布流:true,猫眼-演出页精选专区:true,猫眼-我的页底部瀑布流:true,猫眼-搜索框热词:true,猫眼-搜索页热搜榜:true,猫眼-搜索页景点玩乐榜:true,猫眼-搜索结果视频:true,猫眼-搜索结果资讯:true,猫眼-搜索页额外标签:true,猫眼-电影详情热议话题:true,猫眼-电影详情相关快讯:true,猫眼-电影详情相似推荐:true,瑞幸咖啡:lkcoffee,瑞幸咖啡-首页促销三卡片:true,瑞幸咖啡-首页人气推荐:true,瑞幸咖啡-首页商品瀑布流:true,瑞幸咖啡-AI悬浮球:true,瑞幸咖啡-我的小幸运:true,瑞幸咖啡-我的礼品卡:true,瑞幸咖啡-我的咖啡日历:true,大麦:com,大麦-首页必看演出:true,大麦-首页热映电影:true,大麦-首页待映电影:true,亚朵:yaduo,亚朵-首页新人礼包:true,亚朵-首页快捷入口:true,亚朵-首页亚朵品牌:true,亚朵-首页推荐更多:true,亚朵-首页底部入口:true,亚朵-搜索页热门商圈:true,亚朵-会员页任务中心:true,亚朵-会员页权益精选:true,亚朵-会员页积分换房:true,亚朵-会员页积分商城:true,希尔顿:com,希尔顿-首页顶部轮播图:true,希尔顿-首页为您甄选:true,希尔顿-首页热门目的地:true,希尔顿-首页新店开幕:true,希尔顿-搜索页热门城市:true,希尔顿-账户页会员专属:true,希尔顿-账户页积分活动:true,得物:dewu,海底捞:kiwa-tech,菜鸟:com,百度地图:com,百度地图-底栏问想想:true,百度地图-底栏打车:true,百度地图-首页推荐与精选:true,百度地图-此刻出行卡:true,百度地图-搜索框滚动热词:true,百度地图-搜索页热榜:true,百度地图-搜索AI与问一问:true,百度地图-小度想想浮标:true,百度地图-详情页问一问:true,百度地图-详情页可能想搜:true,百度地图-详情页相关笔记:true,百度地图-详情页AI评价:true,百度地图-详情页附近酒店:true,百度地图-详情页周边推荐:true,百度地图-详情页发现推荐:true,百度地图-驾车沿途景区:true,百度地图-全民共建与反馈:true,美团外卖:com,美团外卖-底栏神券:true,美团外卖-我的资产:true,美团外卖-我的钱包:true,美团外卖-我的更多推荐:true,美团外卖-我的收藏:false,美团外卖-我的功能:false,美团外卖-我的服务:false,百度网盘:baidu,酷安:coolapk,芒果TV:tv,喜马拉雅:ximalaya,下厨房:xiachufang,香港抖音:com,哈啰出行:.
-#!arguments-desc=各 App 默认启用。将应用名对应的值改为大写 NO 可停用整个应用的去广告功能。完整停用需 Surge iOS 5.11 或 Mac 5.7 及以上版本。\n应用名后的子项可单独设置，true 隐藏，false 恢复显示。\n\n【优酷】\n子项与应用内的开关面板双向同步，以最后一次修改为准。修改后请重启优酷。\n\n【亚朵】\n首页快捷入口包括签到、任务中心、企业专享和亚朵锦囊。底部入口包括中国体验和企业服务。\n\n【希尔顿】\n会员专属包括联名卡、当季活动、滴滴和积分竞拍。积分活动包括赚取和使用积分。
+#!arguments=百度地图:com,百度地图-底栏问想想:true,百度地图-底栏打车:true,百度地图-首页推荐与精选:true,百度地图-此刻出行卡:true,百度地图-搜索框滚动热词:true,百度地图-搜索页热榜:true,百度地图-搜索AI与问一问:true,百度地图-小度想想浮标:true,百度地图-详情页问一问:true,百度地图-详情页可能想搜:true,百度地图-详情页相关笔记:true,百度地图-详情页AI评价:true,百度地图-详情页附近酒店:true,百度地图-详情页周边推荐:true,百度地图-详情页发现推荐:true,百度地图-驾车沿途景区:true,百度地图-全民共建与反馈:true,百度网盘:baidu,菜鸟:com,大麦:com,大麦-首页必看演出:true,大麦-首页热映电影:true,大麦-首页待映电影:true,大众点评:com,大众点评-首页瀑布流:false,大众点评-顶栏城市频道:false,大众点评-顶栏热点:true,大众点评-顶栏附近:true,大众点评-顶栏关注:true,大众点评-顶栏口袋专辑:true,大众点评-顶栏品质外卖:true,大众点评-顶栏周末去哪:true,大众点评-顶栏旅行:true,大众点评-侧边浮窗:true,大众点评-我的卡券钱包:true,大众点评-笔记达人中心:true,大众点评-足迹与评友中心:true,大众点评-首页美食:false,大众点评-首页休闲玩乐:false,大众点评-首页酒店民宿:true,大众点评-首页景点游玩:true,大众点评-首页美团外卖:true,大众点评-首页医疗口腔:true,大众点评-首页特价团:true,大众点评-首页商场购物:true,大众点评-首页养车用车:true,大众点评-首页电影演出:false,大众点评-首页生活服务:true,大众点评-首页闪购:true,大众点评-首页小象超市:true,大众点评-首页看病买药:true,大众点评-首页男士理发:true,大众点评-首页按摩足疗:true,大众点评-首页洗浴汗蒸:true,大众点评-首页KTV:true,大众点评-首页医学美容:true,大众点评-首页酒吧:true,大众点评-首页游泳健身:true,大众点评-首页亲子乐园:true,大众点评-首页美容SPA:true,大众点评-首页资质规则:true,大众点评-首页全部服务:false,大众点评-首页员工餐:true,大众点评-首页员工差旅:true,大众点评-首页宠物:true,大众点评-首页丽人美发:true,得物:dewu,飞猪:taobao,哈啰出行:.,海底捞:kiwa-tech,航旅纵横:umetrip,盒马:freshippo,盒马-我的会员卡:true,盒马-我的省钱卡:true,盒马-我的常用工具栏:true,酷安:coolapk,麦当劳:mcd,芒果TV:tv,猫眼:com,猫眼-首页抢票播报站:true,猫眼-首页爆款周边入口:true,猫眼-首页爆款周边专区:true,猫眼-首页景点门票:false,猫眼-首页必看演出:false,猫眼-首页底部瀑布流:true,猫眼-演出页精选专区:true,猫眼-我的页底部瀑布流:true,猫眼-搜索框热词:true,猫眼-搜索页热搜榜:true,猫眼-搜索页景点玩乐榜:true,猫眼-搜索结果视频:true,猫眼-搜索结果资讯:true,猫眼-搜索页额外标签:true,猫眼-电影详情热议话题:true,猫眼-电影详情相关快讯:true,猫眼-电影详情相似推荐:true,美团外卖:com,美团外卖-底栏神券:true,美团外卖-我的资产:true,美团外卖-我的钱包:true,美团外卖-我的更多推荐:true,美团外卖-我的收藏:false,美团外卖-我的功能:false,美团外卖-我的服务:false,瑞幸咖啡:lkcoffee,瑞幸咖啡-首页促销三卡片:true,瑞幸咖啡-首页人气推荐:true,瑞幸咖啡-首页商品瀑布流:true,瑞幸咖啡-AI悬浮球:true,瑞幸咖啡-我的小幸运:true,瑞幸咖啡-我的礼品卡:true,瑞幸咖啡-我的咖啡日历:true,山姆:walmartmobile,沃尔玛:walmartmobile,沃尔玛-首页新人三单:true,沃尔玛-我的页领购物卡:true,希尔顿:com,希尔顿-首页顶部轮播图:true,希尔顿-首页为您甄选:true,希尔顿-首页热门目的地:true,希尔顿-首页新店开幕:true,希尔顿-搜索页热门城市:true,希尔顿-账户页会员专属:true,希尔顿-账户页积分活动:true,喜马拉雅:ximalaya,下厨房:xiachufang,香港抖音:com,星巴克:starbucks,亚朵:yaduo,亚朵-首页新人礼包:true,亚朵-首页快捷入口:true,亚朵-首页亚朵品牌:true,亚朵-首页推荐更多:true,亚朵-首页底部入口:true,亚朵-搜索页热门商圈:true,亚朵-会员页任务中心:true,亚朵-会员页权益精选:true,亚朵-会员页积分换房:true,亚朵-会员页积分商城:true,优酷:com,优酷-底栏短剧:true,优酷-底栏会员:true,优酷-底栏淘好片:true,优酷-首页新剧开播卡:true,优酷-首页学习时刻图标:true,优酷-首页活动悬浮球:true,优酷-首页限时特惠横幅:true,优酷-顶栏剧集:true,优酷-顶栏电影:true,优酷-顶栏动漫:true,优酷-顶栏综艺:true,优酷-顶栏少儿:true,优酷-顶栏纪录片:true,优酷-顶栏剧好看:true,优酷-顶栏体育:true,优酷-顶栏人文:true,优酷-顶栏AI专区:true,优酷-顶栏直播:true,优酷-顶栏娱乐:true,优酷-顶栏游戏:true,优酷-顶栏资讯:true,优酷-顶栏帧享:true,优酷-顶栏新知:true,优酷-顶栏乐学:true,优酷-顶栏健康:true,优酷-顶栏汽车:true,优酷-顶栏其他频道:true,优酷-侧栏酷金币兑好礼:true,优酷-侧栏周边好物:true,优酷-侧栏即点即玩:true,优酷-搜索框预设热词:true,优酷-搜索页AI图标:true,优酷-搜索页AI提示气泡:true,优酷-搜索结果问AI入口:true,优酷-搜索发现:true,优酷-搜索页榜单:true,优酷-搜索页筛选找片:true,优酷-搜索短视频标签:true,优酷-搜索结果相关搜索:true,优酷-搜索结果相关作品:false,优酷-搜索短视频推荐:true,优酷-搜索结果更多作品:true,优酷-我的页热播推荐:true,优酷-我的会员特惠横条:true,优酷-我的会员权益:true,优酷-我的兴趣活动:true,优酷-我的福利中心:true,优酷-我的今日专属推荐:true,优酷-我的猜你喜欢:true,优酷-会员酷金币兑好物:true,优酷-播放页免流提示:true,优酷-播放页88VIP推广:true,优酷-播放页看点标签:true,优酷-播放页直通卡标签:true,优酷-播放页抽书签标签:true,优酷-播放页角色墙标签:true,优酷-播放页云周边标签:true,优酷-播放页对对碰标签:true,优酷-播放页剧乐部标签:true,优酷-播放页星星卡标签:true,优酷-播放页其他活动:true,优酷-播放页花絮与片段:true,优酷-播放页周边与专题:true,优酷-播放页榜单:true,优酷-播放页为你推荐:true,优酷-讨论区滚动公告:true,优酷-讨论区团建与热聊:true,中国联通:10010,中国联通-首页附近闪送:true,中国联通-首页购物频道栏:true,中国联通-首页推荐流:true,中国联通-首页服务提醒:false,中国联通-我的设备:true,中国联通-我的到期积分:true,中国联通-我的钱包:true,中国联通-我的推广图标:true,中国移动:10086,中国移动-顶栏爱家:false,中国移动-顶栏网龄:false,中国移动-顶栏手机:false,中国移动-顶栏附近厅:false,中国移动-顶栏AI尝鲜:false,中国移动-顶栏政企:false,中国移动-底栏灵犀:true,中国移动-底栏视频与探索:false
+#!arguments-desc=各 App 默认启用。将应用名对应的值改为大写 NO 可停用整个应用的去广告功能。完整停用需 Surge iOS 5.11 或 Mac 5.7 及以上版本。\n应用名后的子项可单独设置，true 隐藏，false 恢复显示。\n\n【希尔顿】\n会员专属包括联名卡、当季活动、滴滴和积分竞拍。积分活动包括赚取和使用积分。\n\n【亚朵】\n首页快捷入口包括签到、任务中心、企业专享和亚朵锦囊。底部入口包括中国体验和企业服务。\n\n【优酷】\n子项与应用内的开关面板双向同步，以最后一次修改为准。修改后请重启优酷。\n\n【中国联通】\n应用内「我的」页「我的订单」旁的净化设置优先。首页默认保留流量余量提醒。\n\n【中国移动】\n应用内「我的 → 我的服务 → 净化设置」优先。底栏视频与探索开关也控制娱乐入口。
 #!category=去广告
 
 # Generated by .github/scripts/module_sync/convert.py; edit sync_rules.txt instead.
@@ -33,160 +32,42 @@
 ### fork from https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/下厨房去广告.sgmodule
 ### fork from https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/香港抖音去广告.sgmodule
 ### fork from https://raw.githubusercontent.com/ZenmoFeiShi/Qx/main/helloobike.snippet
+### fork from https://raw.githubusercontent.com/Tag36/Surge/main/cmcc-ad-clean.sgmodule
+### fork from https://raw.githubusercontent.com/Tag36/Surge/main/unicom-ad-clean.sgmodule
 
 #homepage=https://github.com/xingjiu29/Atour
 
 [Rule]
-# > 大众点评去广告
-DOMAIN,shark-dp.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,shark.dianping.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,shark-default.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-AND,((DOMAIN-SUFFIX,dianping.{{{大众点评}}}),(DOMAIN-KEYWORD,mquic-)),REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-AND,((DOMAIN-SUFFIX,dianping.{{{大众点评}}}),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-AND,((DOMAIN,mapi.dianping.{{{大众点评}}}),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,httpdns.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,httpdnsvip.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,httpdnsmultiapi.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,httpdnsmultiapivip.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,dnspod.meituan.httpdns.qcloud.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-DOMAIN,dnspod.meituan.httpdns.start.qcloud.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,202.90.108.68/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,202.90.110.48/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,103.63.160.63/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,101.50.8.36/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,103.63.160.27/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,101.50.8.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,103.63.160.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,103.37.152.92/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,103.37.152.97/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,103.37.152.224/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,103.37.155.60/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR,101.236.69.43/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR6,2405:1480:3000:303d::303d/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR6,2405:1480:3000:3044::3044/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR6,2405:1480:3000:300f::300f/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR6,2405:1480:3000:400c::400c/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR6,2405:1480:3000:303f::303f/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-IP-CIDR6,2405:1480:2000:3::5/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+# > 百度地图去广告 by 杏九
+DOMAIN,httpdns.baidubce.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,httpsdns.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+AND,((DOMAIN-SUFFIX,map.baidu.{{{百度地图}}}),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+AND,((DOMAIN,yongche.baidu.{{{百度地图}}}),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,e{{{百度地图}}}.map.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,afdconf.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,bz-ipdx.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,integralwall.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,mobads.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,mobads-logs.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,mobads-pre-config.cdn.bcebos.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,cpro.baidustatic.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,pangolin-sdk-toutiao-b.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,ad.zijieapi.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,open.e.kuaishou.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,adapi.izuiyou.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,api.htp.hubcloud.{{{百度地图}}}.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,sdk.beizi.biz,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,api-htp.beizi.biz,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,adx-os.anythinktech.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,api.ad.xiaomi.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,sdk.meishu.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,ad.qumeng.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN,cpc-service-square.58iclick.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,zhangyuyidong.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+DOMAIN-SUFFIX,api.wangmai.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
 
-# > 飞猪去广告
-DOMAIN-SUFFIX,h-adashx.ut.fliggy.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
-DOMAIN-SUFFIX,wgo.mmstat.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
-DOMAIN-SUFFIX,log.mmstat.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
-DOMAIN-SUFFIX,s-gm.mmstat.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
-
-# > 盒马去广告
-AND,((DOMAIN,acs-m.{{{盒马}}}.com),(PROTOCOL,UDP)),REJECT-NO-DROP //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
-
-# > 山姆去广告
-AND,((DOMAIN,api-sams.{{{山姆}}}.cn,extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
-AND,((DOMAIN,api-sams.{{{山姆}}}.cn,extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
-
-# > 沃尔玛去广告
-AND,((DOMAIN,api-hyper.{{{沃尔玛}}}.cn,extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
-AND,((DOMAIN,api-hyper.{{{沃尔玛}}}.cn,extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
-
-# > 航旅纵横去广告
-DOMAIN,sensors.{{{航旅纵横}}}.com.cn,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
-DOMAIN,analytics.{{{航旅纵横}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
-
-# > 优酷去广告
-DOMAIN,amdc.m.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,msgacs.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,203.119.169.134/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,203.119.169.225/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,39.98.22.144/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,203.119.191.219/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,203.119.169.70/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,11.165.222.230/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR6,2408:4001:f00::19e/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR6,2408:4001:f10::1f2/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR6,2408:4001:f10::c6/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR6,2408:4001:f00::bc/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR6,2408:4001:f10::fe/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,59.82.113.219/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-IP-CIDR,59.82.113.10/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-AND,((PROTOCOL,UDP),(DOMAIN,youku-acs.m.taobao.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-AND,((PROTOCOL,UDP),(DOMAIN,acs.youku.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-AND,((PROTOCOL,UDP),(DOMAIN,acs.youkuplay.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-AND,((DEST-PORT,80),(DOMAIN,youku-acs.m.taobao.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-AND,((DEST-PORT,80),(DOMAIN,acs.youku.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-AND,((DEST-PORT,80),(DOMAIN,acs.youkuplay.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,adx-core.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,adx-open-service.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,cad.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,ykad-data.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,youku-dsp-cdn.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,youku-crm-product.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN-SUFFIX,atm.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN-SUFFIX,innoads.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN-SUFFIX,yunxish.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,cpc-service-square.iggrowth.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,cap-rta-toc.wldmarket.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,v2.reachmax.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,tk2.vlion.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,sdk.1rtb.net,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,sdk-log.partner.sm.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,impdsp.meituan.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,clickdsp.meituan.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,t-dsp.pinduoduo.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,origin-api.vryfh.top,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,rcv.aiclk.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,yktd.m.cn.miaozhen.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-DOMAIN,pyk.in-neo.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
-
-# > 猫眼去广告
-DOMAIN,ad.maoyan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,ad.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,shark-mt.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,shark-dp.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,shark-default.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,shark-ps.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,shark.dianping.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,shark-wm.sankuai.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,httpdns.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-DOMAIN,httpdnsvip.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,101.50.8.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,103.63.160.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,203.76.217.243/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,203.76.217.241/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,119.29.48.215/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,103.37.155.77/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,103.63.160.69/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,103.202.146.30/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,203.76.217.51/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,42.193.128.160/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR,103.37.155.60/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR6,2405:1480:3000:303b::303b/128,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR6,2405:1480:1000:3::1e/128,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-IP-CIDR6,2405:1480:2000:3::5/128,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-URL-REGEX,^https?:\/\/[^/]+\/api\/multi\/loadbalance,REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-
-# > 瑞幸咖啡去广告
-DOMAIN,netmanager.{{{瑞幸咖啡}}}.com,REJECT //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.29.29.87/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.29.29.88/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.29.29.89/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.29.29.90/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.29.29.91/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.29.29.98/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.29.29.99/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.28.28.87/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.28.28.88/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.28.28.89/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.28.28.90/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.28.28.91/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.28.28.98/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-IP-CIDR,119.28.28.99/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-URL-REGEX,^https?:\/\/capi\.{{{瑞幸咖啡}}}\.com\/resource\/m\/ad\/deviceReport,REJECT //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-
-# > 大麦去广告
-AND,((DOMAIN,acs.m.taobao.{{{大麦}}},extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
-AND,((DOMAIN,acs.m.taobao.{{{大麦}}},extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
-AND,((DOMAIN,guide-acs.m.taobao.{{{大麦}}},extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
-AND,((DOMAIN,guide-acs.m.taobao.{{{大麦}}},extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
-
-# > 菜鸟去广告
+# > 菜鸟去广告 by 杏九
 DOMAIN,amdc.m.taobao.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 DOMAIN,amdc.alipay.{{{菜鸟}}}.cn,REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 DOMAIN,amdc.alipay.{{{菜鸟}}},REJECT-NO-DROP //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
@@ -220,36 +101,100 @@ DOMAIN,guide-acs.m.taobao.{{{菜鸟}}},DIRECT //!REQUIREMENT "'{{{菜鸟}}}' != 
 DOMAIN,mobilegw.alipay.{{{菜鸟}}},DIRECT //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 DOMAIN,mobilegw-sibling.alipay.{{{菜鸟}}},DIRECT //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 
-# > 百度地图去广告
-DOMAIN,httpdns.baidubce.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,httpsdns.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-AND,((DOMAIN-SUFFIX,map.baidu.{{{百度地图}}}),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-AND,((DOMAIN,yongche.baidu.{{{百度地图}}}),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,e{{{百度地图}}}.map.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,afdconf.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,bz-ipdx.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,integralwall.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,mobads.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,mobads-logs.baidu.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,mobads-pre-config.cdn.bcebos.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,cpro.baidustatic.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,pangolin-sdk-toutiao.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,pangolin-sdk-toutiao-b.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,ad.zijieapi.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,open.e.kuaishou.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,adapi.izuiyou.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,api.htp.hubcloud.{{{百度地图}}}.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,sdk.beizi.biz,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,api-htp.beizi.biz,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,adx-os.anythinktech.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,api.ad.xiaomi.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,sdk.meishu.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,ad.qumeng.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN,cpc-service-square.58iclick.{{{百度地图}}},REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,zhangyuyidong.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-DOMAIN-SUFFIX,api.wangmai.cn,REJECT //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+# > 大麦去广告 by 杏九
+AND,((DOMAIN,acs.m.taobao.{{{大麦}}},extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
+AND,((DOMAIN,acs.m.taobao.{{{大麦}}},extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
+AND,((DOMAIN,guide-acs.m.taobao.{{{大麦}}},extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
+AND,((DOMAIN,guide-acs.m.taobao.{{{大麦}}},extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
 
-# > 美团外卖去广告
+# > 大众点评去广告 by SummerSun
+DOMAIN,shark-dp.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,shark.dianping.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,shark-default.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+AND,((DOMAIN-SUFFIX,dianping.{{{大众点评}}}),(DOMAIN-KEYWORD,mquic-)),REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+AND,((DOMAIN-SUFFIX,dianping.{{{大众点评}}}),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+AND,((DOMAIN,mapi.dianping.{{{大众点评}}}),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,httpdns.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,httpdnsvip.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,httpdnsmultiapi.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,httpdnsmultiapivip.meituan.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,dnspod.meituan.httpdns.qcloud.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+DOMAIN,dnspod.meituan.httpdns.start.qcloud.{{{大众点评}}},REJECT //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,202.90.108.68/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,202.90.110.48/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,103.63.160.63/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,101.50.8.36/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,103.63.160.27/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,101.50.8.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,103.63.160.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,103.37.152.92/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,103.37.152.97/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,103.37.152.224/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,103.37.155.60/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR,101.236.69.43/32,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR6,2405:1480:3000:303d::303d/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR6,2405:1480:3000:3044::3044/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR6,2405:1480:3000:300f::300f/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR6,2405:1480:3000:400c::400c/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR6,2405:1480:3000:303f::303f/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+IP-CIDR6,2405:1480:2000:3::5/128,REJECT,no-resolve //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+
+# > 飞猪去广告 by 杏九
+DOMAIN-SUFFIX,h-adashx.ut.fliggy.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
+DOMAIN-SUFFIX,wgo.mmstat.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
+DOMAIN-SUFFIX,log.mmstat.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
+DOMAIN-SUFFIX,s-gm.mmstat.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
+
+# > 航旅纵横去广告 by 杏九
+DOMAIN,sensors.{{{航旅纵横}}}.com.cn,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
+DOMAIN,analytics.{{{航旅纵横}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
+
+# > 盒马去广告 by 杏九
+AND,((DOMAIN,acs-m.{{{盒马}}}.com),(PROTOCOL,UDP)),REJECT-NO-DROP //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
+
+# > 芒果TV去广告 by 可莉、RuCu6
+DOMAIN,credits.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,credits2.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,credits3.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,dflow.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,encounter.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,floor.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,layer.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,mob.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,rc-topic-api.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,rprain.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,rprain.log.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN,vip.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+DOMAIN-SUFFIX,da.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+
+# > 猫眼去广告 by 杏九
+DOMAIN,ad.maoyan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,ad.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,shark-mt.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,shark-dp.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,shark-default.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,shark-ps.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,shark.dianping.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,shark-wm.sankuai.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,httpdns.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+DOMAIN,httpdnsvip.meituan.{{{猫眼}}},REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,101.50.8.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,103.63.160.64/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,203.76.217.243/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,203.76.217.241/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,119.29.48.215/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,103.37.155.77/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,103.63.160.69/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,103.202.146.30/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,203.76.217.51/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,42.193.128.160/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR,103.37.155.60/32,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR6,2405:1480:3000:303b::303b/128,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR6,2405:1480:1000:3::1e/128,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+IP-CIDR6,2405:1480:2000:3::5/128,REJECT,no-resolve //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+URL-REGEX,^https?:\/\/[^/]+\/api\/multi\/loadbalance,REJECT //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+
+# > 美团外卖去广告 by 杏九
 DOMAIN, mads.meituan.{{{美团外卖}}}, REJECT //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 DOMAIN, shark.dianping.{{{美团外卖}}}, REJECT //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 DOMAIN, shark-wm.meituan.{{{美团外卖}}}, REJECT //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
@@ -301,29 +246,40 @@ IP-CIDR6, 2405:1480:3000:400b::400b/128, REJECT, no-resolve //!REQUIREMENT "'{{{
 IP-CIDR6, 2405:1480:1000:3::1e/128, REJECT, no-resolve //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 IP-CIDR6, 2405:1480:2000:3::5/128, REJECT, no-resolve //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 
-# > 芒果TV去广告
-DOMAIN,credits.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,credits2.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,credits3.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,dflow.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,encounter.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,floor.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,layer.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,mob.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,rc-topic-api.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,rprain.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,rprain.log.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN,vip.bz.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
-DOMAIN-SUFFIX,da.mg{{{芒果TV}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
+# > 瑞幸咖啡去广告 by 杏九
+DOMAIN,netmanager.{{{瑞幸咖啡}}}.com,REJECT //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.29.29.87/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.29.29.88/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.29.29.89/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.29.29.90/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.29.29.91/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.29.29.98/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.29.29.99/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.28.28.87/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.28.28.88/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.28.28.89/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.28.28.90/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.28.28.91/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.28.28.98/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+IP-CIDR,119.28.28.99/32,REJECT,no-resolve //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+URL-REGEX,^https?:\/\/capi\.{{{瑞幸咖啡}}}\.com\/resource\/m\/ad\/deviceReport,REJECT //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
 
-# > 喜马拉雅去广告
+# > 山姆去广告 by 杏九
+AND,((DOMAIN,api-sams.{{{山姆}}}.cn,extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+AND,((DOMAIN,api-sams.{{{山姆}}}.cn,extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+
+# > 沃尔玛去广告 by 杏九
+AND,((DOMAIN,api-hyper.{{{沃尔玛}}}.cn,extended-matching),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
+AND,((DOMAIN,api-hyper.{{{沃尔玛}}}.cn,extended-matching),(PROTOCOL,QUIC)),REJECT //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
+
+# > 喜马拉雅去广告 by 可莉
 DOMAIN,adse.{{{喜马拉雅}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 DOMAIN,adsehera.{{{喜马拉雅}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 DOMAIN,adse.wsa.{{{喜马拉雅}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 DOMAIN,adbehavior.{{{喜马拉雅}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 DOMAIN,adbehavior.wsa.{{{喜马拉雅}}}.com,REJECT,extended-matching,pre-matching //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 
-# > 香港抖音去广告
+# > 香港抖音去广告 by 可莉
 AND,((IP-CIDR,101.126.58.201/32,no-resolve),(DEST-PORT,6443)),REJECT,pre-matching //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 AND,((IP-CIDR,110.249.199.75/32,no-resolve),(DEST-PORT,6443)),REJECT,pre-matching //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 AND,((IP-CIDR,111.225.147.191/32,no-resolve),(DEST-PORT,6443)),REJECT,pre-matching //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
@@ -331,105 +287,229 @@ AND,((IP-CIDR,111.63.61.101/32,no-resolve),(DEST-PORT,6443)),REJECT,pre-matching
 AND,((IP-CIDR,220.243.141.0/32,no-resolve),(DEST-PORT,6443)),REJECT,pre-matching //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 AND,((OR,((DOMAIN-SUFFIX,bytegecko.{{{香港抖音}}},extended-matching),(DOMAIN-SUFFIX,byteeffecttos.{{{香港抖音}}},extended-matching))),(DOMAIN-KEYWORD,ncdn,extended-matching)),REJECT,pre-matching //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 
+# > 优酷去广告 by 杏九
+DOMAIN,amdc.m.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,msgacs.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,203.119.169.134/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,203.119.169.225/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,39.98.22.144/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,203.119.191.219/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,203.119.169.70/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,11.165.222.230/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR6,2408:4001:f00::19e/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR6,2408:4001:f10::1f2/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR6,2408:4001:f10::c6/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR6,2408:4001:f00::bc/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR6,2408:4001:f10::fe/128,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,59.82.113.219/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+IP-CIDR,59.82.113.10/32,REJECT,no-resolve //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+AND,((PROTOCOL,UDP),(DOMAIN,youku-acs.m.taobao.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+AND,((PROTOCOL,UDP),(DOMAIN,acs.youku.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+AND,((PROTOCOL,UDP),(DOMAIN,acs.youkuplay.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+AND,((DEST-PORT,80),(DOMAIN,youku-acs.m.taobao.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+AND,((DEST-PORT,80),(DOMAIN,acs.youku.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+AND,((DEST-PORT,80),(DOMAIN,acs.youkuplay.{{{优酷}}})),REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,adx-core.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,adx-open-service.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,cad.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,ykad-data.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,youku-dsp-cdn.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,youku-crm-product.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN-SUFFIX,atm.youku.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN-SUFFIX,innoads.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN-SUFFIX,yunxish.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,cpc-service-square.iggrowth.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,cap-rta-toc.wldmarket.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,v2.reachmax.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,tk2.vlion.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,sdk.1rtb.net,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,sdk-log.partner.sm.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,impdsp.meituan.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,clickdsp.meituan.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,t-dsp.pinduoduo.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,origin-api.vryfh.top,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,rcv.aiclk.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,yktd.m.cn.miaozhen.{{{优酷}}},REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+DOMAIN,pyk.in-neo.cn,REJECT //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
+
+# > 中国联通去广告 by Tag36
+DOMAIN,smartad.{{{中国联通}}}.com,REJECT //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+DOMAIN,playback.newbuy.chinaunicom.cn,REJECT //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+
+# > 中国移动去广告 by Tag36
+DOMAIN,cfgc.zztfly.com,REJECT //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
+DOMAIN,cfgc.flysleep.cn,REJECT //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
+DOMAIN,ad.mcloud.139.com,REJECT //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
+
 [URL Rewrite]
-# > 大众点评去广告
-^https?:\/\/(?:httpdns|httpdnsvip|httpdnsmultiapi|httpdnsmultiapivip)\.meituan\.{{{大众点评}}}\/ - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-^http:\/\/103\.37\.155\.60\/fetch - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/operating\/loadsplashconfig\.bin - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/useroperation\/activity\/visualpage\/ - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-
-# > 航旅纵横去广告
-^https?:\/\/(discardrp|startup)\.{{{航旅纵横}}}\.com\/gateway\/api\/umetrip\/native - reject //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
-
-# > 百度地图去广告
+# > 百度地图去广告 by 杏九
 ^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/grow-engine\/api\/common\/userHome - reject-dict //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
 ^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/virtualassets\/skin\/ucenterrecommend - reject-dict //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
 ^https?:\/\/map-push\.cdn\.bcebos\.{{{百度地图}}}\/0a90a35786360906817193cf161afd00\.png - reject-img //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
 ^https?:\/\/lbsugc\.cdn\.bcebos\.{{{百度地图}}}\/ad_ops\/ - reject-img //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
 
-# > 美团外卖去广告
+# > 大众点评去广告 by SummerSun
+^https?:\/\/(?:httpdns|httpdnsvip|httpdnsmultiapi|httpdnsmultiapivip)\.meituan\.{{{大众点评}}}\/ - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+^http:\/\/103\.37\.155\.60\/fetch - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/operating\/loadsplashconfig\.bin - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/useroperation\/activity\/visualpage\/ - reject //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+
+# > 航旅纵横去广告 by 杏九
+^https?:\/\/(discardrp|startup)\.{{{航旅纵横}}}\.com\/gateway\/api\/umetrip\/native - reject //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
+
+# > 美团外卖去广告 by 杏九
 ^https?:\/\/(?:httpdns|httpdnsvip|httpdnsmultiapi|httpdnsmultiapivip)\.meituan\.{{{美团外卖}}}\/ - reject //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 ^http:\/\/103\.37\.155\.60\/fetch - reject //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 ^http:\/\/httpdns\.baidubce\.{{{美团外卖}}}\/v4\/resolve\?.*account_id=123697 - reject //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 ^http:\/\/resolvers-cn\.httpdns\.aliyuncs\.{{{美团外卖}}}\/185740\/ - reject //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 ^https?:\/\/mads\.meituan\.{{{美团外卖}}}\/mtwmadlog - reject-200 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
 
-# > 香港抖音去广告
+# > 香港抖音去广告 by 可莉
 ^https:\/\/api5-normal-lq\.amemv\.{{{香港抖音}}}\/api\/ad\/ - reject //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 ^https:\/\/(aweme\.snssdk\.{{{香港抖音}}}|api5-normal-m\.amemv\.{{{香港抖音}}})\/api\/ad\/ - reject //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 ^https:\/\/zlink\.ugsdk\.cn\/ad\/ - reject //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 
+# > 中国联通去广告 by Tag36
+^https://img\.client\.{{{中国联通}}}\.com/homepopup/index\.html _ reject //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+
 [Header Rewrite]
-# > 大众点评去广告
-http-request ^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/guesslike\/(?:index|oversea)feeds\.bin header-replace pragma-compress gzip //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
-http-request ^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/guesslike\/(?:index|oversea)feeds\.bin header-del zstd-v //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+# > 菜鸟去广告 by 杏九
+http-request ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso)\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.) header-replace Accept-Encoding gzip //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+http-request ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso)\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.) header-del available-dictionary //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+http-request ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso)\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.) header-del x-zstd //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+http-response ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso|page)\.cainiao\.{{{菜鸟}}}\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.|mobilegw(?:-sibling)?\.alipay\.{{{菜鸟}}}\/mgw\.htm) header-replace Alt-Svc clear //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
 
-# > 盒马去广告
-http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-replace Accept-Encoding gzip //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
-http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del available-dictionary //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
-http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del Available-Dictionary //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
-http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del x-zstd //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
-http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del X-Zstd //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
-
-# > 山姆去广告
-http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-replace 'Accept-Encoding' 'gzip' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
-http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'available-dictionary' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
-http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'Available-Dictionary' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
-http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'x-zstd' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
-http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'X-Zstd' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
-
-# > 沃尔玛去广告
-http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-replace 'Accept-Encoding' 'gzip' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
-http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'available-dictionary' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
-http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'Available-Dictionary' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
-http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'x-zstd' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
-http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'X-Zstd' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
-
-# > 大麦去广告
+# > 大麦去广告 by 杏九
 http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/ header-replace 'Accept-Encoding' 'gzip' //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
 http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/ header-del 'available-dictionary' //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
 http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/ header-del 'Available-Dictionary' //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
 http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/ header-del 'x-zstd' //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
 http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/ header-del 'X-Zstd' //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
 
-# > 菜鸟去广告
-http-request ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso)\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.) header-replace Accept-Encoding gzip //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-http-request ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso)\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.) header-del available-dictionary //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-http-request ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso)\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.) header-del x-zstd //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-http-response ^https?:\/\/(?:(?:cn-acs\.m|e2e-mtop|netflow-mtop|netflow-reply-mtop|home-bff-mtop|nbpushcenter-mtop|cnactivitycenter-mtop|cn-lde-mtop|acs-m\.conso|page)\.cainiao\.{{{菜鸟}}}\/|guide-acs\.m\.taobao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.(?:cainiao|cnmd|{{{菜鸟}}}\.cainiao)\.|mobilegw(?:-sibling)?\.alipay\.{{{菜鸟}}}\/mgw\.htm) header-replace Alt-Svc clear //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+# > 大众点评去广告 by SummerSun
+http-request ^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/guesslike\/(?:index|oversea)feeds\.bin header-replace pragma-compress gzip //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+http-request ^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/guesslike\/(?:index|oversea)feeds\.bin header-del zstd-v //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
+
+# > 盒马去广告 by 杏九
+http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-replace Accept-Encoding gzip //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
+http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del available-dictionary //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
+http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del Available-Dictionary //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
+http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del x-zstd //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
+http-request ^https?:\/\/acs-m\.{{{盒马}}}\.com\/ header-del X-Zstd //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
+
+# > 山姆去广告 by 杏九
+http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-replace 'Accept-Encoding' 'gzip' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'available-dictionary' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'Available-Dictionary' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'x-zstd' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+http-request ^https?:\/\/api-sams\.{{{山姆}}}\.cn\/ header-del 'X-Zstd' //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+
+# > 沃尔玛去广告 by 杏九
+http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-replace 'Accept-Encoding' 'gzip' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
+http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'available-dictionary' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
+http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'Available-Dictionary' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
+http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'x-zstd' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
+http-request ^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/ header-del 'X-Zstd' //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
 
 [Script]
-# > 大众点评去广告
+# > 百度地图去广告 by 杏九
+BaiduMap CM = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/crossmarketing\/\?(?:oem|container.yuanfang|container.navi_tab|container.the_first|container.du_card_ugc_talos), requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+BaiduMap Suggest = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/su\?, requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+BaiduMap Binary = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/phpui2\/\?.*qt=(?:ads|hw|s)(?:&|$), requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+BaiduMap Detail = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/phpui2\/\?.*qt=avocado(?:&|$), requires-body=1, binary-body-mode=0, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+BaiduMap Json = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/(?:usercenter\/mine\/page|feed\/govui\/rich_content|client\/noticebar\/get|living\/growth\/resource\/distribute|contributor-bus\/bounty\/tips), requires-body=1, binary-body-mode=0, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+BaiduMap Ride = type=http-response, pattern=^https?:\/\/(?:yongche\.baidu\.{{{百度地图}}}\/(?:gomarketing\/api\/(?:activity\/pulldownnotice|popup\/getentrancecordovaurl)|goorder\/passenger\/(?:operationgirdle|cobuild\/pull|baseinfo)|marketing\/activity\/activitycard)|navimso\.map\.baidu\.{{{百度地图}}}\/mso\/scene_engine\/navi_resource), requires-body=1, binary-body-mode=0, max-size=-1, timeout=15, script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
+
+# > 菜鸟去广告 by 杏九
+菜鸟云控本地下发 = type=http-request, pattern=^https?:\/\/dorangesource\.alicdn\.{{{菜鸟}}}\/nscn[a-z]+\.json(\?|$), script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+菜鸟支付宝小程序开屏与数字推广净化 = type=http-request, pattern=^https?:\/\/mobilegw(?:-sibling)?\.alipay\.{{{菜鸟}}}\/mgw\.htm(\?|$), requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+菜鸟拦截信息流与浮窗上报 = type=http-request, pattern=^https?:\/\/(netflow-mtop\.cainiao\.{{{菜鸟}}}|netflow-reply-mtop\.cainiao\.{{{菜鸟}}}|home-bff-mtop\.cainiao\.{{{菜鸟}}}|nbpushcenter-mtop\.cainiao\.{{{菜鸟}}}|cnactivitycenter-mtop\.cainiao\.{{{菜鸟}}}|cn-acs\.m\.cainiao\.{{{菜鸟}}}|acs-m\.conso\.cainiao\.{{{菜鸟}}}|guide-acs\.m\.taobao\.{{{菜鸟}}})\/(gw|h5)\/(mtop\.cainiao\.guoguo\.nbnetflow\.ads\.index(\.cn)?|mtop\.cainiao\.adx\.flyad\.getad(\.cn)?|mtop\.cainiao\.pubaccount\.daily\.task\.activity\.task\.query(\.cn)?|mtop\.cainiao\.tdwxgateway\.{{{菜鸟}}}mon\.official\.follow\.guide(\.cn)?|mtop\.cainiao\.tdwxgateway\.feedback\.batch\.query\.info\.v2(\.cn)?|mtop\.cainiao\.tdwxgateway\.notify\.recommend(\.cn)?|mtop\.cainiao\.tdwxgateway\.longquan\.getresourcecontent(\.cn)?|mtop\.{{{菜鸟}}}\.cainiao\.longquan\.place\.getpageresourcecontent(\.cn)?|mtop\.cainiao\.tdbuyer\.query\.alipay\.notify\.msg\.template\.subscribe(\.cn)?|mtop\.cainiao\.adkeyword\.get(\.cn)?|mtop\.cainiao\.tdbuyer\.agent\.activity\.title\.config(\.cn)?|mtop\.cainiao\.app\.home\.v90\.bottom\.area(\.cn)?|mtop\.cainiao\.school\.homedelivery\.app\.home\.entry\.bubble(\.cn)?|mtop\.cainiao\.pickup\.business\.alipay\.user\.growth\.feeds\.query(\.cn)?|mtop\.cainiao\.pickup\.popup\.getnextpopupforalipay(\.cn)?|mtop\.cnmd\.pickup\.ads\.(show\.queryadvertisement|reply\.replyexpose\.batch)|mtop\.cainiao\.app\.home\.tabbar\.marketing\.get(\.cn)?|mtop\.cainiao\.nbpushcenter\.package\.homepage\.pop(\.cn)?|mtop\.cnactivitycenter\.feedsactivity\.queryexpandprogress(\.cn)?|mtop\.cainiao\.tdbuyer\.user\.vip88\.guide\.material\.get(\.cn)?|mtop\.cainiao\.(guoguo\.(tdwxgateway\.)?ads\.(expose\.mreply|expose\.reply|click\.reply|close\.reply)|global\.cngcf\.ads\.expose\.mreply)(\.cn)?)\/, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+菜鸟拦截寄件与详情黑名单广告位 = type=http-request, pattern=^https?:\/\/(?:cn-acs\.m\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.cainiao\.guoguo\.tdwxgateway\.ads\.show(?:\.cn)?\/.*(?:%22|")pit(?:%22|")(?:%3A|:)(?:%22|")(?:629|690|1140|1235|1471|1852|1856|1933|1938|2008|2069|2241|2288|2364|2461|2656|2660|2740|2741|2748|2787|2788|2794|2823|2832|2833)(?:%22|")|(?:netflow-mtop\.cainiao\.{{{菜鸟}}}|guide-acs\.m\.taobao\.{{{菜鸟}}})\/(?:gw|h5)\/mtop\.cainiao\.guoguo\.nbnetflow\.ads\.show(?:\.login)?(?:\.cn)?\/.*(?:%22|")pit(?:%22|")(?:%3A|:)(?:%22|")(?:10|52|177|205|328|366|469|481|498|615|618|629|690|894|899|958|1018|1028|1137|1140|1162|1235|1273|1275|1308|1332|1354|1371|1372|1391|1431|1471|1498|1555|1562|1788|1827|1852|1856|1893|1933|1938|2008|2069|2090|2114|2115|2117|2121|2125|2163|2166|2189|2190|2241|2253|2260|2288|2351|2364|2373|2415|2461|2466|2467|2468|2485|2491|2506|2575|2621|2656|2660|2714|2719|2721|2740|2741|2748|2756|2787|2788|2794|2823|2832|2833)(?:%22|")), script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+菜鸟云控索引接管 = type=http-response, pattern=^https?:\/\/dorangesource\.alicdn\.{{{菜鸟}}}\/im[a-z0-9]+\.json(\?|$), requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+菜鸟全场景去广告与净化 = type=http-response, pattern=^https?:\/\/(cn-acs\.m\.cainiao\.{{{菜鸟}}}|e2e-mtop\.cainiao\.{{{菜鸟}}}|netflow-mtop\.cainiao\.{{{菜鸟}}}|home-bff-mtop\.cainiao\.{{{菜鸟}}}|cn-lde-mtop\.cainiao\.{{{菜鸟}}}|acs-m\.conso\.cainiao\.{{{菜鸟}}}|guide-acs\.m\.taobao\.{{{菜鸟}}})\/(gw|h5)\/(mtop\.cainiao\.guoguo\.nbnetflow\.ads\.(mshow|show(\.login)?|batch\.show(\.v2)?)(\.cn)?|mtop\.cainiao\.guoguo\.tdwxgateway\.ads\.show(\.cn)?|mtop\.cainiao\.global\.cngcf\.(nbnetflow\.(customer\.)?ads\.m?show|poplayer\.pull|ad\.render)(\.cn)?|mtop\.cainiao\.pickup\.alipay\.yz(\.tabthree)?\.resource\.home\.(header|footer)(\.cn)?|mtop\.cainiao\.app\.e2e\.engine\.page\.fetch(\.cn)?|mtop\.cainiao\.bff\.engine\.home\.main(\.cn)?|mtop\.cainiao\.tdbuyer\.cvr\.user\.strategy(\.cn)?|mtop\.cainiao\.tdservicedisplay\.service\.list\.discount(\.cn)?|mtop\.cainiao\.tdbuyer\.cusmer\.group\.international\.get\.global(\.cn)?|mtop\.cainiao\.lde\.detail\.ordercode\.mailno\.rescode\.get(\.cn)?)\/, requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+菜鸟寄件页AI与营销模块净化 = type=http-response, pattern=^https?:\/\/page\.cainiao\.{{{菜鸟}}}\/mcn\/union-post(\/index\.html)?(\?|#|$), requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
+
+# > 大麦去广告 by 杏九
+Damai_1 = type=http-response, pattern=^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/mtop\.damai\., script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10, argument="hide_home_hotitem={{{大麦-首页必看演出}}}&hide_home_hotshow={{{大麦-首页热映电影}}}&hide_home_movie_coming={{{大麦-首页待映电影}}}" //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
+Damai_2 = type=http-response, pattern=^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/mtop\.alibaba\.emas\.publish\.update\.get\/, script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10, argument="hide_home_hotitem={{{大麦-首页必看演出}}}&hide_home_hotshow={{{大麦-首页热映电影}}}&hide_home_movie_coming={{{大麦-首页待映电影}}}" //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
+Damai_3 = type=http-response, pattern=^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/mtop\.film\., script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10, argument="hide_home_hotitem={{{大麦-首页必看演出}}}&hide_home_hotshow={{{大麦-首页热映电影}}}&hide_home_movie_coming={{{大麦-首页待映电影}}}" //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
+
+# > 大众点评去广告 by SummerSun
 Dianping Purify = type=http-response, pattern=^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/(?:dphomepage\/(?:homeframe|operationcomponents)|mytabfeedpromote(?:v2)?|getmytabelements(?:v2|v3)?|noble\/mytablifeartistcard|friendship\/mynobleuser|user|searchindexprompt|hotsuggest|searchdirectsuggest|guesslike\/(?:index|oversea)feeds)\.bin, requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="home_hide_feed={{{大众点评-首页瀑布流}}}&hide_tab_city={{{大众点评-顶栏城市频道}}}&hide_tab_hottopic={{{大众点评-顶栏热点}}}&hide_tab_nearby={{{大众点评-顶栏附近}}}&hide_tab_follow={{{大众点评-顶栏关注}}}&hide_tab_pocket={{{大众点评-顶栏口袋专辑}}}&hide_tab_waimai={{{大众点评-顶栏品质外卖}}}&hide_tab_weekend={{{大众点评-顶栏周末去哪}}}&hide_tab_travel={{{大众点评-顶栏旅行}}}&hide_sidebar_float={{{大众点评-侧边浮窗}}}&my_hide_wallet_row={{{大众点评-我的卡券钱包}}}&hide_note_center={{{大众点评-笔记达人中心}}}&hide_checkin_review_cards={{{大众点评-足迹与评友中心}}}", script-path=https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.js //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
 Dianping KingKong = type=http-response, pattern=^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/dphomepage\/indexmodules\.bin, requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="hide_king_meishi={{{大众点评-首页美食}}}&hide_king_xiuxian={{{大众点评-首页休闲玩乐}}}&hide_king_jiudian={{{大众点评-首页酒店民宿}}}&hide_king_jingdian={{{大众点评-首页景点游玩}}}&hide_king_waimai={{{大众点评-首页美团外卖}}}&hide_king_yiliao={{{大众点评-首页医疗口腔}}}&hide_king_tejia={{{大众点评-首页特价团}}}&hide_king_shangchang={{{大众点评-首页商场购物}}}&hide_king_yangche={{{大众点评-首页养车用车}}}&hide_king_dianying={{{大众点评-首页电影演出}}}&hide_king_shenghuo={{{大众点评-首页生活服务}}}&hide_king_shangou={{{大众点评-首页闪购}}}&hide_king_xiaoxiang={{{大众点评-首页小象超市}}}&hide_king_kanbing={{{大众点评-首页看病买药}}}&hide_king_lifa={{{大众点评-首页男士理发}}}&hide_king_anmo={{{大众点评-首页按摩足疗}}}&hide_king_xiyu={{{大众点评-首页洗浴汗蒸}}}&hide_king_ktv={{{大众点评-首页KTV}}}&hide_king_yimei={{{大众点评-首页医学美容}}}&hide_king_jiuba={{{大众点评-首页酒吧}}}&hide_king_jianshen={{{大众点评-首页游泳健身}}}&hide_king_qinzi={{{大众点评-首页亲子乐园}}}&hide_king_spa={{{大众点评-首页美容SPA}}}&hide_king_zizhi={{{大众点评-首页资质规则}}}&hide_king_all={{{大众点评-首页全部服务}}}&hide_king_yuangongcan={{{大众点评-首页员工餐}}}&hide_king_yuangongchalv={{{大众点评-首页员工差旅}}}&hide_king_chongwu={{{大众点评-首页宠物}}}&hide_king_liren={{{大众点评-首页丽人美发}}}", script-path=https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.js //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
 Dianping Halo = type=http-response, pattern=^https?:\/\/mapi\.dianping\.{{{大众点评}}}\/mapi\/halo\/halo\.newparam, requires-body=1, binary-body-mode=0, max-size=-1, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Dianping/main/Dianping.js //!REQUIREMENT "'{{{大众点评}}}' != 'NO'"
 
-# > 飞猪去广告
+# > 得物去广告 by 杏九
+Poizon = type=http-response, pattern=^https?:\/\/app\.{{{得物}}}\.com\/(identify-discovery\/v1\/discovery\/index|api\/v1\/app\/index\/ice\/purchase-tab\/list|sns-rec\/v1\/(search\/word-skip\/new-list|search\/content-tabs|search\/hotword-list|du-tab)|api\/v1\/app\/biz-aggregate\/(me\/user-index|order\/buyerOrderList\/agg)|api\/v1\/app\/search\/lexicon\/(v3\/background_words|v1\/)|sns-dp\/v1\/order\/info-agg), script-path=https://raw.githubusercontent.com/xingjiu29/Poizon/main/Poizon.js?v=20, requires-body=true, timeout=30 //!REQUIREMENT "'{{{得物}}}' != 'NO'"
+
+# > 飞猪去广告 by 杏九
 Fliggy = type=http-response, pattern=^https:\/\/acs\.m\.{{{飞猪}}}\.com\/gw\/mtop\.(?:fliggy\.crm\.screen\.availablesplashstrategies|trip\.badge\.query|trip\.search\.hotword\.rax|fliggy\.traveldetail\.ultron\.detail\.thirdscreen\.get|fliggy\.ssif\.pattern\.home|fliggy\.guide\.pattern\.route)/[0-9.]+, script-path=https://raw.githubusercontent.com/xingjiu29/Fliggy/main/Fliggy.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
 
-# > 盒马去广告
+# > 哈啰出行去广告 by TG@ZenMoFiShi
+哈啰出行去广告_1 = type=http-request,pattern=^https:\/\/resource\.51downapp\.cn\/f414fbc17c411b4e986ba8891c738a49\.json\?(?:[^#]*&)?md5=e5230c919f7e3f3af3256161fbfaa0e2&(?:[^#]*&)?hbe_qx_ui=1\.3$,requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+哈啰出行去广告_2 = type=http-response,pattern=^https:\/\/api\.hellobike\.com(?::443)?\/secretkey(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+哈啰出行去广告_3 = type=http-request,pattern=^https?:\/\/(?:api|marketingapi|entertainment)\.hellobike\.com(?::\d+)?\/api(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+哈啰出行去广告_4 = type=http-response,pattern=^https?:\/\/(?:api|marketingapi|entertainment)\.hellobike\.com(?::\d+)?\/api(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+哈啰出行去广告_5 = type=http-response,pattern=^https:\/\/taxiapi\.hellobike\.com(?::443)?\/api(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+
+# > 海底捞去广告 by 杏九
+Haidilao_1 = type=http-response, pattern=^https:\/\/superapp\.{{{海底捞}}}\.com\/app\/screenAds\/v2\/queryValidAds, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
+Haidilao_2 = type=http-response, pattern=^https:\/\/superapp\.{{{海底捞}}}\.com\/app\/ads\/selectList, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
+Haidilao_3 = type=http-response, pattern=^https:\/\/superapp-public\.{{{海底捞}}}\.com\/activity\/wxapp\/card\/activity\/dialog\/benefit\/v3show, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
+Haidilao_4 = type=http-response, pattern=^https:\/\/superapp\.{{{海底捞}}}\.com\/activity\/wxapp\/member\/task\/first\/list, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
+Haidilao_5 = type=http-response, pattern=^https:\/\/superapp-public\.{{{海底捞}}}\.com\/activity\/wxapp\/offline\/activity\/list, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
+
+# > 航旅纵横去广告 by 杏九
+umetrip = type=http-response, pattern=(?i)^https?:\/\/(bkclient|umerp|home|umehome|sns|appmsg)\.{{{航旅纵横}}}\.com(\.cn)?\/gateway\/api\/umetrip\/native(?:\?.*)?$, script-path=https://raw.githubusercontent.com/xingjiu29/Umetrip/main/umetrip.js?v=4, requires-body=true, binary-body-mode=true, timeout=30, engine=webview //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
+
+# > 盒马去广告 by 杏九
 盒马去广告 = type=http-response,pattern=^https:\/\/acs-m\.{{{盒马}}}\.com\/gw\/mtop\.wdk\.(?:render\.(?:querysinglepage|queryindexpage|querysearchpage|querymypage|querytabfeedstream|queryChannelPage|querychannelfeedstream|querynoshopbanner)|sg\.querysinglescene)\/,requires-body=1,max-size=-1,timeout=15,script-path=https://raw.githubusercontent.com/xingjiu29/Freshippo/main/Freeshippo.js,argument="mine_hide_member_card={{{盒马-我的会员卡}}}&mine_hide_saving_card={{{盒马-我的省钱卡}}}&mine_hide_toolbar={{{盒马-我的常用工具栏}}}" //!REQUIREMENT "'{{{盒马}}}' != 'NO'"
 
-# > 麦当劳去广告
+# > 麦当劳去广告 by 杏九
 McDonalds = type=http-response, pattern=^https?:\/\/api\d*\.{{{麦当劳}}}\.cn\/bff\/portal\/home\/splash, script-path=https://raw.githubusercontent.com/xingjiu29/McDonalds/main/McDonalds.js, requires-body=true, timeout=10 //!REQUIREMENT "'{{{麦当劳}}}' != 'NO'"
 
-# > 山姆去广告
+# > 猫眼去广告 by 杏九
+猫眼Tunnel降级 = type=http-response,pattern=^https?:\/\/mapi\.dianping\.{{{猫眼}}}\/mapi\/networktunnel\.bin,requires-body=1,binary-body-mode=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+猫眼Shark配置降级 = type=http-response,pattern=^https?:\/\/portal-portm\.meituan\.{{{猫眼}}}\/horn_ios(\/mergeRequest)?(\?|$),requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+猫眼核心净化 = type=http-response,pattern=^https?:\/\/api\.maoyan\.{{{猫眼}}}\/(intelligent\/opening-popup\/query|operation\/(v[23]\/queryAd|reservation\/list)|asset\/integration\/user\/coupon\/queryUserAsset|media\/activity\/ad\/.+|avitrade\/gateway\/(tag\/popus\/cinemapoint|attractions\/homes\/sights|resk\/project\/list)|goods\/queryItemForHomePage|market\/user\/coupon\/couponReceive|mmdb\/support\/entrance\/(notification|boardSights)|sns\/user\/mine\/tip|sns\/common\/feed\/(channel\/(type|v3\/type|v3\/list|list|recommend)|overseas\/list)|mmdb\/core\/(movie\/hotWords(V2)?|hot\/search\/ranking)|mmdb\/search\/integrated\/(tabs(V2)?|keyword\/(v1\/)?list))\.json,requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js,argument="homeBroadcast={{{猫眼-首页抢票播报站}}}&homeDiscountCard={{{猫眼-首页爆款周边入口}}}&homeGoodsFloor={{{猫眼-首页爆款周边专区}}}&homeSightsFloor={{{猫眼-首页景点门票}}}&homeMustSeeFloor={{{猫眼-首页必看演出}}}&homeWaterfall={{{猫眼-首页底部瀑布流}}}&mineWaterfall={{{猫眼-我的页底部瀑布流}}}&searchHotWords={{{猫眼-搜索框热词}}}&searchRanking={{{猫眼-搜索页热搜榜}}}&searchBoardSights={{{猫眼-搜索页景点玩乐榜}}}&searchResultVideo={{{猫眼-搜索结果视频}}}&searchResultNews={{{猫眼-搜索结果资讯}}}&searchExtraTabs={{{猫眼-搜索页额外标签}}}" //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+猫眼电影详情页净化 = type=http-response,pattern=^https?:\/\/api\.maoyan\.{{{猫眼}}}\/(mmdb\/support\/hotTopic\/list|review\/topic\/hotList|review\/v2\/comments\/movie\/(commentsTopic|tagAndTopic)|sns\/news\/v3\/type\/\d+\/target\/\d+(\/top)?|mmdb\/movie\/(like\/list|v5\/\d+|\d+\/feature\/(v2\/list|related[^\/]*)))\.json,requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js,argument="movieHotTopic={{{猫眼-电影详情热议话题}}}&movieRelatedNews={{{猫眼-电影详情相关快讯}}}&movieRelatedMovies={{{猫眼-电影详情相似推荐}}}" //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+猫眼广告配置净化 = type=http-response,pattern=^https?:\/\/config\.maoyan\.{{{猫眼}}}\/api\/(alert\/getUpdates|config\/getOperates)\.json,requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+猫眼演出页净化 = type=http-response,pattern=^https?:\/\/yanchu\.maoyan\.{{{猫眼}}}\/(myshow\/ajax\/(ad\/detail|position\/detail|recommend\/(performances|groupPurchase\/list|brand\/query|algoBillBoard\/list)|tx\/yellowStrip\/query)|my\/ianvs\/(categoryChannel\/giantFloor|movie\/mustSeeShows\/v2)),requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js,argument="homeMustSeeFloor={{{猫眼-首页必看演出}}}&showFeatured={{{猫眼-演出页精选专区}}}" //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+
+# > 美团外卖去广告 by 杏九
+美团外卖协议降级 = type=http-response,pattern=^https?:\/\/(?:portal-portm|h)\.meituan\.{{{美团外卖}}}\/horn_ios\/mergeRequest,script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
+美团外卖主接口净化 = type=http-response,pattern=^https?:\/\/wmapi\.meituan\.{{{美团外卖}}}\/api\/(?:v7\/(?:openscreen|startpicture|loadInfo|poi\/search\/home\/hotlabelandhistory|poi\/order\/recommedproduct)|v6\/(?:home\/(?:bottom\/(?:tabs|resources)|topbuoy|sidebar|second\/floor|feeds\/(?:rcmdboard|tabs|mainlist)|pickup\/(?:header|list))|channel\/feeds\/(?:rcmd|tabs|list)|task\/mvpcoupon\/valid)|dsp\/getwindows|home\/message\/entrance|chat\/v1\/chatbot|search\/guide\/ranks|v13\/search\/promotionwords|v12\/order\/status|v1\/wmorder\/wmOrderDetailFeed|crossShopPurchase\/detailPage|v8\/(?:act\/getinfo|order\/getuserorders)|v10\/user\/functions\/list|shop\/common\/feed)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1,argument="hide_tab_shenquan={{{美团外卖-底栏神券}}}&hide_mine_assets={{{美团外卖-我的资产}}}&hide_mine_wallet={{{美团外卖-我的钱包}}}&hide_mine_recommend={{{美团外卖-我的更多推荐}}}&hide_mine_favorite={{{美团外卖-我的收藏}}}&hide_mine_functions={{{美团外卖-我的功能}}}&hide_mine_services={{{美团外卖-我的服务}}}" //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
+美团外卖闪购净化 = type=http-response,pattern=^https?:\/\/scapi\.waimai\.meituan\.{{{美团外卖}}}\/api\/(?:v1\/(?:vision\/(?:page|modules)\/sc-native-home2|activity\/(?:banner|dialog))|v12\/poi\/supermarket\/channelpage)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
+美团外卖买药净化 = type=http-response,pattern=^https?:\/\/hcapi\.waimai\.meituan\.{{{美团外卖}}}\/storm\/bridge\/drug-home-page\/(?:vision-v2|feeds|poi-list-v2)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
+美团外卖必点榜净化 = type=http-response,pattern=^https?:\/\/i\.waimai\.meituan\.{{{美团外卖}}}\/i\/must-try\/(?:poi_list|common_info)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
+美团外卖神抢手净化 = type=http-response,pattern=^https?:\/\/sqt\.meituan\.{{{美团外卖}}}\/(?:s\/gateway\/mweb\/api\/(?:marketingPopup\/takeout|marketingResource\/show)|booking\/api\/marketing\/rewardBanner)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
+
+# > 瑞幸咖啡去广告 by 杏九
+瑞幸咖啡登录态同步 = type=http-request,pattern=^https?:\/\/capi\.{{{瑞幸咖啡}}}\.com\/resource\/m\/(?:sys\/(?:(?:homePage|menu)\/contactor\/modules|(?:homePage\/)?common\/modules)|user\/alipay\/),requires-body=1,max-size=-1,timeout=5,script-path=https://raw.githubusercontent.com/xingjiu29/LuckinCoffee/main/LuckinCoffee.js //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+瑞幸咖啡净化 = type=http-response,pattern=^https?:\/\/(?:e?capi|capisk)\.{{{瑞幸咖啡}}}\.com\/resource\/(m\/(gatekeeper\/batchmodulecontrol|sys\/(config\/value|app\/(adposNew|carousel)|(homePage|menu)\/contactor\/modules|(homePage\/)?common\/modules|visual\/effect\/modules|base\/myLittleLuck)|aigc\/showAIButton|eorder\/product\/popHomepageFeedList|activity\/newDormantUser|promotion\/giftCard\/topPage|growUp\/calendarList)|core\/(v3\/product\/menuAdditional|v2\/menu\/recommenderScene)|user\/task\/taskMenuPushBar|seckill\/ar\/campaignBaseInfo)(\?|$),requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/LuckinCoffee/main/LuckinCoffee.js,argument="homePromoCards={{{瑞幸咖啡-首页促销三卡片}}}&homeRecommend={{{瑞幸咖啡-首页人气推荐}}}&homeMallFeed={{{瑞幸咖啡-首页商品瀑布流}}}&aiLuckyFloat={{{瑞幸咖啡-AI悬浮球}}}&mineLittleLuck={{{瑞幸咖啡-我的小幸运}}}&mineGiftCard={{{瑞幸咖啡-我的礼品卡}}}&mineCalendar={{{瑞幸咖啡-我的咖啡日历}}}" //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
+
+# > 山姆去广告 by 杏九
 SamsClub = type=http-response, pattern=^https?:\/\/api-sams\.{{{山姆}}}\.cn\/api\/v\d+\/sams\/, script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10 //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
 
-# > 沃尔玛去广告
+# > 沃尔玛去广告 by 杏九
 Walmart = type=http-response, pattern=^https?:\/\/api-hyper\.{{{沃尔玛}}}\.cn\/, script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=15, argument="walmart_hide_newcomer={{{沃尔玛-首页新人三单}}}&walmart_hide_card_row={{{沃尔玛-我的页领购物卡}}}" //!REQUIREMENT "'{{{沃尔玛}}}' != 'NO'"
 
-# > 星巴克去广告
+# > 希尔顿去广告 by 杏九
+HiltonGraphQL = type=http-response, pattern=^https:\/\/digital\.hilton\.{{{希尔顿}}}\.cn\/app-middleware\/graphql\?.*type=(splashAd|promotionSlots|homeLayoutConfig|queryNewHotels|MemberZone|getPopularCities|hotel)(&|$), requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Hilton/main/Hilton.js, argument=homeTopBanner={{{希尔顿-首页顶部轮播图}}}&homeSelected={{{希尔顿-首页为您甄选}}}&homePopularDest={{{希尔顿-首页热门目的地}}}&homeNewHotels={{{希尔顿-首页新店开幕}}}&searchHotCities={{{希尔顿-搜索页热门城市}}}&accountBenefits={{{希尔顿-账户页会员专属}}}&accountPoints={{{希尔顿-账户页积分活动}}} //!REQUIREMENT "'{{{希尔顿}}}' != 'NO'"
+HiltonBraze = type=http-response, pattern=^https:\/\/sdk\.iad-05\.braze\.{{{希尔顿}}}\/api\/v3\/(data|template|content_cards\/sync)(\?.*)?$, requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Hilton/main/Hilton.js //!REQUIREMENT "'{{{希尔顿}}}' != 'NO'"
+
+# > 星巴克去广告 by 杏九
 Starbucks_1 = type=http-response, pattern=^https:\/\/bff\.{{{星巴克}}}\.com\.cn\/app-bff-api\/(auth|default)\/app-config\/full(\?|$), script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10 //!REQUIREMENT "'{{{星巴克}}}' != 'NO'"
 Starbucks_2 = type=http-response, pattern=^https:\/\/bff\.{{{星巴克}}}\.com\.cn\/app-bff-api\/(auth|default)\/event\/promotion\/distribution(\/refresh)?(\?|$), script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10 //!REQUIREMENT "'{{{星巴克}}}' != 'NO'"
 Starbucks_3 = type=http-response, pattern=^https:\/\/bff\.{{{星巴克}}}\.com\.cn\/(bff2\/(api\/)?home\/v2|app-bff-api\/(auth|default)\/getRecommendStarNews|bff2\/marketing\/banners)(\?|$), script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10 //!REQUIREMENT "'{{{星巴克}}}' != 'NO'"
 Starbucks_4 = type=http-response, pattern=^https:\/\/bff\.{{{星巴克}}}\.com\.cn\/(bff2\/user\/account\/profile|app-bff-api\/(auth|default)\/mine\/info)(\?|$), script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10 //!REQUIREMENT "'{{{星巴克}}}' != 'NO'"
 Starbucks_5 = type=http-response, pattern=^https:\/\/bff\.{{{星巴克}}}\.com\.cn\/bff2\/merge\/(mop|mod)\/store-menu(\?|$), script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10 //!REQUIREMENT "'{{{星巴克}}}' != 'NO'"
 
-# > 航旅纵横去广告
-umetrip = type=http-response, pattern=(?i)^https?:\/\/(bkclient|umerp|home|umehome|sns|appmsg)\.{{{航旅纵横}}}\.com(\.cn)?\/gateway\/api\/umetrip\/native(?:\?.*)?$, script-path=https://raw.githubusercontent.com/xingjiu29/Umetrip/main/umetrip.js?v=4, requires-body=true, binary-body-mode=true, timeout=30, engine=webview //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
+# > 亚朵去广告 by 杏九
+AtourCleanApi2 = type=http-response, pattern=^https:\/\/api2\.{{{亚朵}}}\.com\/atourlife\/(activity\/appLaunch|material\/listMaterials|home\/homeUserDataV2|member\/queryMarketingDataV2)(\?.*)?$, requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Atour/main/Atour.js, argument=newUserGift={{{亚朵-首页新人礼包}}}&memberTask={{{亚朵-会员页任务中心}}}&memberRights={{{亚朵-会员页权益精选}}}&memberPointHotel={{{亚朵-会员页积分换房}}}&memberPointMall={{{亚朵-会员页积分商城}}} //!REQUIREMENT "'{{{亚朵}}}' != 'NO'"
+AtourCleanGateway = type=http-response, pattern=^https:\/\/user-gateway\.{{{亚朵}}}\.com\/api\/hotel\/(home\/resource|home\/recommend|search\/searchPageContent)(\?.*)?$, requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Atour/main/Atour.js, argument=newUserGift={{{亚朵-首页新人礼包}}}&homeQuickEntry={{{亚朵-首页快捷入口}}}&homeBrand={{{亚朵-首页亚朵品牌}}}&homeRecommend={{{亚朵-首页推荐更多}}}&homeBottom={{{亚朵-首页底部入口}}}&searchHotArea={{{亚朵-搜索页热门商圈}}} //!REQUIREMENT "'{{{亚朵}}}' != 'NO'"
 
-# > 优酷去广告
+# > 优酷去广告 by 杏九
 优酷开关面板 = type=http-request, pattern=^https:\/\/activity\.youku\.{{{优酷}}}\/youku-clean-settings, script-path=https://raw.githubusercontent.com/xingjiu29/Youku/main/Youku.js, argument="tabShortDrama={{{优酷-底栏短剧}}}&tabVip={{{优酷-底栏会员}}}&tabFindMovie={{{优酷-底栏淘好片}}}&homeDramaPromo={{{优酷-首页新剧开播卡}}}&homeStudyIcon={{{优酷-首页学习时刻图标}}}&homeFloatBall={{{优酷-首页活动悬浮球}}}&homePromo={{{优酷-首页限时特惠横幅}}}&chTv={{{优酷-顶栏剧集}}}&chMovie={{{优酷-顶栏电影}}}&chComic={{{优酷-顶栏动漫}}}&chVariety={{{优酷-顶栏综艺}}}&chChild={{{优酷-顶栏少儿}}}&chDoc={{{优酷-顶栏纪录片}}}&chJuhaokan={{{优酷-顶栏剧好看}}}&chSports={{{优酷-顶栏体育}}}&chCulture={{{优酷-顶栏人文}}}&chAi={{{优酷-顶栏AI专区}}}&chLive={{{优酷-顶栏直播}}}&chEnt={{{优酷-顶栏娱乐}}}&chGame={{{优酷-顶栏游戏}}}&chNews={{{优酷-顶栏资讯}}}&chZhenxiang={{{优酷-顶栏帧享}}}&chKnowledge={{{优酷-顶栏新知}}}&chLexue={{{优酷-顶栏乐学}}}&chHealth={{{优酷-顶栏健康}}}&chAuto={{{优酷-顶栏汽车}}}&chOther={{{优酷-顶栏其他频道}}}&sbCoin={{{优酷-侧栏酷金币兑好礼}}}&sbBuy={{{优酷-侧栏周边好物}}}&sbGame={{{优酷-侧栏即点即玩}}}&sPreset={{{优酷-搜索框预设热词}}}&sHomeAIIcon={{{优酷-搜索页AI图标}}}&sHomeAIBubble={{{优酷-搜索页AI提示气泡}}}&sResultAI={{{优酷-搜索结果问AI入口}}}&sDiscover={{{优酷-搜索发现}}}&sRankList={{{优酷-搜索页榜单}}}&sFilterMovie={{{优酷-搜索页筛选找片}}}&sShortVideoTab={{{优酷-搜索短视频标签}}}&sRelSearch={{{优酷-搜索结果相关搜索}}}&sRelWorks={{{优酷-搜索结果相关作品}}}&sRelShortVideo={{{优酷-搜索短视频推荐}}}&sMoreWorks={{{优酷-搜索结果更多作品}}}&mineHot={{{优酷-我的页热播推荐}}}&minePromo={{{优酷-我的会员特惠横条}}}&mineVipBenefit={{{优酷-我的会员权益}}}&mineActivity={{{优酷-我的兴趣活动}}}&mineWelfare={{{优酷-我的福利中心}}}&mineExclusiveRec={{{优酷-我的今日专属推荐}}}&mineGuessLike={{{优酷-我的猜你喜欢}}}&vipCoin={{{优酷-会员酷金币兑好物}}}&playFreeFlow={{{优酷-播放页免流提示}}}&playVipBanner={{{优酷-播放页88VIP推广}}}&playHighlightsTab={{{优酷-播放页看点标签}}}&playDirectCard={{{优酷-播放页直通卡标签}}}&playBookmark={{{优酷-播放页抽书签标签}}}&playRoleWall={{{优酷-播放页角色墙标签}}}&playCloudMerch={{{优酷-播放页云周边标签}}}&playMatchGame={{{优酷-播放页对对碰标签}}}&playClub={{{优酷-播放页剧乐部标签}}}&playStarCard={{{优酷-播放页星星卡标签}}}&playOtherTabs={{{优酷-播放页其他活动}}}&playBehindScenes={{{优酷-播放页花絮与片段}}}&playExtraClips={{{优酷-播放页周边与专题}}}&playRank={{{优酷-播放页榜单}}}&playRec={{{优酷-播放页为你推荐}}}&cmtNotice={{{优酷-讨论区滚动公告}}}&cmtTopic={{{优酷-讨论区团建与热聊}}}" //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
 优酷云控本地下发 = type=http-request, pattern=^https?:\/\/dorangesource\.alicdn\.{{{优酷}}}\/nsyk[a-z]+\.json(\?|$), script-path=https://raw.githubusercontent.com/xingjiu29/Youku/main/Youku.js //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
 优酷去广告 = type=http-request, pattern=^https?:\/\/yk-ssp\.ad\.youku\.{{{优酷}}}\/(uts\/v1\/.+|unite|ui|rule|adcache|mhtmlv2|dot\/video|yk\/exp\.json)(\?|$), script-path=https://raw.githubusercontent.com/xingjiu29/Youku/main/Youku.js //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
@@ -444,78 +524,36 @@ umetrip = type=http-response, pattern=(?i)^https?:\/\/(bkclient|umerp|home|umeho
 优酷播放与会员净化 = type=http-response, pattern=^https:\/\/(youku-acs\.m\.taobao\.{{{优酷}}}|acs\.youkuplay\.{{{优酷}}}|acs\.youku\.{{{优酷}}}|acs\.m\.taobao\.{{{优酷}}})\/gw\/(mtop\.youku\.xspace\.play\.position\.preload\.query|mtop\.youku\.columbus\.gateway\.new\.execute)\/, requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Youku/main/Youku.js, argument="vipCoin={{{优酷-会员酷金币兑好物}}}&playFreeFlow={{{优酷-播放页免流提示}}}&playVipBanner={{{优酷-播放页88VIP推广}}}&playHighlightsTab={{{优酷-播放页看点标签}}}&playDirectCard={{{优酷-播放页直通卡标签}}}&playBookmark={{{优酷-播放页抽书签标签}}}&playRoleWall={{{优酷-播放页角色墙标签}}}&playCloudMerch={{{优酷-播放页云周边标签}}}&playMatchGame={{{优酷-播放页对对碰标签}}}&playClub={{{优酷-播放页剧乐部标签}}}&playStarCard={{{优酷-播放页星星卡标签}}}&playOtherTabs={{{优酷-播放页其他活动}}}&playBehindScenes={{{优酷-播放页花絮与片段}}}&playExtraClips={{{优酷-播放页周边与专题}}}&playRank={{{优酷-播放页榜单}}}&playRec={{{优酷-播放页为你推荐}}}" //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
 优酷讨论区净化 = type=http-response, pattern=^https:\/\/(youku-acs\.m\.taobao\.{{{优酷}}}|acs\.youkuplay\.{{{优酷}}}|acs\.youku\.{{{优酷}}}|acs\.m\.taobao\.{{{优酷}}})\/gw\/mtop\.youku\.columbus\.ycp\.query\/, requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Youku/main/Youku.js, argument="cmtNotice={{{优酷-讨论区滚动公告}}}&cmtTopic={{{优酷-讨论区团建与热聊}}}" //!REQUIREMENT "'{{{优酷}}}' != 'NO'"
 
-# > 猫眼去广告
-猫眼Tunnel降级 = type=http-response,pattern=^https?:\/\/mapi\.dianping\.{{{猫眼}}}\/mapi\/networktunnel\.bin,requires-body=1,binary-body-mode=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-猫眼Shark配置降级 = type=http-response,pattern=^https?:\/\/portal-portm\.meituan\.{{{猫眼}}}\/horn_ios(\/mergeRequest)?(\?|$),requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-猫眼核心净化 = type=http-response,pattern=^https?:\/\/api\.maoyan\.{{{猫眼}}}\/(intelligent\/opening-popup\/query|operation\/(v[23]\/queryAd|reservation\/list)|asset\/integration\/user\/coupon\/queryUserAsset|media\/activity\/ad\/.+|avitrade\/gateway\/(tag\/popus\/cinemapoint|attractions\/homes\/sights|resk\/project\/list)|goods\/queryItemForHomePage|market\/user\/coupon\/couponReceive|mmdb\/support\/entrance\/(notification|boardSights)|sns\/user\/mine\/tip|sns\/common\/feed\/(channel\/(type|v3\/type|v3\/list|list|recommend)|overseas\/list)|mmdb\/core\/(movie\/hotWords(V2)?|hot\/search\/ranking)|mmdb\/search\/integrated\/(tabs(V2)?|keyword\/(v1\/)?list))\.json,requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js,argument="homeBroadcast={{{猫眼-首页抢票播报站}}}&homeDiscountCard={{{猫眼-首页爆款周边入口}}}&homeGoodsFloor={{{猫眼-首页爆款周边专区}}}&homeSightsFloor={{{猫眼-首页景点门票}}}&homeMustSeeFloor={{{猫眼-首页必看演出}}}&homeWaterfall={{{猫眼-首页底部瀑布流}}}&mineWaterfall={{{猫眼-我的页底部瀑布流}}}&searchHotWords={{{猫眼-搜索框热词}}}&searchRanking={{{猫眼-搜索页热搜榜}}}&searchBoardSights={{{猫眼-搜索页景点玩乐榜}}}&searchResultVideo={{{猫眼-搜索结果视频}}}&searchResultNews={{{猫眼-搜索结果资讯}}}&searchExtraTabs={{{猫眼-搜索页额外标签}}}" //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-猫眼电影详情页净化 = type=http-response,pattern=^https?:\/\/api\.maoyan\.{{{猫眼}}}\/(mmdb\/support\/hotTopic\/list|review\/topic\/hotList|review\/v2\/comments\/movie\/(commentsTopic|tagAndTopic)|sns\/news\/v3\/type\/\d+\/target\/\d+(\/top)?|mmdb\/movie\/(like\/list|v5\/\d+|\d+\/feature\/(v2\/list|related[^\/]*)))\.json,requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js,argument="movieHotTopic={{{猫眼-电影详情热议话题}}}&movieRelatedNews={{{猫眼-电影详情相关快讯}}}&movieRelatedMovies={{{猫眼-电影详情相似推荐}}}" //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-猫眼广告配置净化 = type=http-response,pattern=^https?:\/\/config\.maoyan\.{{{猫眼}}}\/api\/(alert\/getUpdates|config\/getOperates)\.json,requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
-猫眼演出页净化 = type=http-response,pattern=^https?:\/\/yanchu\.maoyan\.{{{猫眼}}}\/(myshow\/ajax\/(ad\/detail|position\/detail|recommend\/(performances|groupPurchase\/list|brand\/query|algoBillBoard\/list)|tx\/yellowStrip\/query)|my\/ianvs\/(categoryChannel\/giantFloor|movie\/mustSeeShows\/v2)),requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/Maoyan/main/Maoyan.js,argument="homeMustSeeFloor={{{猫眼-首页必看演出}}}&showFeatured={{{猫眼-演出页精选专区}}}" //!REQUIREMENT "'{{{猫眼}}}' != 'NO'"
+# > 中国联通去广告 by Tag36
+Unicom-Ad-Clean = type=http-response,pattern="^https://(img\.client\.{{{中国联通}}}\.com/(homejingxuan12|myinfo12)/index\.html(\?|$)|m\.client\.{{{中国联通}}}\.com/(mobileService/customer/(accountListData|getclientconfig)\.htm(\?|$)|mobileService/activity/homePopUpActivityNew\.htm(\?|$)|clientIndex/api/v1/index/(queryIndexCfig|queryIndexExclusiveOffers|queryOMO|queryIndexWaterfall)/|clientIndex/homefusion/fuInter(\?|$)|clientIndex/v1/api/(navHome|query517Active|serviceReminder)(\?|$)|mobileserviceNine/api/v1/(index/queryCfig|homeService/getServiceHomeMarketingBits)(\?|$)|mobileserviceimportant/customer/querySmartServicekhd\.htm(\?|$)|getDataFromService\?.*methodType=topAdGet|search_service/search/searchScrollWord(\?|$)|clientMyPage/v1/api/(getMyUnicomDate|newUserInfo|precisionKeyAndActivity|myPoints|aggregateFloorConfig|getDeviceInfo|myColorfulRingtone|myRecommend|copywritingAdvertisement|myWallet)(\?|$))|activity\.{{{中国联通}}}\.com/activityRecharge2026/pop/queryPopInfo(\?|$))",requires-body=true,max-size=-1,timeout=30,script-path=https://raw.githubusercontent.com/Tag36/Surge/main/unicom-ad-clean.js?v=1.3.2,argument="HideNearbyTab={{{中国联通-首页附近闪送}}}&HideHomeTabs={{{中国联通-首页购物频道栏}}}&HideHomeFeed={{{中国联通-首页推荐流}}}&HideReminder={{{中国联通-首页服务提醒}}}&HideMyDevice={{{中国联通-我的设备}}}&HideMyPoints={{{中国联通-我的到期积分}}}&HideMyWallet={{{中国联通-我的钱包}}}&HideMyGrid={{{中国联通-我的推广图标}}}" //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+Unicom-Pure-Settings = type=http-request,pattern="^https://img\.client\.{{{中国联通}}}\.com/unicompure/(save|reset|clear_sign)(\?|$)",requires-body=true,max-size=65536,timeout=10,script-path=https://raw.githubusercontent.com/Tag36/Surge/main/unicom-ad-clean.js?v=1.3.2,argument="HideNearbyTab={{{中国联通-首页附近闪送}}}&HideHomeTabs={{{中国联通-首页购物频道栏}}}&HideHomeFeed={{{中国联通-首页推荐流}}}&HideReminder={{{中国联通-首页服务提醒}}}&HideMyDevice={{{中国联通-我的设备}}}&HideMyPoints={{{中国联通-我的到期积分}}}&HideMyWallet={{{中国联通-我的钱包}}}&HideMyGrid={{{中国联通-我的推广图标}}}" //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
 
-# > 瑞幸咖啡去广告
-瑞幸咖啡登录态同步 = type=http-request,pattern=^https?:\/\/capi\.{{{瑞幸咖啡}}}\.com\/resource\/m\/(?:sys\/(?:(?:homePage|menu)\/contactor\/modules|(?:homePage\/)?common\/modules)|user\/alipay\/),requires-body=1,max-size=-1,timeout=5,script-path=https://raw.githubusercontent.com/xingjiu29/LuckinCoffee/main/LuckinCoffee.js //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-瑞幸咖啡净化 = type=http-response,pattern=^https?:\/\/(?:e?capi|capisk)\.{{{瑞幸咖啡}}}\.com\/resource\/(m\/(gatekeeper\/batchmodulecontrol|sys\/(config\/value|app\/(adposNew|carousel)|(homePage|menu)\/contactor\/modules|(homePage\/)?common\/modules|visual\/effect\/modules|base\/myLittleLuck)|aigc\/showAIButton|eorder\/product\/popHomepageFeedList|activity\/newDormantUser|promotion\/giftCard\/topPage|growUp\/calendarList)|core\/(v3\/product\/menuAdditional|v2\/menu\/recommenderScene)|user\/task\/taskMenuPushBar|seckill\/ar\/campaignBaseInfo)(\?|$),requires-body=1,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/xingjiu29/LuckinCoffee/main/LuckinCoffee.js,argument="homePromoCards={{{瑞幸咖啡-首页促销三卡片}}}&homeRecommend={{{瑞幸咖啡-首页人气推荐}}}&homeMallFeed={{{瑞幸咖啡-首页商品瀑布流}}}&aiLuckyFloat={{{瑞幸咖啡-AI悬浮球}}}&mineLittleLuck={{{瑞幸咖啡-我的小幸运}}}&mineGiftCard={{{瑞幸咖啡-我的礼品卡}}}&mineCalendar={{{瑞幸咖啡-我的咖啡日历}}}" //!REQUIREMENT "'{{{瑞幸咖啡}}}' != 'NO'"
-
-# > 大麦去广告
-Damai_1 = type=http-response, pattern=^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/mtop\.damai\., script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10, argument="hide_home_hotitem={{{大麦-首页必看演出}}}&hide_home_hotshow={{{大麦-首页热映电影}}}&hide_home_movie_coming={{{大麦-首页待映电影}}}" //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
-Damai_2 = type=http-response, pattern=^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/mtop\.alibaba\.emas\.publish\.update\.get\/, script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10, argument="hide_home_hotitem={{{大麦-首页必看演出}}}&hide_home_hotshow={{{大麦-首页热映电影}}}&hide_home_movie_coming={{{大麦-首页待映电影}}}" //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
-Damai_3 = type=http-response, pattern=^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.{{{大麦}}}\/gw\/mtop\.film\., script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads.js, requires-body=true, timeout=10, argument="hide_home_hotitem={{{大麦-首页必看演出}}}&hide_home_hotshow={{{大麦-首页热映电影}}}&hide_home_movie_coming={{{大麦-首页待映电影}}}" //!REQUIREMENT "'{{{大麦}}}' != 'NO'"
-
-# > 亚朵去广告
-AtourCleanApi2 = type=http-response, pattern=^https:\/\/api2\.{{{亚朵}}}\.com\/atourlife\/(activity\/appLaunch|material\/listMaterials|home\/homeUserDataV2|member\/queryMarketingDataV2)(\?.*)?$, requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Atour/main/Atour.js, argument=newUserGift={{{亚朵-首页新人礼包}}}&memberTask={{{亚朵-会员页任务中心}}}&memberRights={{{亚朵-会员页权益精选}}}&memberPointHotel={{{亚朵-会员页积分换房}}}&memberPointMall={{{亚朵-会员页积分商城}}} //!REQUIREMENT "'{{{亚朵}}}' != 'NO'"
-AtourCleanGateway = type=http-response, pattern=^https:\/\/user-gateway\.{{{亚朵}}}\.com\/api\/hotel\/(home\/resource|home\/recommend|search\/searchPageContent)(\?.*)?$, requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Atour/main/Atour.js, argument=newUserGift={{{亚朵-首页新人礼包}}}&homeQuickEntry={{{亚朵-首页快捷入口}}}&homeBrand={{{亚朵-首页亚朵品牌}}}&homeRecommend={{{亚朵-首页推荐更多}}}&homeBottom={{{亚朵-首页底部入口}}}&searchHotArea={{{亚朵-搜索页热门商圈}}} //!REQUIREMENT "'{{{亚朵}}}' != 'NO'"
-
-# > 希尔顿去广告
-HiltonGraphQL = type=http-response, pattern=^https:\/\/digital\.hilton\.{{{希尔顿}}}\.cn\/app-middleware\/graphql\?.*type=(splashAd|promotionSlots|homeLayoutConfig|queryNewHotels|MemberZone|getPopularCities|hotel)(&|$), requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Hilton/main/Hilton.js, argument=homeTopBanner={{{希尔顿-首页顶部轮播图}}}&homeSelected={{{希尔顿-首页为您甄选}}}&homePopularDest={{{希尔顿-首页热门目的地}}}&homeNewHotels={{{希尔顿-首页新店开幕}}}&searchHotCities={{{希尔顿-搜索页热门城市}}}&accountBenefits={{{希尔顿-账户页会员专属}}}&accountPoints={{{希尔顿-账户页积分活动}}} //!REQUIREMENT "'{{{希尔顿}}}' != 'NO'"
-HiltonBraze = type=http-response, pattern=^https:\/\/sdk\.iad-05\.braze\.{{{希尔顿}}}\/api\/v3\/(data|template|content_cards\/sync)(\?.*)?$, requires-body=1, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/xingjiu29/Hilton/main/Hilton.js //!REQUIREMENT "'{{{希尔顿}}}' != 'NO'"
-
-# > 得物去广告
-Poizon = type=http-response, pattern=^https?:\/\/app\.{{{得物}}}\.com\/(identify-discovery\/v1\/discovery\/index|api\/v1\/app\/index\/ice\/purchase-tab\/list|sns-rec\/v1\/(search\/word-skip\/new-list|search\/content-tabs|search\/hotword-list|du-tab)|api\/v1\/app\/biz-aggregate\/(me\/user-index|order\/buyerOrderList\/agg)|api\/v1\/app\/search\/lexicon\/(v3\/background_words|v1\/)|sns-dp\/v1\/order\/info-agg), script-path=https://raw.githubusercontent.com/xingjiu29/Poizon/main/Poizon.js?v=20, requires-body=true, timeout=30 //!REQUIREMENT "'{{{得物}}}' != 'NO'"
-
-# > 海底捞去广告
-Haidilao_1 = type=http-response, pattern=^https:\/\/superapp\.{{{海底捞}}}\.com\/app\/screenAds\/v2\/queryValidAds, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
-Haidilao_2 = type=http-response, pattern=^https:\/\/superapp\.{{{海底捞}}}\.com\/app\/ads\/selectList, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
-Haidilao_3 = type=http-response, pattern=^https:\/\/superapp-public\.{{{海底捞}}}\.com\/activity\/wxapp\/card\/activity\/dialog\/benefit\/v3show, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
-Haidilao_4 = type=http-response, pattern=^https:\/\/superapp\.{{{海底捞}}}\.com\/activity\/wxapp\/member\/task\/first\/list, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
-Haidilao_5 = type=http-response, pattern=^https:\/\/superapp-public\.{{{海底捞}}}\.com\/activity\/wxapp\/offline\/activity\/list, script-path=https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.js, requires-body=true, timeout=30 //!REQUIREMENT "'{{{海底捞}}}' != 'NO'"
-
-# > 菜鸟去广告
-菜鸟云控本地下发 = type=http-request, pattern=^https?:\/\/dorangesource\.alicdn\.{{{菜鸟}}}\/nscn[a-z]+\.json(\?|$), script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-菜鸟支付宝小程序开屏与数字推广净化 = type=http-request, pattern=^https?:\/\/mobilegw(?:-sibling)?\.alipay\.{{{菜鸟}}}\/mgw\.htm(\?|$), requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-菜鸟拦截信息流与浮窗上报 = type=http-request, pattern=^https?:\/\/(netflow-mtop\.cainiao\.{{{菜鸟}}}|netflow-reply-mtop\.cainiao\.{{{菜鸟}}}|home-bff-mtop\.cainiao\.{{{菜鸟}}}|nbpushcenter-mtop\.cainiao\.{{{菜鸟}}}|cnactivitycenter-mtop\.cainiao\.{{{菜鸟}}}|cn-acs\.m\.cainiao\.{{{菜鸟}}}|acs-m\.conso\.cainiao\.{{{菜鸟}}}|guide-acs\.m\.taobao\.{{{菜鸟}}})\/(gw|h5)\/(mtop\.cainiao\.guoguo\.nbnetflow\.ads\.index(\.cn)?|mtop\.cainiao\.adx\.flyad\.getad(\.cn)?|mtop\.cainiao\.pubaccount\.daily\.task\.activity\.task\.query(\.cn)?|mtop\.cainiao\.tdwxgateway\.{{{菜鸟}}}mon\.official\.follow\.guide(\.cn)?|mtop\.cainiao\.tdwxgateway\.feedback\.batch\.query\.info\.v2(\.cn)?|mtop\.cainiao\.tdwxgateway\.notify\.recommend(\.cn)?|mtop\.cainiao\.tdwxgateway\.longquan\.getresourcecontent(\.cn)?|mtop\.{{{菜鸟}}}\.cainiao\.longquan\.place\.getpageresourcecontent(\.cn)?|mtop\.cainiao\.tdbuyer\.query\.alipay\.notify\.msg\.template\.subscribe(\.cn)?|mtop\.cainiao\.adkeyword\.get(\.cn)?|mtop\.cainiao\.tdbuyer\.agent\.activity\.title\.config(\.cn)?|mtop\.cainiao\.app\.home\.v90\.bottom\.area(\.cn)?|mtop\.cainiao\.school\.homedelivery\.app\.home\.entry\.bubble(\.cn)?|mtop\.cainiao\.pickup\.business\.alipay\.user\.growth\.feeds\.query(\.cn)?|mtop\.cainiao\.pickup\.popup\.getnextpopupforalipay(\.cn)?|mtop\.cnmd\.pickup\.ads\.(show\.queryadvertisement|reply\.replyexpose\.batch)|mtop\.cainiao\.app\.home\.tabbar\.marketing\.get(\.cn)?|mtop\.cainiao\.nbpushcenter\.package\.homepage\.pop(\.cn)?|mtop\.cnactivitycenter\.feedsactivity\.queryexpandprogress(\.cn)?|mtop\.cainiao\.tdbuyer\.user\.vip88\.guide\.material\.get(\.cn)?|mtop\.cainiao\.(guoguo\.(tdwxgateway\.)?ads\.(expose\.mreply|expose\.reply|click\.reply|close\.reply)|global\.cngcf\.ads\.expose\.mreply)(\.cn)?)\/, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-菜鸟拦截寄件与详情黑名单广告位 = type=http-request, pattern=^https?:\/\/(?:cn-acs\.m\.cainiao\.{{{菜鸟}}}\/(?:gw|h5)\/mtop\.cainiao\.guoguo\.tdwxgateway\.ads\.show(?:\.cn)?\/.*(?:%22|")pit(?:%22|")(?:%3A|:)(?:%22|")(?:629|690|1140|1235|1471|1852|1856|1933|1938|2008|2069|2241|2288|2364|2461|2656|2660|2740|2741|2748|2787|2788|2794|2823|2832|2833)(?:%22|")|(?:netflow-mtop\.cainiao\.{{{菜鸟}}}|guide-acs\.m\.taobao\.{{{菜鸟}}})\/(?:gw|h5)\/mtop\.cainiao\.guoguo\.nbnetflow\.ads\.show(?:\.login)?(?:\.cn)?\/.*(?:%22|")pit(?:%22|")(?:%3A|:)(?:%22|")(?:10|52|177|205|328|366|469|481|498|615|618|629|690|894|899|958|1018|1028|1137|1140|1162|1235|1273|1275|1308|1332|1354|1371|1372|1391|1431|1471|1498|1555|1562|1788|1827|1852|1856|1893|1933|1938|2008|2069|2090|2114|2115|2117|2121|2125|2163|2166|2189|2190|2241|2253|2260|2288|2351|2364|2373|2415|2461|2466|2467|2468|2485|2491|2506|2575|2621|2656|2660|2714|2719|2721|2740|2741|2748|2756|2787|2788|2794|2823|2832|2833)(?:%22|")), script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-菜鸟云控索引接管 = type=http-response, pattern=^https?:\/\/dorangesource\.alicdn\.{{{菜鸟}}}\/im[a-z0-9]+\.json(\?|$), requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-菜鸟全场景去广告与净化 = type=http-response, pattern=^https?:\/\/(cn-acs\.m\.cainiao\.{{{菜鸟}}}|e2e-mtop\.cainiao\.{{{菜鸟}}}|netflow-mtop\.cainiao\.{{{菜鸟}}}|home-bff-mtop\.cainiao\.{{{菜鸟}}}|cn-lde-mtop\.cainiao\.{{{菜鸟}}}|acs-m\.conso\.cainiao\.{{{菜鸟}}}|guide-acs\.m\.taobao\.{{{菜鸟}}})\/(gw|h5)\/(mtop\.cainiao\.guoguo\.nbnetflow\.ads\.(mshow|show(\.login)?|batch\.show(\.v2)?)(\.cn)?|mtop\.cainiao\.guoguo\.tdwxgateway\.ads\.show(\.cn)?|mtop\.cainiao\.global\.cngcf\.(nbnetflow\.(customer\.)?ads\.m?show|poplayer\.pull|ad\.render)(\.cn)?|mtop\.cainiao\.pickup\.alipay\.yz(\.tabthree)?\.resource\.home\.(header|footer)(\.cn)?|mtop\.cainiao\.app\.e2e\.engine\.page\.fetch(\.cn)?|mtop\.cainiao\.bff\.engine\.home\.main(\.cn)?|mtop\.cainiao\.tdbuyer\.cvr\.user\.strategy(\.cn)?|mtop\.cainiao\.tdservicedisplay\.service\.list\.discount(\.cn)?|mtop\.cainiao\.tdbuyer\.cusmer\.group\.international\.get\.global(\.cn)?|mtop\.cainiao\.lde\.detail\.ordercode\.mailno\.rescode\.get(\.cn)?)\/, requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-菜鸟寄件页AI与营销模块净化 = type=http-response, pattern=^https?:\/\/page\.cainiao\.{{{菜鸟}}}\/mcn\/union-post(\/index\.html)?(\?|#|$), requires-body=1, max-size=-1, script-path=https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.js //!REQUIREMENT "'{{{菜鸟}}}' != 'NO'"
-
-# > 百度地图去广告
-BaiduMap CM = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/crossmarketing\/\?(?:oem|container.yuanfang|container.navi_tab|container.the_first|container.du_card_ugc_talos), requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-BaiduMap Suggest = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/su\?, requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-BaiduMap Binary = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/phpui2\/\?.*qt=(?:ads|hw|s)(?:&|$), requires-body=1, binary-body-mode=1, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-BaiduMap Detail = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/client\/phpui2\/\?.*qt=avocado(?:&|$), requires-body=1, binary-body-mode=0, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-BaiduMap Json = type=http-response, pattern=^https?:\/\/newclient\.map\.baidu\.{{{百度地图}}}\/(?:usercenter\/mine\/page|feed\/govui\/rich_content|client\/noticebar\/get|living\/growth\/resource\/distribute|contributor-bus\/bounty\/tips), requires-body=1, binary-body-mode=0, max-size=-1, timeout=15, argument="tab_hide_ai={{{百度地图-底栏问想想}}}&tab_hide_taxi={{{百度地图-底栏打车}}}&home_hide_feed={{{百度地图-首页推荐与精选}}}&home_hide_ai_trip={{{百度地图-此刻出行卡}}}&search_hide_hotword={{{百度地图-搜索框滚动热词}}}&search_hide_hotrank={{{百度地图-搜索页热榜}}}&search_hide_ai={{{百度地图-搜索AI与问一问}}}&search_hide_xiaodu={{{百度地图-小度想想浮标}}}&poi_hide_ask_ai={{{百度地图-详情页问一问}}}&poi_hide_ai_search={{{百度地图-详情页可能想搜}}}&poi_hide_notes={{{百度地图-详情页相关笔记}}}&poi_hide_ai_review={{{百度地图-详情页AI评价}}}&poi_hide_hotel={{{百度地图-详情页附近酒店}}}&poi_hide_surrounding={{{百度地图-详情页周边推荐}}}&poi_hide_discover={{{百度地图-详情页发现推荐}}}&route_hide_scenic={{{百度地图-驾车沿途景区}}}&mine_hide_ugc={{{百度地图-全民共建与反馈}}}", script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-BaiduMap Ride = type=http-response, pattern=^https?:\/\/(?:yongche\.baidu\.{{{百度地图}}}\/(?:gomarketing\/api\/(?:activity\/pulldownnotice|popup\/getentrancecordovaurl)|goorder\/passenger\/(?:operationgirdle|cobuild\/pull|baseinfo)|marketing\/activity\/activitycard)|navimso\.map\.baidu\.{{{百度地图}}}\/mso\/scene_engine\/navi_resource), requires-body=1, binary-body-mode=0, max-size=-1, timeout=15, script-path=https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.js //!REQUIREMENT "'{{{百度地图}}}' != 'NO'"
-
-# > 美团外卖去广告
-美团外卖协议降级 = type=http-response,pattern=^https?:\/\/(?:portal-portm|h)\.meituan\.{{{美团外卖}}}\/horn_ios\/mergeRequest,script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
-美团外卖主接口净化 = type=http-response,pattern=^https?:\/\/wmapi\.meituan\.{{{美团外卖}}}\/api\/(?:v7\/(?:openscreen|startpicture|loadInfo|poi\/search\/home\/hotlabelandhistory|poi\/order\/recommedproduct)|v6\/(?:home\/(?:bottom\/(?:tabs|resources)|topbuoy|sidebar|second\/floor|feeds\/(?:rcmdboard|tabs|mainlist)|pickup\/(?:header|list))|channel\/feeds\/(?:rcmd|tabs|list)|task\/mvpcoupon\/valid)|dsp\/getwindows|home\/message\/entrance|chat\/v1\/chatbot|search\/guide\/ranks|v13\/search\/promotionwords|v12\/order\/status|v1\/wmorder\/wmOrderDetailFeed|crossShopPurchase\/detailPage|v8\/(?:act\/getinfo|order\/getuserorders)|v10\/user\/functions\/list|shop\/common\/feed)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1,argument="hide_tab_shenquan={{{美团外卖-底栏神券}}}&hide_mine_assets={{{美团外卖-我的资产}}}&hide_mine_wallet={{{美团外卖-我的钱包}}}&hide_mine_recommend={{{美团外卖-我的更多推荐}}}&hide_mine_favorite={{{美团外卖-我的收藏}}}&hide_mine_functions={{{美团外卖-我的功能}}}&hide_mine_services={{{美团外卖-我的服务}}}" //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
-美团外卖闪购净化 = type=http-response,pattern=^https?:\/\/scapi\.waimai\.meituan\.{{{美团外卖}}}\/api\/(?:v1\/(?:vision\/(?:page|modules)\/sc-native-home2|activity\/(?:banner|dialog))|v12\/poi\/supermarket\/channelpage)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
-美团外卖买药净化 = type=http-response,pattern=^https?:\/\/hcapi\.waimai\.meituan\.{{{美团外卖}}}\/storm\/bridge\/drug-home-page\/(?:vision-v2|feeds|poi-list-v2)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
-美团外卖必点榜净化 = type=http-response,pattern=^https?:\/\/i\.waimai\.meituan\.{{{美团外卖}}}\/i\/must-try\/(?:poi_list|common_info)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
-美团外卖神抢手净化 = type=http-response,pattern=^https?:\/\/sqt\.meituan\.{{{美团外卖}}}\/(?:s\/gateway\/mweb\/api\/(?:marketingPopup\/takeout|marketingResource\/show)|booking\/api\/marketing\/rewardBanner)(?:\?|$),script-path=https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.js,requires-body=true,max-size=-1 //!REQUIREMENT "'{{{美团外卖}}}' != 'NO'"
-
-# > 哈啰出行去广告
-哈啰出行去广告_1 = type=http-request,pattern=^https:\/\/resource\.51downapp\.cn\/f414fbc17c411b4e986ba8891c738a49\.json\?(?:[^#]*&)?md5=e5230c919f7e3f3af3256161fbfaa0e2&(?:[^#]*&)?hbe_qx_ui=1\.3$,requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
-哈啰出行去广告_2 = type=http-response,pattern=^https:\/\/api\.hellobike\.com(?::443)?\/secretkey(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
-哈啰出行去广告_3 = type=http-request,pattern=^https?:\/\/(?:api|marketingapi|entertainment)\.hellobike\.com(?::\d+)?\/api(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
-哈啰出行去广告_4 = type=http-response,pattern=^https?:\/\/(?:api|marketingapi|entertainment)\.hellobike\.com(?::\d+)?\/api(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
-哈啰出行去广告_5 = type=http-response,pattern=^https:\/\/taxiapi\.hellobike\.com(?::443)?\/api(?:\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Scripts/blockads-qx.js //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+# > 中国移动去广告 by Tag36
+CMCC-Ad-Clean = type=http-response,pattern="^https://(client|h)\.app\.coc\.{{{中国移动}}}\.cn/biz-orange/(DN/init/startInit|DN/init/getNavigation|DN/bottomNavigationService/getNavigationInfo|DN/homePage/getTopAreaList|DN/titleBar/getIcon|DN/multipleInterfaces/aggregationData|DN/myPageNew/getMyPageNew|DN/mypage/getMyPageWaterFall|DH/MyPage/getFamilyCube|SHS/codeTable/getHomeCodeTableList|SHS/codeTable/getPointConfiqUration|DH/toast/august/getToast|DH/message_query/index/getLatestPushMsg|DH/msg/ph/unReadTotal|DN/searchWord/getSearchWordInfo)(\?|$)",requires-body=true,max-size=-1,timeout=60,script-path=https://raw.githubusercontent.com/Tag36/Surge/main/cmcc-ad-clean.js?v=1.3.4,argument="HideTopFamily={{{中国移动-顶栏爱家}}}&HideTopAge={{{中国移动-顶栏网龄}}}&HideTopPhone={{{中国移动-顶栏手机}}}&HideTopNearby={{{中国移动-顶栏附近厅}}}&HideTopAI={{{中国移动-顶栏AI尝鲜}}}&HideTopEnterprise={{{中国移动-顶栏政企}}}&HideBottomAI={{{中国移动-底栏灵犀}}}&HideBottomVideo={{{中国移动-底栏视频与探索}}}" //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
+CMCC-Pure-Settings = type=http-request,pattern="^https://h\.app\.coc\.{{{中国移动}}}\.cn/cmccpure/(settings|save|reset|clear_sign)(\?|$)",requires-body=true,max-size=65536,timeout=10,script-path=https://raw.githubusercontent.com/Tag36/Surge/main/cmcc-ad-clean.js?v=1.3.4,argument="HideTopFamily={{{中国移动-顶栏爱家}}}&HideTopAge={{{中国移动-顶栏网龄}}}&HideTopPhone={{{中国移动-顶栏手机}}}&HideTopNearby={{{中国移动-顶栏附近厅}}}&HideTopAI={{{中国移动-顶栏AI尝鲜}}}&HideTopEnterprise={{{中国移动-顶栏政企}}}&HideBottomAI={{{中国移动-底栏灵犀}}}&HideBottomVideo={{{中国移动-底栏视频与探索}}}" //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
 
 [MITM]
-hostname = %APPEND% mapi.dianping.{{{大众点评}}}, httpdns.meituan.{{{大众点评}}}, httpdnsvip.meituan.{{{大众点评}}}, httpdnsmultiapi.meituan.{{{大众点评}}}, httpdnsmultiapivip.meituan.{{{大众点评}}}, acs.m.{{{飞猪}}}.com, acs-m.{{{盒马}}}.com, api.{{{麦当劳}}}.cn, api2.{{{麦当劳}}}.cn, api3.{{{麦当劳}}}.cn, api-sams.{{{山姆}}}.cn, api-hyper.{{{沃尔玛}}}.cn, bff.{{{星巴克}}}.com.cn, umerp.{{{航旅纵横}}}.com, umerp.{{{航旅纵横}}}.com.cn, home.{{{航旅纵横}}}.com, bkclient.{{{航旅纵横}}}.com.cn, discardrp.{{{航旅纵横}}}.com, startup.{{{航旅纵横}}}.com, oss.{{{航旅纵横}}}.com, umehome.{{{航旅纵横}}}.com, sns.{{{航旅纵横}}}.com, appmsg.{{{航旅纵横}}}.com, yk-ssp.ad.youku.{{{优酷}}}, ups.youku.{{{优酷}}}, un-acs.youku.{{{优酷}}}, youku-acs.m.taobao.{{{优酷}}}, acs.youkuplay.{{{优酷}}}, acs.youku.{{{优酷}}}, acs.m.taobao.{{{优酷}}}, dorangesource.alicdn.{{{优酷}}}, activity.youku.{{{优酷}}}, api.maoyan.{{{猫眼}}}, config.maoyan.{{{猫眼}}}, yanchu.maoyan.{{{猫眼}}}, ad.maoyan.{{{猫眼}}}, portal-portm.meituan.{{{猫眼}}}, mapi.dianping.{{{猫眼}}}, capi.{{{瑞幸咖啡}}}.com, capisk.{{{瑞幸咖啡}}}.com, ecapi.{{{瑞幸咖啡}}}.com, acs.m.taobao.{{{大麦}}}, guide-acs.m.taobao.{{{大麦}}}, *.gds.alibabadns.{{{大麦}}}, api2.{{{亚朵}}}.com, user-gateway.{{{亚朵}}}.com, digital.hilton.{{{希尔顿}}}.cn, sdk.iad-05.braze.{{{希尔顿}}}, app.{{{得物}}}.com, superapp.{{{海底捞}}}.com, superapp-public.{{{海底捞}}}.com, cn-acs.m.cainiao.{{{菜鸟}}}, e2e-mtop.cainiao.{{{菜鸟}}}, netflow-mtop.cainiao.{{{菜鸟}}}, netflow-reply-mtop.cainiao.{{{菜鸟}}}, home-bff-mtop.cainiao.{{{菜鸟}}}, nbpushcenter-mtop.cainiao.{{{菜鸟}}}, cnactivitycenter-mtop.cainiao.{{{菜鸟}}}, cn-lde-mtop.cainiao.{{{菜鸟}}}, acs-m.conso.cainiao.{{{菜鸟}}}, page.cainiao.{{{菜鸟}}}, dorangesource.alicdn.{{{菜鸟}}}, guide-acs.m.taobao.{{{菜鸟}}}, mobilegw.alipay.{{{菜鸟}}}, mobilegw-sibling.alipay.{{{菜鸟}}}, newclient.map.baidu.{{{百度地图}}}, yongche.baidu.{{{百度地图}}}, navimso.map.baidu.{{{百度地图}}}, map-push.cdn.bcebos.{{{百度地图}}}, lbsugc.cdn.bcebos.{{{百度地图}}}, portal-portm.meituan.{{{美团外卖}}}, h.meituan.{{{美团外卖}}}, wmapi.meituan.{{{美团外卖}}}, scapi.waimai.meituan.{{{美团外卖}}}, hcapi.waimai.meituan.{{{美团外卖}}}, i.waimai.meituan.{{{美团外卖}}}, sqt.meituan.{{{美团外卖}}}, mads.meituan.{{{美团外卖}}}, httpdns.meituan.{{{美团外卖}}}, httpdnsvip.meituan.{{{美团外卖}}}, httpdnsmultiapi.meituan.{{{美团外卖}}}, httpdnsmultiapivip.meituan.{{{美团外卖}}}, pan.{{{百度网盘}}}.com, api.{{{酷安}}}.com, dc?.bz.mg{{{芒果TV}}}.com, mobileso.bz.mg{{{芒果TV}}}.com, damang.api.mg{{{芒果TV}}}.com, hb-boom.api.mg{{{芒果TV}}}.com, mobile.api.mg{{{芒果TV}}}.com, mobile.api.hunan{{{芒果TV}}}.com, me.bz.mg{{{芒果TV}}}.com, mobile-thor.api.mg{{{芒果TV}}}.com, gslbali.{{{喜马拉雅}}}.com, search.{{{喜马拉雅}}}.com, searchwsa.{{{喜马拉雅}}}.com, mobile.{{{喜马拉雅}}}.com, mobilehera.{{{喜马拉雅}}}.com, mobwsa.{{{喜马拉雅}}}.com, m.{{{喜马拉雅}}}.com, mwsa.{{{喜马拉雅}}}.com, api.{{{下厨房}}}.com, aweme.snssdk.{{{香港抖音}}}, api5-normal-m.amemv.{{{香港抖音}}}, api.hellobike{{{哈啰出行}}}com, taxiapi.hellobike{{{哈啰出行}}}com, marketingapi.hellobike{{{哈啰出行}}}com, entertainment.hellobike{{{哈啰出行}}}com, api-htp.beizi{{{哈啰出行}}}biz, adservice.sigmob{{{哈啰出行}}}cn, tm.sigmob{{{哈啰出行}}}cn, mi.gdt.qq{{{哈啰出行}}}com, v2mi.gdt.qq{{{哈啰出行}}}com, resource.51downapp{{{哈啰出行}}}cn
+hostname = %APPEND% newclient.map.baidu.{{{百度地图}}}, yongche.baidu.{{{百度地图}}}, navimso.map.baidu.{{{百度地图}}}, map-push.cdn.bcebos.{{{百度地图}}}, lbsugc.cdn.bcebos.{{{百度地图}}}, pan.{{{百度网盘}}}.com, cn-acs.m.cainiao.{{{菜鸟}}}, e2e-mtop.cainiao.{{{菜鸟}}}, netflow-mtop.cainiao.{{{菜鸟}}}, netflow-reply-mtop.cainiao.{{{菜鸟}}}, home-bff-mtop.cainiao.{{{菜鸟}}}, nbpushcenter-mtop.cainiao.{{{菜鸟}}}, cnactivitycenter-mtop.cainiao.{{{菜鸟}}}, cn-lde-mtop.cainiao.{{{菜鸟}}}, acs-m.conso.cainiao.{{{菜鸟}}}, page.cainiao.{{{菜鸟}}}, dorangesource.alicdn.{{{菜鸟}}}, guide-acs.m.taobao.{{{菜鸟}}}, mobilegw.alipay.{{{菜鸟}}}, mobilegw-sibling.alipay.{{{菜鸟}}}, acs.m.taobao.{{{大麦}}}, guide-acs.m.taobao.{{{大麦}}}, *.gds.alibabadns.{{{大麦}}}, mapi.dianping.{{{大众点评}}}, httpdns.meituan.{{{大众点评}}}, httpdnsvip.meituan.{{{大众点评}}}, httpdnsmultiapi.meituan.{{{大众点评}}}, httpdnsmultiapivip.meituan.{{{大众点评}}}, app.{{{得物}}}.com, acs.m.{{{飞猪}}}.com, api.hellobike{{{哈啰出行}}}com, taxiapi.hellobike{{{哈啰出行}}}com, marketingapi.hellobike{{{哈啰出行}}}com, entertainment.hellobike{{{哈啰出行}}}com, api-htp.beizi{{{哈啰出行}}}biz, adservice.sigmob{{{哈啰出行}}}cn, tm.sigmob{{{哈啰出行}}}cn, mi.gdt.qq{{{哈啰出行}}}com, v2mi.gdt.qq{{{哈啰出行}}}com, resource.51downapp{{{哈啰出行}}}cn, superapp.{{{海底捞}}}.com, superapp-public.{{{海底捞}}}.com, umerp.{{{航旅纵横}}}.com, umerp.{{{航旅纵横}}}.com.cn, home.{{{航旅纵横}}}.com, bkclient.{{{航旅纵横}}}.com.cn, discardrp.{{{航旅纵横}}}.com, startup.{{{航旅纵横}}}.com, oss.{{{航旅纵横}}}.com, umehome.{{{航旅纵横}}}.com, sns.{{{航旅纵横}}}.com, appmsg.{{{航旅纵横}}}.com, acs-m.{{{盒马}}}.com, api.{{{酷安}}}.com, api.{{{麦当劳}}}.cn, api2.{{{麦当劳}}}.cn, api3.{{{麦当劳}}}.cn, dc?.bz.mg{{{芒果TV}}}.com, mobileso.bz.mg{{{芒果TV}}}.com, damang.api.mg{{{芒果TV}}}.com, hb-boom.api.mg{{{芒果TV}}}.com, mobile.api.mg{{{芒果TV}}}.com, mobile.api.hunan{{{芒果TV}}}.com, me.bz.mg{{{芒果TV}}}.com, mobile-thor.api.mg{{{芒果TV}}}.com, api.maoyan.{{{猫眼}}}, config.maoyan.{{{猫眼}}}, yanchu.maoyan.{{{猫眼}}}, ad.maoyan.{{{猫眼}}}, portal-portm.meituan.{{{猫眼}}}, mapi.dianping.{{{猫眼}}}, portal-portm.meituan.{{{美团外卖}}}, h.meituan.{{{美团外卖}}}, wmapi.meituan.{{{美团外卖}}}, scapi.waimai.meituan.{{{美团外卖}}}, hcapi.waimai.meituan.{{{美团外卖}}}, i.waimai.meituan.{{{美团外卖}}}, sqt.meituan.{{{美团外卖}}}, mads.meituan.{{{美团外卖}}}, httpdns.meituan.{{{美团外卖}}}, httpdnsvip.meituan.{{{美团外卖}}}, httpdnsmultiapi.meituan.{{{美团外卖}}}, httpdnsmultiapivip.meituan.{{{美团外卖}}}, capi.{{{瑞幸咖啡}}}.com, capisk.{{{瑞幸咖啡}}}.com, ecapi.{{{瑞幸咖啡}}}.com, api-sams.{{{山姆}}}.cn, api-hyper.{{{沃尔玛}}}.cn, digital.hilton.{{{希尔顿}}}.cn, sdk.iad-05.braze.{{{希尔顿}}}, gslbali.{{{喜马拉雅}}}.com, search.{{{喜马拉雅}}}.com, searchwsa.{{{喜马拉雅}}}.com, mobile.{{{喜马拉雅}}}.com, mobilehera.{{{喜马拉雅}}}.com, mobwsa.{{{喜马拉雅}}}.com, m.{{{喜马拉雅}}}.com, mwsa.{{{喜马拉雅}}}.com, api.{{{下厨房}}}.com, aweme.snssdk.{{{香港抖音}}}, api5-normal-m.amemv.{{{香港抖音}}}, bff.{{{星巴克}}}.com.cn, api2.{{{亚朵}}}.com, user-gateway.{{{亚朵}}}.com, yk-ssp.ad.youku.{{{优酷}}}, ups.youku.{{{优酷}}}, un-acs.youku.{{{优酷}}}, youku-acs.m.taobao.{{{优酷}}}, acs.youkuplay.{{{优酷}}}, acs.youku.{{{优酷}}}, acs.m.taobao.{{{优酷}}}, dorangesource.alicdn.{{{优酷}}}, activity.youku.{{{优酷}}}, m.client.{{{中国联通}}}.com, img.client.{{{中国联通}}}.com, activity.{{{中国联通}}}.com, client.app.coc.{{{中国移动}}}.cn, h.app.coc.{{{中国移动}}}.cn
 
 [Map Local]
-# > 飞猪去广告
+# > 百度网盘去广告 by 可莉
+^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/getconfig\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
+^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/getsyscfg\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
+^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/taskscore\/tasklist\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
+^https:\/\/pan\.{{{百度网盘}}}\.com\/act\/api\/activityentry\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
+^https:\/\/pan\.{{{百度网盘}}}\.com\/rest\/\d\.\d\/pcs\/adv\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
+^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/plugin\/get\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
+^https:\/\/pan\.{{{百度网盘}}}\.com\/recommend\/query\/list\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
+
+# > 得物去广告 by 杏九
+^https?:\/\/app\.{{{得物}}}\.com\/api\/v1\/app\/advertisement\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
+^https?:\/\/app\.{{{得物}}}\.com\/hacking-newbie\/v1\/common\/home\/new-activate\/adv\/layer data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
+^https?:\/\/app\.{{{得物}}}\.com\/api\/v1\/app\/userConfig-biz\/popUpWindowApi\/queryPopUpWindows data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
+^https?:\/\/app\.{{{得物}}}\.com\/hacking-growth-app\/v1\/common\/pop\/all-config data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
+^https?:\/\/app\.{{{得物}}}\.com\/hacking-activity\/v1\/landing-page\/adv-bar data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
+^https?:\/\/app\.{{{得物}}}\.com\/sns-act\/v1\/h5\/slidebar\/home data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
+
+# > 飞猪去广告 by 杏九
 mtop\.fliggy\.crm\.pageresources data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
 mtop\.fliggy\.crm\.popresource data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
 mtop\.fliggy\.crm\.screen\.predict data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
@@ -541,33 +579,19 @@ mtop\.trip\.traffic\.homepage\.gateway data-type=text data="{}" status-code=200 
 mtop\.trip\.ftaxi\.promotion\.cards\.suggest data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
 mtop\.trip\.hotel\.recommend data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{飞猪}}}' != 'NO'"
 
-# > 山姆去广告
-^https?:\/\/api-sams\.{{{山姆}}}\.cn\/api\/v\d+\/sams\/goods-sr-portal\/cartRecommend data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+# > 哈啰出行去广告 by TG@ZenMoFiShi
+^https?:\/\/api-htp\.beizi\.biz\/mb\/sdk0\/json(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+^https?:\/\/adservice\.sigmob\.cn\/(?:hb\/v2\/ad|ad\/v4)(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+^https?:\/\/tm\.sigmob\.cn\/(?:waterfall\/v1|strategy\/v6)(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+^https?:\/\/(?:mi|v2mi)\.gdt\.qq\.com\/(?:gdt_mview\.fcg|server_bidding2)(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
 
-# > 航旅纵横去广告
+# > 航旅纵横去广告 by 杏九
 ^https?:\/\/oss\.{{{航旅纵横}}}\.com\/fs\/advert\/polite data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{航旅纵横}}}' != 'NO'"
 
-# > 得物去广告
-^https?:\/\/app\.{{{得物}}}\.com\/api\/v1\/app\/advertisement\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
-^https?:\/\/app\.{{{得物}}}\.com\/hacking-newbie\/v1\/common\/home\/new-activate\/adv\/layer data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
-^https?:\/\/app\.{{{得物}}}\.com\/api\/v1\/app\/userConfig-biz\/popUpWindowApi\/queryPopUpWindows data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
-^https?:\/\/app\.{{{得物}}}\.com\/hacking-growth-app\/v1\/common\/pop\/all-config data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
-^https?:\/\/app\.{{{得物}}}\.com\/hacking-activity\/v1\/landing-page\/adv-bar data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
-^https?:\/\/app\.{{{得物}}}\.com\/sns-act\/v1\/h5\/slidebar\/home data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{得物}}}' != 'NO'"
-
-# > 百度网盘去广告
-^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/getconfig\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
-^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/getsyscfg\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
-^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/taskscore\/tasklist\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
-^https:\/\/pan\.{{{百度网盘}}}\.com\/act\/api\/activityentry\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
-^https:\/\/pan\.{{{百度网盘}}}\.com\/rest\/\d\.\d\/pcs\/adv\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
-^https:\/\/pan\.{{{百度网盘}}}\.com\/api\/plugin\/get\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
-^https:\/\/pan\.{{{百度网盘}}}\.com\/recommend\/query\/list\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
-
-# > 酷安去广告
+# > 酷安去广告 by RuCu6、可莉
 ^https:\/\/api\.{{{酷安}}}\.com\/v6\/search\?.*type=hotSearch data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{酷安}}}' != 'NO'"
 
-# > 芒果TV去广告
+# > 芒果TV去广告 by 可莉、RuCu6
 ^https:\/\/dc\.bz\.mg{{{芒果TV}}}\.com\/dynamic\/v\d\/skin\/config\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 ^https:\/\/dc\.bz\.mg{{{芒果TV}}}\.com\/dynamic\/v\d\/channel\/ads\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 ^http:\/\/mobileso\.bz\.mg{{{芒果TV}}}\.com\/spotlight\/search\/v\d\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
@@ -576,7 +600,10 @@ mtop\.trip\.hotel\.recommend data-type=text data="{}" status-code=200 header="Co
 ^https:\/\/mobile\.api\.mg{{{芒果TV}}}\.com\/v\d\/mobile\/checkUpdate\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 ^https?:\/\/mobileso\.bz\.mg{{{芒果TV}}}\.com\/mobile\/recommend\/v\d\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 
-# > 喜马拉雅去广告
+# > 山姆去广告 by 杏九
+^https?:\/\/api-sams\.{{{山姆}}}\.cn\/api\/v\d+\/sams\/goods-sr-portal\/cartRecommend data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{山姆}}}' != 'NO'"
+
+# > 喜马拉雅去广告 by 可莉
 ^https:\/\/(search|searchwsa)\.{{{喜马拉雅}}}\.com\/hub\/(guideWord|hotWord)V\d\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 ^https:\/\/(mobile|mobilehera|mobwsa)\.{{{喜马拉雅}}}\.com\/discovery-feed\/v\d\/scene\/listen\/refresh\? data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 ^https:\/\/(m|mwsa)\.{{{喜马拉雅}}}\.com\/x-web-activity\/signIn\/getHomePageSignInInfo\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
@@ -593,23 +620,28 @@ mtop\.trip\.hotel\.recommend data-type=text data="{}" status-code=200 header="Co
 ^https:\/\/(mobile|mobilehera|mobwsa)\.{{{喜马拉雅}}}\.com\/mobile-user\/v\d\/purchased\/recommend\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 ^https:\/\/(m|mwsa)\.{{{喜马拉雅}}}\.com\/community\/square\/v\d\/stream\? data-type=text data="{"data":{"cards":[{"content":{},"type":"RECOMMENDS"}]},"ret":0}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 
-# > 下厨房去广告
+# > 下厨房去广告 by 可莉
 ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/ad\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/account\/feeds_v7\.json data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/homepage1810\/init_page\.json data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/mark_mission\/get_sticker_info\.json data-type=text data="{}" status-code=200 header="Content-Type:application/json" //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 
-# > 哈啰出行去广告
-^https?:\/\/api-htp\.beizi\.biz\/mb\/sdk0\/json(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
-^https?:\/\/adservice\.sigmob\.cn\/(?:hb\/v2\/ad|ad\/v4)(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
-^https?:\/\/tm\.sigmob\.cn\/(?:waterfall\/v1|strategy\/v6)(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
-^https?:\/\/(?:mi|v2mi)\.gdt\.qq\.com\/(?:gdt_mview\.fcg|server_bidding2)(?:\?|$) data-type=text data="" status-code=200 //!REQUIREMENT "'{{{哈啰出行}}}' != 'NO'"
+# > 中国联通去广告 by Tag36
+^https://img\.client\.{{{中国联通}}}\.com/unicompure/tab_sign_unsel\.png(\?.*)?$ data-type=base64 data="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" status-code=200 header="Content-Type:image/png" //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+^https://img\.client\.{{{中国联通}}}\.com/unicompure/tab_sign_sel\.png(\?.*)?$ data-type=base64 data="iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAKIElEQVR42u2db4wcdRnHP89vZnevu9fb29v2SotgDWKMJphoCmgVqIgn1Ai+oCYa1MS0/ImkKDG+xZBIfKEWY4hpCfGFGlCM1hdKUWwbaDA0WozFglCxRcuf3u527653tzszv8cXM3t3LVeydze3u7c7T7J3vb3p7TPf7/N/fvMbSCSRRBJJpFdF2vGhCib6bAVEIOhlPVp90tLMe72iR1tO+iRDV5YY+k2Joadep/CFOdbYU3q03N0V5BTFTSWGpiYpapWi1ijqKYp3Rcc4vaJHy3OAgiMQ/I+h3xeQGytoDTAZcGpQGkMuez+liUgp7XY9GmJa6wQAmvbCf7uAG4ARSOXwUq044Q7So+UEND7r2fRs5dFwQauI9pgeLScgMj/xO6Ec7hQ9Wk6AoB1R6nWKHt1Zcq0gSQjoZgIUpPFizvcLhYS5xy3Xa7F6rAgCFGQ/uFEjIwI65+UJqCLzzlvOkvKi4+x5/y/u16L0UHA0PLdYMXNjbO1NNMzyZ9/PD54BxkAKBE4FJwCy89R5MohfPEHezQPVZfTKhehRAd0IQHV87qAuMjAVsG3vhH8JzrZIuTcYXpfBv8lHPwHmgz56uc4hKWxwdJUgfXougQqMCdjZ45YvLDarB6ChherrAi+mkKcnkScupvTi3K66bQQ0FHiF3HCB9F2K3JFF1ingAfV5cLTMbzYurZVm9VAghZCKfjeB1kB/MQU/uJTK0Sgk6WKNZtEE7Ad3C/gnKYxkkUdyyIZxlDoEJpqvXyheyvyjYG0xBwvRQxsvA+4AwjRaD+Dbw5R3LYUEWYrlv0Zhex6zuwbUUF/C97t7ph4m5EDAWYOREnbPeso7FkuCLBX8STQIwrjaUz2FhmD7Q0iqjO65mPIOu4icYBYD/gmGbmiA74fVT881dJGnp0qoN4zZfpLCfQLBQq8lyALAl/tAvsnqwiSpF1wYrodW0NPdtIZ5IehDnClkywZGDy6kOloIeOY7YCdw7y4g62phHOz5UYaABCAuiCW4b07Sjs8DGrXzKS5aK9SPOTDkXaCK6GFPsDnEjMP1l1D6c7Ne0KwFR3GtflMeKdbDNj0B/7zWIg0Y7FeWIwlr+EW36BKajm4fbE6HsFx9FNI0OaZolgCr4ApcUY/mPgnebw/ndVAXeVeWwfXRAM8smYBG/H+NgQGQ93jnXEJN5LxkrBkkm8V5b7M5tmlLji5WJ6GnyYS8LI1YIvFL/ENIERDpTk9RFVQ7mQBB1AP1urBKVcBBSXcmAWqMGjsh6VtuHc1948437GjJFdfpCk/QwIoMrA68g8+sPnv/A5eqZBSNZ1lLfB4gguDhXH7ZdOaaj5aBVBclbQF8QTl7v43qQu0sD2joqdNTBnCZmHBJpbqCAOv7YnI5bLUa+6rpmAlQpC9jAZ/+ftMtHmAyGQF8MzAQdCwBYq0oOaZ//vha79Bzq/E80a5JxIq4rmr5jKukiSv+x+sBqigpOPVaJjh1PNONzbLiABniLEVjD0EqadRktOt65nAhu2BtrH82/kZMFQJNZkXJKCIhIJGEgM4Xt6fP3nHCrhaFwBL3oC0h4B2rGoMG1XAxJQ6GARDTchJ6j4BoDZ8G4/R9aiupzVcRHP8PU48+Br4Hkga1CQHLF3YM6pcYfGg32Tu/NvN29o6vUt76eXRsMlzl0yJP6K0knHKx/mlyt98Tgh8E4PtQr5PefBX9996L1XEwrYOldwhwXaz3Fv3bd5L/yfdD4I0B1w2TcRCQ+fS1SDjrSQiIHXw/An/3rtDyZyogwgrIcfD/+TKKN/t+QsAygW/MHPADSKew5TOMf/d7iPQlHtAy8H0fHAfv8POMXn0N/isvI6wi7oFbZ1dBDTDitrpmwHddvMPPUxrZiq2UECcPgd8jo4gGGOqFdbfjtBH8alvAbx8BYlA7gWoNU1gDxmCDSjzl32LAN7m2gN8eAoxB9SypD3+E4r7fsfZfz7HmyEGy276E2vGwLGw1+NZvWyBobQ4QAa3jDF9E8Ym9mLXFkJM1RQqP/RQtV5n6028xqYvAq3c9+K33AMfB6jjZ224Lwa/VoytoAQQBg48+QmbTtVjvTXBTXQ9+m3KAIoMD0ep5CUGKmiJTLDC0by+Zzddj/dPNhaMVDH7rCbAWIcvUo78GIuAb5acxYC2mkGfNgX30b/861n/rnUlY4eC3hwCTw3vhMNXbd86Afj4JOEJ+94P0b995YRK6APz2hCAbIE6BiT0/orrjntn6v9F9NkrRICC/e9f8JHQJ+O3rhIMA4w4zsedBQMk/9ENwI+tvAGnMDAkAE3sexKTWhVx5b3YF+O3thH0/IuHHjF43gq1UZ0NQo2SdQ0L/9p1Y782uAr/9syDfx7hrqR16ivLIzQzt24sp5N/uCdaS370LyQ9gK2dC8Oces0LBhyYWcDbukjxBvpDCOe5CwQvvFY5vaO6msP4omU0ffzsJcwd15w/uOgz8xt3yU/DJ9ZT2N3O3fGeMo30P466hdvgZyiM3z4ajIJgFWiS8cGLt7M8r2PI7i4B5SRibuVQ420mbcwd2Kxz8ziLgHBIOUbp+BO/I0ZAE35+3klrp4C+GAGkJCc4Q3pG/hSQcfj7sATzvXMuPrmR1KPgSOwF2dtPTFvQJPuIMYitVSiNbQxJSqdllJK5L8OpJSiOf7TjwNdwC34+NgMamExupVhV9KR2Sa1tCgslhK2cofeZz1P7wxzAcuS7+0RepbPsytjKKOJ0BvoZ7jJppdBymj83abTx9gBHwT8GRFGymVTff2ZAELVcp3XQL6Ss/huSy1J/+C+qPIWagbVey5uMgjcgU9vhLTFSa3YDWbZ5gEJwnLXo3rbwBzAYg4dap9eeeBixCP2L6w991jtg+MJPIgS3ga4itv+QQ1PjjCuLR99QY9qVV4aasrVu7oRput+2sRpzBcBVzC5eONKOhAXMWrQk83Gz4aZqAyJXMpfx3yiIP5BDTUgJm8oINE7F21h2AFoICYqbRxzZQPhZ1wLZJbJuOQQLIy5DKUTi4GnPVGBqYFj5zqxNFo73igKrF2TTM6VcjYGPdsmzmmVrvg5qP/WIdraxCHNsLz198h9LcgK5CzFnYsY7Tx6PByfJs2BRt627eTfXfk8gIaCUXkuD3oOUHDpBDnAp2x0bKj+8P99ULFojpoj7cEQhOUtyUQ/dmkPVn0MYTJwxdvKdclPtsNryLw59A77qEyp5oU8MFG6IsQRFHIDhGccMa9OE0cqMAEygaWoF2CxGNzWkUnCwiGWAKfaGG3n4xlUOLBX/Js51oYYkFGGXoBkG+FaBbcogrdE9cciKgplAs/ENh1wHKP9sG9aU+RUNicEmZm6RHGfqAA1da9EM+ckUQesRK9QRNhZtEnAD5exqefZLyXxuPbJlrgJ0QGx3tkf1E4zxXWQblzAEw1y2gG1wZaQD5Feit0eOtSCSRRBJJJJFEEkkkkUQSWaT8H/z6rIofT9R9AAAAAElFTkSuQmCC" status-code=200 header="Content-Type:image/png" //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+^https://img\.client\.{{{中国联通}}}\.com/unicompure/tab_kefu_unsel\.png(\?.*)?$ data-type=base64 data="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" status-code=200 header="Content-Type:image/png" //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+^https://img\.client\.{{{中国联通}}}\.com/unicompure/tab_kefu_sel\.png(\?.*)?$ data-type=base64 data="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" status-code=200 header="Content-Type:image/png" //!REQUIREMENT "'{{{中国联通}}}' != 'NO'"
+
+# > 中国移动去广告 by Tag36
+^https://h\.app\.coc\.{{{中国移动}}}\.cn/cmccpure/icon\.png data-type=base64 data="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" status-code=200 header="Content-Type:image/png" //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
+^https://h\.app\.coc\.{{{中国移动}}}\.cn/cmccpure/comm_sel\.png data-type=base64 data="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" status-code=200 header="Content-Type:image/png" //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
+^https://h\.app\.coc\.{{{中国移动}}}\.cn/cmccpure/comm_unsel\.png data-type=base64 data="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" status-code=200 header="Content-Type:image/png" //!REQUIREMENT "'{{{中国移动}}}' != 'NO'"
 
 [Body Rewrite]
-# > 百度网盘去广告
+# > 百度网盘去广告 by 可莉
 http-response-jq ^https:\/\/pan\.{{{百度网盘}}}\.com\/feed\/kingkongdistrict\? '.data.data |= map(select(.type != "novel" and .type != "shortplay" and .type != "print" and .type != "job_hunt"))' //!REQUIREMENT "'{{{百度网盘}}}' != 'NO'"
 
-# > 酷安去广告
+# > 酷安去广告 by RuCu6、可莉
 http-response-jq ^https:\/\/api\.{{{酷安}}}\.com\/v6\/feed\/detail\? '.data.hotReplyRows |= if . then map(select(.id?)) else . end | .data.topReplyRows |= if . then map(select(.id?)) else . end | reduce ("detailSponsorCard", "include_goods", "include_goods_ids") as $key (.; .data[$key]=[])' //!REQUIREMENT "'{{{酷安}}}' != 'NO'"
 http-response-jq ^https:\/\/api\.{{{酷安}}}\.com\/v6\/feed\/replyList 'if .data? and ((.data | type) == "array") and (.data | length > 0) then .data |= map(select(.id?)) else . end' //!REQUIREMENT "'{{{酷安}}}' != 'NO'"
 http-response-jq ^https:\/\/api\.{{{酷安}}}\.com\/v6\/main\/dataList '.data |= (if (type=="array" and length>0) then map(select((.entityTemplate!="sponsorCard") and (.title!="精选配件"))) else . end)' //!REQUIREMENT "'{{{酷安}}}' != 'NO'"
@@ -617,7 +649,7 @@ http-response-jq ^https:\/\/api\.{{{酷安}}}\.com\/v6\/page\/dataList 'if (.dat
 http-response-jq ^https:\/\/api\.{{{酷安}}}\.com\/v6\/main\/indexV8 '.data |= (if length > 0 then map(select((.entityTemplate != "sponsorCard") and ([8639,29349,33006,32557] | index(.entityId) | not) and ((.title// "" | test("值得买|红包")) | not))) else . end)' //!REQUIREMENT "'{{{酷安}}}' != 'NO'"
 http-response-jq ^https:\/\/api\.{{{酷安}}}\.com\/v6\/main\/init '.data |= map(select(.entityId? | [944,945,6390] | index(.) | not) | if .entityId == 20131 then .entities |= map(select(.title != "酷品")) else . end)' //!REQUIREMENT "'{{{酷安}}}' != 'NO'"
 
-# > 芒果TV去广告
+# > 芒果TV去广告 by 可莉、RuCu6
 http-response-jq ^https?:\/\/mobile\.api\.(mg{{{芒果TV}}}|hunan{{{芒果TV}}})\.com\/mobile\/config\? 'if (getpath(["data"]) | has("dc_adConfig")) then (setpath(["data","dc_adConfig"]; 0)) else . end' //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 http-response-jq ^https?:\/\/mobile\.api\.(mg{{{芒果TV}}}|hunan{{{芒果TV}}})\.com\/mobile\/config\? 'if (getpath(["data"]) | has("XmsellSwitch")) then (setpath(["data","XmsellSwitch"]; 0)) else . end' //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 http-response-jq ^https?:\/\/mobile\.api\.(mg{{{芒果TV}}}|hunan{{{芒果TV}}})\.com\/mobile\/config\? 'if (getpath(["data"]) | has("screenshot_share_switch")) then (setpath(["data","screenshot_share_switch"]; 0)) else . end' //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
@@ -642,7 +674,7 @@ http-response-jq ^https:\/\/mobile-thor\.api\.mg{{{芒果TV}}}\.com\/v\d+\/vod\/
 http-response-jq ^https:\/\/mobile-thor\.api\.mg{{{芒果TV}}}\.com\/v\d+\/vod\/info\? '.data.tabs |= map(select(.name == "视频" or .name == "讨论")) | .data.template.modules |= map(if .clipInfo.ext?.ipPublishEntrance then .clipInfo |= del(.ext) else . end) | .data.template.modules |= map(select(.dataType == 101 or .dataType == 201)) | .data.template.modules |= map(.media.list |= (if type == "array" then map(select(.type != 0)) else . end))' //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 http-response-jq ^https:\/\/comment\.mg{{{芒果TV}}}\.com\/v\d\/comment\/getCommentList\? '.data.list |= map(select(.type == 0))' //!REQUIREMENT "'{{{芒果TV}}}' != 'NO'"
 
-# > 喜马拉雅去广告
+# > 喜马拉雅去广告 by 可莉
 http-response-jq ^https:\/\/(mobile|mobilehera|mobwsa)\.{{{喜马拉雅}}}\.com\/discovery-feed\/v\d\/mix\/ '.heData |= map(select(.item.list[].bizType != "SceneListenCard"))' //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 http-response-jq ^https:\/\/(mobile|mobilehera|mobwsa)\.{{{喜马拉雅}}}\.com\/discovery-category\/customCategories\/ '.categoryList |= map(.itemList |= map(select(.title | test("直播|123狂欢节|SVIP"; "i") | not))) | .customCategoryList |= map(select(.title | test("直播|123狂欢节|SVIP"; "i") | not))' //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 http-response-jq ^https:\/\/(mobile|mobilehera|mobwsa)\.{{{喜马拉雅}}}\.com\/football-portal\/diff2\/batch\? 'delpaths([["json","ad"]])' //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
@@ -653,7 +685,7 @@ http-response-jq ^https:\/\/mobwsa\.{{{喜马拉雅}}}\.com\/mobile-playpage\/pl
 http-response-jq ^https:\/\/(mobile|mobilehera|mobwsa)\.{{{喜马拉雅}}}\.com\/mobile-user\/v\d\/homePage\/ 'delpaths([["data","freeListenV2"]])' //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 http-response-jq ^https:\/\/(mobile|mobilehera|mobwsa)\.{{{喜马拉雅}}}\.com\/mobile-user\/v\d\/homePage\/ '.data.serviceModule.entrances |= map(select(.name == "全部服务"))' //!REQUIREMENT "'{{{喜马拉雅}}}' != 'NO'"
 
-# > 下厨房去广告
+# > 下厨房去广告 by 可莉
 http-response-jq ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/homepage\/paged_waterfall_recommendations\.json$ 'del(.multiplex_cells[] | select(.recommendation_cell.impression_sensor_events[]?.properties.target_type? == "ad"))' //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 http-response-jq ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/config\/get\.json$ 'delpaths([["content","recipe_ad"]])' //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 http-response-jq ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/config\/get\.json$ 'delpaths([["content","splash_ad_req_time"]])' //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
@@ -665,7 +697,7 @@ http-response-jq ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/config\/get\.json$ 'd
 http-response-jq ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/config\/get\.json$ 'delpaths([["content","ad_sdk_text_removal_keywords"]])' //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 http-response-jq ^https:\/\/api\.{{{下厨房}}}\.com\/v2\/homepage\/ranking_list\/paged_homepage_ranking_list_section_v2\.json$ '.cells |= map(del(.side_slip_activity_cell, .dish_square_cell))' //!REQUIREMENT "'{{{下厨房}}}' != 'NO'"
 
-# > 香港抖音去广告
+# > 香港抖音去广告 by 可莉
 http-response-jq ^https:\/\/((aweme\.snssdk\.{{{香港抖音}}}|api5-normal-m\.amemv\.{{{香港抖音}}})|api5-normal-m\.amemv\.{{{香港抖音}}})\/aweme\/homepage\/sidebar_data\/\? 'delpaths([["data_map","recently_apps"]])' //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 http-response-jq ^https:\/\/((aweme\.snssdk\.{{{香港抖音}}}|api5-normal-m\.amemv\.{{{香港抖音}}})|api5-normal-m\.amemv\.{{{香港抖音}}})\/aweme\/homepage\/sidebar_data\/\? 'delpaths([["data_map","recently_users"]])' //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"
 http-response-jq ^https:\/\/(aweme\.snssdk\.{{{香港抖音}}}|api5-normal-m\.amemv\.{{{香港抖音}}})\/aweme\/homepage\/render\/\? 'delpaths([["data","tab_config"]])' //!REQUIREMENT "'{{{香港抖音}}}' != 'NO'"

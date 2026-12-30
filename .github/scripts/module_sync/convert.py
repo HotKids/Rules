@@ -2,7 +2,7 @@
 
 Format mapping reference: Script-Hub-Org/Script-Hub (Rewrite-Parser.js).
 Native fields: https://stash.wiki/http-engine/rewrite and /script/rewrite-requests.
-This converter preserves source order and reports unsupported directives in the output.
+Optional app blocks use pinyin order. Other modules retain their source order.
 """
 import re
 from pathlib import PurePosixPath
@@ -201,25 +201,45 @@ def shorten_raw_urls(text: str) -> str:
     )
 
 
+def _app_heading(display, author):
+    """Keep per-source credits readable when upstream names include profile links."""
+    names = re.sub(r"🅥?\[https?://[^]]+\]", "", author)
+    credit = "、".join(name.strip() for name in re.split(r"[,，、]", names) if name.strip())
+    return f"# > {display}去广告" + (f" by {credit}" if credit else "")
+
+
 def merge_modules(sources):
     """sources = [(url, text, overrides)]; first source owns descriptive metadata."""
     metadata, sections, urls = {}, {}, []
     arguments = {}
     app_descriptions = []
-    sources = list(sources)
-    optional = any("app" in overrides for _, _, overrides in sources)
-    for index, (url, text, overrides) in enumerate(sources):
+    modules = []
+    for url, text, overrides in sources:
         url = shorten_raw_urls(url)
         meta, parsed = parse_module(shorten_raw_urls(text))
         meta.update({k: v for k, v in overrides.items() if k not in {"app", "switch-query", "request-body-path"}})
-        if index == 0:
+        if not modules:
             metadata = meta.copy()
+        if url not in urls:
+            urls.append(url)
+        for section in parsed:
+            sections.setdefault(section, [])
+        modules.append((meta, parsed, overrides))
+
+    # Preserve the first source's metadata and section order, sorting only whole apps.
+    optional = any("app" in overrides for _, _, overrides in modules)
+    if optional:
+        from pypinyin import lazy_pinyin
+
+        modules.sort(key=lambda item: lazy_pinyin(item[2].get("app", "").partition(":")[0].casefold()))
+    for meta, parsed, overrides in modules:
         defaults = _arguments(meta.get("arguments", ""))
         if optional:
             display, defaults, desc = _optional_app(
                 meta, parsed, overrides.get("app", ""), defaults,
                 switch_query=overrides.get("switch-query") in {"true", "object"},
             )
+            heading = _app_heading(display, meta.get("author", ""))
             if arguments.keys() & defaults.keys():
                 raise ValueError(f"Duplicate optional module argument for {display}")
             if desc:
@@ -228,20 +248,19 @@ def merge_modules(sources):
         # unique defaults so their placeholders work; duplicate keys use the first.
         for key, value in defaults.items():
             arguments.setdefault(key, value)
-        if url not in urls:
-            urls.append(url)
         for section, lines in parsed.items():
-            target = sections.setdefault(section, [])
+            target = sections[section]
             if optional and section and section != "MITM" and any(line.strip() for line in lines):
                 if target:
                     target.append("")
-                target.append(f"# > {display}去广告")
+                target.append(heading)
             for line in lines:
                 if line.strip() and line not in target:
                     target.append(line)
     if arguments:
         metadata["arguments"] = ",".join(f"{k}:{v}" for k, v in arguments.items())
     if optional:
+        metadata.pop("author", None)
         metadata["arguments-desc"] = r"\n\n".join([APP_SWITCH_DESC, *app_descriptions])
         if "" in sections:
             sections = {"": sections.pop(""), **sections}
