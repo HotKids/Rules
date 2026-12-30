@@ -65,6 +65,9 @@ https://raw.githubusercontent.com/xingjiu29/Haidilao/main/Haidilao.plugin,BlockA
 https://raw.githubusercontent.com/xingjiu29/Cainiao/main/Cainiao.sgmodule,BlockAds.sgmodule #!app=菜鸟:com
 https://raw.githubusercontent.com/xingjiu29/BaiduMap/main/BaiduMap.sgmodule,BlockAds.sgmodule #!app=百度地图:com
 https://raw.githubusercontent.com/xingjiu29/Meituan-Waimai/main/Meituan%20Waimai.sgmodule,BlockAds.sgmodule #!app=美团外卖:com
+https://raw.githubusercontent.com/xingjiu29/Zhihu/main/Zhihu.sgmodule,BlockAds.sgmodule #!app=知乎:zhihu
+https://raw.githubusercontent.com/xingjiu29/Taobao/main/Taobao.sgmodule,BlockAds.sgmodule #!app=淘宝:.
+https://raw.githubusercontent.com/xingjiu29/Tmall/main/Tmall.plugin,BlockAds.sgmodule #!app=天猫:. #!switch-query=true
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/百度网盘去广告.sgmodule,BlockAds.sgmodule #!app=百度网盘:baidu
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/酷安去广告.sgmodule,BlockAds.sgmodule #!app=酷安:coolapk
 https://raw.githubusercontent.com/QingRex/LoonKissSurge/main/Surge/芒果TV去广告.sgmodule,BlockAds.sgmodule #!app=芒果TV:tv

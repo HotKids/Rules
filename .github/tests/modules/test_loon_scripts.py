@@ -281,6 +281,15 @@ process.stdout.write(JSON.stringify({results, calls: context.calls, logs}));
                                                 self.root, lambda urls: self.fail('unexpected download'))
         self.assertEqual(native_only.scripts, {})
 
+    def test_global_response_field_is_not_a_global_object_reference(self):
+        source = ('const data = {items: [], global: {hasMore: true}}; '
+                  'if (data?.global) data.global.hasMore = false; $done({body: JSON.stringify(data)});')
+        self.assertFalse(loon._script_features(source, 'fixture'))
+        for expression in ('global', 'global.value', 'data[global]', '{global}', 'ok ? global : data',
+                           'data.constructor', 'globalThis', 'data.global.$unknown'):
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                loon._script_features('const value = ' + expression + ';', 'fixture')
+
     def test_unknown_apis_dynamic_globals_and_invalid_sources_fail_before_writes(self):
         for source in ['$loon.sendMessage("x");$done({});', '$task.fetch({});$done({});',
                        'globalThis.$done({status:404});', 'eval("$done({})");',

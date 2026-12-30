@@ -82,6 +82,11 @@ def _script_features(source, identifier):
         if kind != "identifier":
             continue
         previous = tokens[index - 1][1] if index else None
+        # A response field such as data.global or {global: {...}} does not
+        # reference the JavaScript global object. Bare identifiers still do.
+        if value == "global" and (previous in {".", "?."} or (
+                previous in {"{", ","} and index + 1 < len(tokens) and tokens[index + 1][1] == ":")):
+            continue
         if value in _DYNAMIC_GLOBALS:
             raise ValueError(f"Unsupported dynamic Loon script access: {identifier}")
         if value.startswith("$") and len(value) > 1:
