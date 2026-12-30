@@ -28,6 +28,16 @@ benefit, compatibility cost and test plan for each recommendation. Flag
 unreachable sources and untested platforms explicitly. Include the review date
 in the commit or PR description when available so the next review can find it.
 
+## Review new Xingjiu modules
+
+For Xingjiu (xingjiu29) discovery requests, compare the [current catalog](https://github.com/xingjiu29/XinG9/blob/main/data/plugins.json)
+with the [2026-12-30 baseline of 35 apps](https://github.com/xingjiu29/XinG9/blob/89fbf18816dbd453a63141a6e36c3c56d8473a50/data/plugins.json).
+Cross-check the upstream repositories in case the catalog lags. Count each app
+once across Surge, Loon and QX. Report only newly discovered apps unless the
+owner requests a full review. Previously reviewed apps remain reviewed even
+when omitted from BlockAds. After reporting new apps, update the baseline to
+include them and keep any entries still missing from the catalog.
+
 ## Keep validation cores current
 
 - Compare official stable versions with [toolchain.json](.github/scripts/toolchain.json).
