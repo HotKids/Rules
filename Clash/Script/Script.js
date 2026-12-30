@@ -51,15 +51,33 @@ function main(config) {
   // 部分机场用私有 DNS 解析节点域名，或把节点域名解析写进订阅的 hosts /
   // proxy-server-nameserver；下方 dns/hosts 会被整块覆盖，先把这些私有条目
   // 采集出来（滤掉常见公共 DNS），覆盖后再合并回去，避免此类机场断连。
-  const commonDnsRe = /(223\.5\.5\.5|223\.6\.6\.6|119\.29\.29\.29|1\.12\.12\.12|120\.53\.53\.53|114\.114\.114\.114|180\.76\.76\.76|1\.1\.1\.1|1\.0\.0\.1|8\.8\.8\.8|8\.8\.4\.4|94\.140\.14\.14|94\.140\.15\.15|127\.0\.0\.1|alidns|doh\.pub|dot\.pub|dnspod|dns\.baidu|dns\.google|cloudflare|adguard|system)/i;
+  const commonDnsIps = new Set([
+    '223.5.5.5', '223.6.6.6', '119.29.29.29', '1.12.12.12', '120.53.53.53',
+    '114.114.114.114', '180.76.76.76', '1.1.1.1', '1.0.0.1', '8.8.8.8',
+    '8.8.4.4', '94.140.14.14', '94.140.15.15', '127.0.0.1',
+  ]);
+  const commonDnsDomains = [
+    'alidns.com', 'doh.pub', 'dot.pub', 'dnspod.cn', 'dnspod.com', 'dns.baidu.com',
+    'dns.google', 'dns.google.com', 'cloudflare-dns.com', 'dns.cloudflare.com',
+    'adguard-dns.com', 'dns.adguard.com', 'dns-family.adguard.com', 'dns-unfiltered.adguard.com',
+  ];
+  // 仅识别解析器主机，避免路径、策略名或私有域名中的同名片段误命中。
+  const isPrivateDns = (value) => {
+    const server = String(value).trim().toLowerCase();
+    if (/^system(?:$|:\/\/|[?#])/.test(server)) return false;
+    const host = server.replace(/^[a-z][\w+.-]*:\/\//, '').split(/[/?#]/, 1)[0]
+      .replace(/:\d+$/, '').replace(/\.$/, '');
+    return !commonDnsIps.has(host) && !commonDnsDomains.some((d) => host === d || host.endsWith('.' + d));
+  };
   const origDns = config.dns || {};
-  const privateProxyNs = (origDns['proxy-server-nameserver'] || []).filter((d) => !commonDnsRe.test(String(d)));
-  const privateNsPolicy = {};
+  const privateProxyNs = (origDns['proxy-server-nameserver'] || []).filter(isPrivateDns);
+  // 优先保留节点专用策略，通用策略只补缺失项。混合列表按原顺序保留私有解析器。
+  const privateNsPolicy = Object.create(null);
   for (const policy of [origDns['proxy-server-nameserver-policy'] || {}, origDns['nameserver-policy'] || {}]) {
     for (const [rule, dns] of Object.entries(policy)) {
-      const list = Array.isArray(dns) ? dns : [dns];
-      if (list.some((d) => commonDnsRe.test(String(d)))) continue;
-      privateNsPolicy[rule] = dns;
+      if (rule in privateNsPolicy) continue;
+      const list = (Array.isArray(dns) ? dns : [dns]).filter(isPrivateDns);
+      if (list.length) privateNsPolicy[rule] = Array.isArray(dns) ? list : list[0];
     }
   }
   const proxyServerDomains = new Set(inputProxies.map((p) => String(p.server || '').toLowerCase()).filter(Boolean));

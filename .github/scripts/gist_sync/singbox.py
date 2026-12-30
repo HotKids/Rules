@@ -136,7 +136,8 @@ def render(base_text, stash_text):
     pools = {}
     for name, group in groups.items():
         if group.get('include-all') and group.get('filter'):
-            pattern = re.compile(group['filter'])
+            # Use the same word boundaries as Mihomo and JS for names like 香港HK01.
+            pattern = re.compile(group['filter'], re.ASCII)
             pools[name] = [tag for tag in tags if pattern.search(tag)]
     if not regions.issubset(pools):
         raise ProfileError('Missing region filter')

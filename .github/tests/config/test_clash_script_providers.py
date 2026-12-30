@@ -22,6 +22,38 @@ try {
 
 
 class PrivateScriptProviderTests(unittest.TestCase):
+    def test_node_dns_prioritizes_dedicated_rules_and_filters_resolvers_individually(self):
+        nodes = [{'name': 'HK test', 'type': 'socks5', 'server': 'node.example.invalid', 'port': 1080}]
+        private = ['https://resolver.system.example.invalid/dns-query',
+                   'tls://dns.google.example.invalid:853',
+                   'https://internal.example.invalid/1.1.1.1#cloudflare']
+        common = ['system', 'system://', '223.5.5.5:53', 'tcp://1.1.1.1:53',
+                  'tls://DNS.GOOGLE.:853', 'https://security.cloudflare-dns.com/dns-query',
+                  'https://dns.alidns.com/dns-query#DIRECT', 'https://doh.pub/dns-query']
+        source = {
+            'proxy-server-nameserver': [private[0], *common, *private[1:]],
+            'proxy-server-nameserver-policy': {
+                'node.example.invalid': 'https://node-dns.example.invalid/dns-query',
+                'mixed.example.invalid': [common[0], private[0], common[2], private[1]],
+                'public.example.invalid': common,
+            },
+            'nameserver-policy': {
+                'node.example.invalid': 'https://general.example.invalid/dns-query',
+                'fallback.example.invalid': [private[2], common[3]],
+            },
+        }
+        for name in ('Script.js', *SCRIPTS):
+            with self.subTest(script=name):
+                base = run_script(name, {'proxies': nodes})['result']['dns']
+                dns = run_script(name, {'proxies': nodes, 'dns': source})['result']['dns']
+                self.assertEqual(dns['proxy-server-nameserver-policy'], {
+                    'node.example.invalid': 'https://node-dns.example.invalid/dns-query',
+                    'mixed.example.invalid': private[:2],
+                    'fallback.example.invalid': private[2:],
+                })
+                self.assertEqual(dns['proxy-server-nameserver'], base['proxy-server-nameserver'] + private)
+                self.assertEqual(dns['nameserver-policy'], base['nameserver-policy'])
+
     def test_public_and_personal_defaults_with_one_inline_node(self):
         for name in ('Script.js', *SCRIPTS):
             with self.subTest(script=name):

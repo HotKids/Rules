@@ -22,6 +22,35 @@ import publish_gist as publisher
 
 
 class SubscriptionProbeTests(unittest.TestCase):
+    def test_singbox_and_mihomo_match_region_codes_next_to_chinese(self):
+        overlay = ROOT / '.github/scripts/templates/overlays/my_script.overlay.json'
+        mihomo = publisher.overlay.render((ROOT / 'Clash/Mihomo.yaml').read_text(),
+                                          json.loads(overlay.read_text()), 'MyScript')
+        hk, us, relay = '🇭🇰 Hong Kong', '🇺🇸 America', '🇭🇰 HK Relay'
+        for names, expected_hk in [
+            (['香港HK01', 'US01'], ['香港HK01']),
+            (['US01', 'HK02香港', '🇭🇰 hk03', '香港 HK', '香港HK Pro', 'XHK04', 'HK05X'],
+             ['HK02香港', '🇭🇰 hk03', '香港 HK']),
+            (['XHK01', 'US01'], []),
+        ]:
+            with self.subTest(names=names):
+                source = yaml.safe_dump({'proxies': [
+                    dict(name=name, type='snell', version=4, server='example.invalid',
+                         port=443, psk='test-only') for name in names
+                ]})
+                stash = publisher._render_stash(ROOT / 'Clash/Script/MyStash.stoverride', source)
+                blocks, _ = publisher.mihomo.node_blocks(source, stash, None)
+                mh = yaml.safe_load(publisher.overlay.apply_manual_proxies(mihomo, blocks))
+                sb = json.loads(singbox_gist.render((ROOT / 'sing-box/config.json').read_text(), stash))
+                pools = {g['name']: g.get('proxies', []) for g in mh['proxy-groups']}
+                groups = {o['tag']: o['outbounds'] for o in sb['outbounds'] if 'outbounds' in o}
+                self.assertEqual(pools[hk], expected_hk or ['REJECT'])
+                self.assertEqual(groups.get(hk, []), expected_hk)
+                self.assertEqual(groups['🔰 Proxy'][0], hk if expected_hk else us)
+                if '香港HK Pro' in names:
+                    self.assertEqual(pools[relay], ['香港HK Pro'])
+                    self.assertEqual(groups[relay], pools[relay])
+
     def test_only_reviewed_probe_fields_change_after_filtering(self):
         root = ROOT
         names = ['HK01', 'TW01', 'JP01', 'US01', 'UK01', 'SG01', 'HK02',
