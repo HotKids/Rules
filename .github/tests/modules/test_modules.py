@@ -447,7 +447,7 @@ AND,((DOMAIN,c.invalid),(NOT,((PROTOCOL,HTTPS)))),REJECT
             self.assertEqual(len(set(re.findall(r'\$\{args\.(\w+)\}', rule))), 1, rule)
         for name, items in payloads.items():
             config = data['rule-providers']
-            self.assertTrue(config[name + '.invalid']['url'].endswith('/Clash/Disabled.yaml'))
+            self.assertTrue(config[name + '.invalid']['url'].endswith('/Clash/RuleSet/Disabled.yaml'))
             path = ROOT / config[name]['url'].split('/master/')[1]
             self.assertEqual(yaml.safe_load(path.read_text())['payload'], items)
 

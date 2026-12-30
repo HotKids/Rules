@@ -619,7 +619,7 @@ def _sync_stash(config: dict, general_lines=()) -> None:
 # 关闭时规则不再命中并隐藏策略组。Stash 覆写参数只支持在带引号的字符串值中引用
 # ${args.name}，没有条件块，一个参数也只能替换成一种内容，因此参数值取 hidden 的
 # "true" / "false"，同一个值再拼进规则集名称：`<规则集>-false` 是原规则集，
-# `<规则集>-true` 指向不会命中的占位规则集 Clash/Disabled.yaml。
+# `<规则集>-true` 指向不会命中的占位规则集 Clash/RuleSet/Disabled.yaml。
 # Stash 两份覆写默认关闭的可选分流；overlay 的 disabled_by_default 在此基础上追加。
 _STASH_DEFAULT_OFF = {"⏱️ Speedtest"}
 
@@ -667,7 +667,7 @@ def _stash_remove_groups(lines: list[str], names, label: str) -> list[str]:
     return _stash_prune_references(lines, set(names), label)
 
 
-_STASH_DISABLED_URL = "https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml"
+_STASH_DISABLED_URL = "https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml"
 
 
 def _stash_provider_span(lines: list[str], name: str) -> tuple[int, int]:

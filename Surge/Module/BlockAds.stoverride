@@ -1861,7 +1861,7 @@ rule-providers:
     format: yaml
     interval: 86400
     path: ./Provider/RuleSet/BlockAds-app_dazhongdianping.invalid.yaml
-    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/Disabled.yaml
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/RuleSet/Disabled.yaml
   BlockAds-app_maoyan:
     behavior: classical
     format: yaml
@@ -1873,7 +1873,7 @@ rule-providers:
     format: yaml
     interval: 86400
     path: ./Provider/RuleSet/BlockAds-app_maoyan.invalid.yaml
-    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/Disabled.yaml
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/RuleSet/Disabled.yaml
   BlockAds-app_meituanwaimai:
     behavior: classical
     format: yaml
@@ -1885,7 +1885,7 @@ rule-providers:
     format: yaml
     interval: 86400
     path: ./Provider/RuleSet/BlockAds-app_meituanwaimai.invalid.yaml
-    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/Disabled.yaml
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/RuleSet/Disabled.yaml
   BlockAds-app_ruixingkafei:
     behavior: classical
     format: yaml
@@ -1897,7 +1897,7 @@ rule-providers:
     format: yaml
     interval: 86400
     path: ./Provider/RuleSet/BlockAds-app_ruixingkafei.invalid.yaml
-    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/Disabled.yaml
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/RuleSet/Disabled.yaml
   BlockAds-app_taobao:
     behavior: classical
     format: yaml
@@ -1909,7 +1909,7 @@ rule-providers:
     format: yaml
     interval: 86400
     path: ./Provider/RuleSet/BlockAds-app_taobao.invalid.yaml
-    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/Disabled.yaml
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/RuleSet/Disabled.yaml
   BlockAds-app_xianggangdouyin:
     behavior: classical
     format: yaml
@@ -1921,7 +1921,7 @@ rule-providers:
     format: yaml
     interval: 86400
     path: ./Provider/RuleSet/BlockAds-app_xianggangdouyin.invalid.yaml
-    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/Disabled.yaml
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/RuleSet/Disabled.yaml
   BlockAds-app_youku:
     behavior: classical
     format: yaml
@@ -1933,7 +1933,7 @@ rule-providers:
     format: yaml
     interval: 86400
     path: ./Provider/RuleSet/BlockAds-app_youku.invalid.yaml
-    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/Disabled.yaml
+    url: https://raw.githubusercontent.com/HotKids/Rules/master/Clash/RuleSet/Disabled.yaml
 rules:
 - 'DOMAIN,httpdns.baidubce.com${args.app_baiduditu},REJECT'
 - 'DOMAIN,httpsdns.baidu.com${args.app_baiduditu},REJECT'

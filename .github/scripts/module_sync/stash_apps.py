@@ -97,7 +97,7 @@ def gated_rule(rule, ref, rules, providers, payloads, module):
     value = ",".join([kind, value, *actions[1:]])
     if value not in payload:
         payload.append(value)
-    for suffix, path in (("", f"RuleSet/{module}/{name}.yaml"), (".invalid", "Disabled.yaml")):
+    for suffix, path in (("", f"RuleSet/{module}/{name}.yaml"), (".invalid", "RuleSet/Disabled.yaml")):
         providers[name + suffix] = {
             "behavior": "classical", "format": "yaml", "interval": 86400,
             "path": f"./Provider/RuleSet/{name}{suffix}.yaml",

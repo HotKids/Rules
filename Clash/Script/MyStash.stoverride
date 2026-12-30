@@ -1,4 +1,4 @@
-# Date: 2026-12-26 15:33:40
+# Date: 2026-12-30 21:17:18
 
 name: MyStash
 desc: 自动生成（sync_config.py 从 Clash/Sample.yaml 转译，叠加 myscript.overlay.json），请勿手动修改；通用设置请修改 Clash/General.yaml，策略/规则及强制 HTTP 引擎列表请修改 Surge/Profile.conf，私人差异请修改 myscript.overlay.json。
@@ -659,7 +659,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Reject.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   AdBlock-false:
@@ -673,7 +673,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/AdBlock.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Bogus:
@@ -722,7 +722,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Streaming.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   CNTV-false:
@@ -736,7 +736,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/CNTV.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Google AI Studio-false:
@@ -750,7 +750,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Google AI Studio.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   AIGC-false:
@@ -764,7 +764,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/AIGC.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Apple CN:
@@ -785,7 +785,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Apple.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Google-false:
@@ -799,7 +799,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Google.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   OneDrive-false:
@@ -813,7 +813,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/OneDrive.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Microsoft-false:
@@ -827,7 +827,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Microsoft.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Telegram-false:
@@ -841,7 +841,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Telegram.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Crypto-false:
@@ -855,7 +855,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Crypto.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Finance-false:
@@ -869,7 +869,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Finance.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Spark-false:
@@ -883,7 +883,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Spark.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Speedtest-false:
@@ -897,7 +897,7 @@ rule-providers: #!replace
     behavior: classical
     format: yaml
     path: ./Provider/RuleSet/Disabled/Speedtest.yaml
-    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/Disabled.yaml
+    url: https://fastly.jsdelivr.net/gh/HotKids/Rules@master/Clash/RuleSet/Disabled.yaml
     interval: 86400
 
   Global:

@@ -75,12 +75,12 @@ class StashGistTests(unittest.TestCase):
                         self.assertTrue(provider.endswith('-' + marker))
                         name = provider[:-len(marker) - 1]
                         self.assertNotIn(name, config['rule-providers'])
-                        self.assertNotIn('/Clash/Disabled.yaml', config['rule-providers'][name + '-false']['url'])
-                        self.assertTrue(config['rule-providers'][name + '-true']['url'].endswith('/Clash/Disabled.yaml'))
+                        self.assertNotIn('/Clash/RuleSet/Disabled.yaml', config['rule-providers'][name + '-false']['url'])
+                        self.assertTrue(config['rule-providers'][name + '-true']['url'].endswith('/Clash/RuleSet/Disabled.yaml'))
                 paths = [provider['path'] for provider in config['rule-providers'].values()]
                 self.assertEqual(len(paths), len(set(paths)))
                 self.assertEqual(text.count('${args.'), len(keys) + sum('${args.' in rule for rule in config['rules']))
-                disabled_set = yaml.safe_load((ROOT / 'Clash/Disabled.yaml').read_text())
+                disabled_set = yaml.safe_load((ROOT / 'Clash/RuleSet/Disabled.yaml').read_text())
                 self.assertEqual(disabled_set, {'payload': ['DOMAIN,disabled.invalid']})
 
     def test_resolving_arguments_restores_enabled_routes_and_drops_disabled_groups(self):

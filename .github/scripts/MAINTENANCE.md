@@ -108,7 +108,7 @@ Builtin 中的 `# 说明 // 关键词` 以段落注释为插入锚点；规则�
 
 每个定制版本使用一个 `my<name>.overlay.json` 文件。`output` 填写相对于仓库根目录的输出路径。JavaScript 覆写以 `Clash/Script/Script.js` 或 `extends` 指定的覆写为基础。Surge 生成器固定输出 `Surge/MySurge.conf`。定制时请修改对应的覆写文件，直接修改生成的文件会在下次同步时被覆盖。
 
-声明 `stash_output` 的 overlay 还生成定制 Stash 覆写。Stash 没有 JS 运行时开关，两份 Stash 覆写把 `ruleOptionsEnable` 对应的可选分流做成覆写参数（`arguments-version: 1`），关闭时规则不再命中并隐藏策略组。参数名取策略组名中的小写字母数字（如 `microsoft`、`onedrive`、`telegram`）。Stash 覆写参数只能在带引号的字符串中引用、没有条件块，一个参数也只能替换成一种内容，因此参数值取 `hidden` 的 `true` / `false`：策略组写 `hidden: '${args.<参数>}'`，规则写 `'RULE-SET,<规则集>-${args.<参数>},<策略组>'`，`<规则集>-false` 是原规则集，`<规则集>-true` 指向不会命中的占位规则集 `Clash/Disabled.yaml`（关闭后流量按后续规则处理）。只有全部规则都是单一 `RULE-SET` 的可选组才会成为参数。默认全部开启，`⏱️ Speedtest` 在两份覆写中默认关闭；`disabled_by_default` 中属于可选分流的组改为该参数默认关闭，其余组仍会移除对应组、路由和候选引用，并清理失去引用的规则集。遇到 Stash 尚未支持的 overlay 字段会报错，避免静默遗漏。
+声明 `stash_output` 的 overlay 还生成定制 Stash 覆写。Stash 没有 JS 运行时开关，两份 Stash 覆写把 `ruleOptionsEnable` 对应的可选分流做成覆写参数（`arguments-version: 1`），关闭时规则不再命中并隐藏策略组。参数名取策略组名中的小写字母数字（如 `microsoft`、`onedrive`、`telegram`）。Stash 覆写参数只能在带引号的字符串中引用、没有条件块，一个参数也只能替换成一种内容，因此参数值取 `hidden` 的 `true` / `false`：策略组写 `hidden: '${args.<参数>}'`，规则写 `'RULE-SET,<规则集>-${args.<参数>},<策略组>'`，`<规则集>-false` 是原规则集，`<规则集>-true` 指向不会命中的占位规则集 `Clash/RuleSet/Disabled.yaml`（关闭后流量按后续规则处理）。只有全部规则都是单一 `RULE-SET` 的可选组才会成为参数。默认全部开启，`⏱️ Speedtest` 在两份覆写中默认关闭；`disabled_by_default` 中属于可选分流的组改为该参数默认关闭，其余组仍会移除对应组、路由和候选引用，并清理失去引用的规则集。遇到 Stash 尚未支持的 overlay 字段会报错，避免静默遗漏。
 
 Mihomo 与 Stash 的通用设置以 `Clash/General.yaml` 为共同上游：`clash.ini` 引入 General，生成 `Clash/Sample.yaml` 后派生 `Mihomo.yaml`、Mihomo JS 覆写和两份 Stash 覆写。Mihomo YAML 和 JS 按当次上游输出全部通用字段，新增字段无需修改生成器中的字段表；节点、策略组、规则集及路由等结构块仍按各自流程处理。Stash 沿用可共用的源字段（如 `mode`、`log-level`、`hosts`、`proxy-hosts`）并适配 DNS 等差异，不另设固定值。修改 General 已在 `sync-config.yml` 的 push 触发范围内；直接修改生成产物会在下次同步时被覆盖。私人 overlay 只叠加它声明的差异。
 
@@ -219,7 +219,7 @@ Stash 覆写放在同名 Surge 模块旁边。两份面板覆写继续放在 `Pa
 
 Stash 合集按应用生成「开启／关闭」参数。子项使用 Surge 默认值，规则采用普通拦截时机。转换器只接受已知的应用开关条件，遇到平台或复合条件时终止生成。关闭时，域名和 MITM 加上保留后缀 `.invalid`，HTTP 匹配式不再命中。相同条目按所属应用独立保留。
 
-纯 IP 条件不能依靠域名开关。脚本将同一应用连续的 IP 拒绝规则写到 `Clash/RuleSet/BlockAds/`，保持原始位置和 `no-resolve`。关闭时改为引用 [Disabled.yaml](../../Clash/Disabled.yaml)，流量继续匹配后续规则。规则集由 `Sync Rules` 一起更新，不要手工编辑。更名或下架后只清理有生成标记的文件。
+纯 IP 条件不能依靠域名开关。脚本将同一应用连续的 IP 拒绝规则写到 `Clash/RuleSet/BlockAds/`，保持原始位置和 `no-resolve`。关闭时改为引用 [Disabled.yaml](../../Clash/RuleSet/Disabled.yaml)，流量继续匹配后续规则。规则集由 `Sync Rules` 一起更新，不要手工编辑。更名或下架后只清理有生成标记的文件。
 
 在 [app_labels.py](module_sync/app_labels.py) 中按应用名和上游参数名维护子项的中文短标题。Surge 用 `应用名-标题` 保存设置，改名可能重置用户选择。标题在同一应用内须唯一。未收录的子项沿用上游参数名和说明，补齐标题后只保留通用说明和应用补充提示。
 
