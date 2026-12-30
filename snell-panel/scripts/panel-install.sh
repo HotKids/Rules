@@ -190,7 +190,7 @@ notify_failed(){
 }
 report_failed(){
   local rc=$?; [ "$rc" -eq 0 ] && return 0
-  notify_failed "install failed at line ${BASH_LINENO[0]} with exit code $rc" install
+  notify_failed "install failed with exit code $rc" install
   exit "$rc"
 }
 register(){
@@ -251,12 +251,16 @@ remove_heartbeat(){
 }
 
 install_node(){
-  trap report_failed ERR
-  root; norm; need --api-url "$API"; need --node-id "$ID"; need --token "$TOKEN"; verify_install; deps
+  root; norm; need --api-url "$API"; need --node-id "$ID"; need --token "$TOKEN"; verify_install
+  # Report nested failures and explicit exits once, only while the panel awaits registration.
+  trap report_failed EXIT
+  deps
   PORT=${PORT:-$(freeport)}; IP=${IP:-$(pubip || true)}; PSK=$(genpsk)
   if [ "$PROTO" = ss2022 ]; then log "Installing SS2022 $METHOD"; backup "$SSBIN"; backup "$SSCONF"; backup "$SSUNIT"; dl_ss; write_conf; tfo; write_unit; systemctl enable "$SSSVC" >/dev/null 2>&1 || true; systemctl restart "$SSSVC"; systemctl is-active --quiet "$SSSVC"; openport "$PORT" tcp; openport "$PORT" udp
   else log "Installing Snell V$VER $SNVER"; backup "$SNBIN"; backup "$SNCONF"; backup "$SNUNIT"; dl_snell; write_conf; tfo; write_unit; systemctl enable "$SNSVC" >/dev/null 2>&1 || true; systemctl restart "$SNSVC"; systemctl is-active --quiet "$SNSVC"; openport "$PORT" tcp; fi
-  meta; log "Registering installed node with panel"; register; setup_heartbeat; trap - ERR; ok "Installed $PROTO"; printf "Protocol: %s\nPort: %s\nPassword/PSK: %s\n" "$PROTO" "$PORT" "$PSK"; [ -n "$IP" ] && echo "IP: $IP"
+  meta; log "Registering installed node with panel"; register
+  trap - EXIT
+  setup_heartbeat; ok "Installed $PROTO"; printf "Protocol: %s\nPort: %s\nPassword/PSK: %s\n" "$PROTO" "$PORT" "$PSK"; [ -n "$IP" ] && echo "IP: $IP"
 }
 
 uninstall_node(){
@@ -272,7 +276,8 @@ restart_node(){ root; [ -n "$PROTO" ] || PROTO=$(detect); norm; [ "$PROTO" = ss2
 # Write the migrated INI to the supplied staging file; return the panel's single
 # advertised port and PSK separately so multi-address listen directives stay intact.
 stage_v6_config(){
-  awk -v output="$2" '
+  # The C locale makes length() count UTF-8 bytes rather than characters.
+  LC_ALL=C awk -v output="$2" '
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function finish_section() {
       if (in_server && !has_preference) print "dns-ip-preference = default" > output
@@ -305,7 +310,7 @@ stage_v6_config(){
     { print $0 > output }
     END {
       finish_section()
-      if (sections != 1 || psk == "" || port + 0 < 1 || port + 0 > 65535) exit 1
+      if (sections != 1 || length(psk) < 12 || length(psk) > 255 || port + 0 < 1 || port + 0 > 65535) exit 1
       print port + 0
       print psk
     }
@@ -334,7 +339,7 @@ upgrade_node() (
   fi
   config=$(readlink -f -- "$SNCONF")
   staged=$(mktemp -- "${config}.upgrade.XXXXXX")
-  values=$(stage_v6_config "$config" "$staged") || die "Invalid [snell-server] listen or psk in $SNCONF"
+  values=$(stage_v6_config "$config" "$staged") || die "Invalid [snell-server] listen or psk in $SNCONF (V6 requires 12-255 UTF-8 bytes)"
   PORT=${values%%$'\n'*}; PSK=${values#*$'\n'}
   deps
   backup "$SNBIN"; backup "$config"; backup "$SNUNIT"

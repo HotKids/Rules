@@ -54,7 +54,7 @@ curl(){
       printf '%s\n%s' "$VERIFY_BODY" "$VERIFY_HTTP_CODE"
       return "$VERIFY_STATUS"
       ;;
-    *"/api/nodes/test-node/install-failed?"*) event install-failed; return "$REPORT_STATUS" ;;
+    *"/api/nodes/test-node/install-failed?"*'"operation":"upgrade"'*) event install-failed; return "$REPORT_STATUS" ;;
     *"/api/nodes/test-node/register?"*)
       event register
       printf '%s\n' '{"heartbeat_token":"fixture","heartbeat_interval":60}'
@@ -123,6 +123,32 @@ class UpgradeTests(unittest.TestCase):
         self.assertLess(events.index("systemctl is-active --quiet snell-server"), events.index("install-failed"))
         self.assertNotIn("register", events)
         self.assertEqual(self.metadata.read_text(), METADATA)
+
+    def test_invalid_v6_psk_stops_before_download_and_reports_only_to_panel(self):
+        for value in ("x" * 11, "x" * 256, "测" * 85 + "a"):
+            for panel in (False, True):
+                with self.subTest(size=len(value.encode()), panel=panel):
+                    self.config.write_text(CONFIG.replace("0123456789abcdef0123456789abcdef", value))
+                    before = self.snapshot()
+                    self.events.write_text("")
+                    flags = ("--token", "fixture") if panel else ()
+                    result = self.upgrade(*flags, report_status=22)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertNotIn(value, result.stderr + result.stdout)
+                    self.assertEqual(self.events.read_text().splitlines(),
+                                     ["verify", "install-failed"] if panel else [])
+                    self.assertEqual(self.snapshot(), before)
+
+    def test_v6_psk_limits_count_utf8_bytes_inclusively(self):
+        for value in ("x" * 12, "测" * 4, "x" * 255, "测" * 85):
+            with self.subTest(size=len(value.encode()), characters=len(value)):
+                self.config.write_text(CONFIG.replace("0123456789abcdef0123456789abcdef", value))
+                self.events.write_text("")
+                result = self.upgrade("--token", "fixture")
+                self.assertEqual(result.returncode, 0)
+                events = self.events.read_text().splitlines()
+                self.assertIn("register", events)
+                self.assertNotIn("install-failed", events)
 
     def test_local_upgrade_uses_explicit_build_and_adds_dns_to_snell_section(self):
         explicit_dns = "dns-ip-preference = prefer-ipv6\n"

@@ -26,7 +26,8 @@ export function subscriptionResult(nodes: NodeRow[], opts: SubscriptionOptions) 
   // `via` for the other formats — no relay is emitted for Shadowrocket/Mihomo.
   const o: SubscriptionOptions =
     opts.format === "surge" ? opts : { ...opts, via: undefined };
-  const lines: string[] = [];
+  const eligible: { node: NodeRow; name: string }[] = [];
+  const nextOrdinal = new Map<string, number>();
   for (const n of nodes) {
     // Skip disabled nodes and nodes not yet registered (no ip/port/psk).
     if (!n.enabled) continue;
@@ -36,8 +37,20 @@ export function subscriptionResult(nodes: NodeRow[], opts: SubscriptionOptions) 
       continue;
     }
     const name = composeNodeName(n, o);
-    lines.push(formatLine(n, name, o));
+    eligible.push({ node: n, name });
+    // Reserve every original display name before assigning any suffixes.
+    nextOrdinal.set(name, 1);
   }
+  const lines = eligible.map(({ node, name }) => {
+    let ordinal = nextOrdinal.get(name)!;
+    let label = name;
+    if (ordinal > 1) {
+      while (nextOrdinal.has(`${name} (${ordinal})`)) ordinal++;
+      label = `${name} (${ordinal})`;
+    }
+    nextOrdinal.set(name, ordinal + 1);
+    return formatLine(node, label, o);
+  });
   let body = lines.join("\n");
   if (["mihomo", "stash", "mihomo-provider"].includes(o.format)) {
     body = lines.length ? "proxies:\n" + body : "proxies: []";

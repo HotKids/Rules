@@ -29,12 +29,14 @@ cd snell-panel
 
 Snell V6 默认构建为 `v6.0.0`。可在 Worker 配置中设置 `SNELL_V6_VERSION` 指定其他构建。面板会在新生成的安装和升级命令中使用该版本，已有节点需在服务器上执行升级操作。
 
-订阅仅包含已启用且安装成功的节点，支持名称筛选、旗帜显示及 Surge `underlying-proxy` 设置。
+订阅仅包含已启用且安装成功的节点，支持名称筛选、旗帜显示及 Surge `underlying-proxy` 设置。若最终显示名重复，导出时保留首项原名，后续同名节点按顺序加上 ` (2)`、` (3)` 等后缀，跳过已占用的名称。面板中的节点名称保持不变。
 
 - Mihomo 和 Mihomo Provider 输出 YAML `proxies` 列表，保留 Snell V5、V6 和 SS2022。Snell V6 需要 [Mihomo 1.19.34](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.34) 或更高版本。
 - sing-box 输出 JSON `outbounds`，需合入现有配置。使用 [sing-box 1.14+ 的 Snell 出站](https://sing-box.sagernet.org/configuration/outbound/snell/)，V6 保持原版本，面板安装的普通 V5 按 V4 导出，不支持 V5 QUIC。SS2022 仍使用 `shadowsocks` 出站。
 
-Snell V6 的 PSK 必须为 12–255 个 UTF-8 字节。面板在注册时校验，以上三种格式在导出时也会跳过版本不兼容或 V6 密钥长度不合规的旧记录。响应头 `X-Subscription-Incompatible` 显示跳过的节点数。若所选节点全部不兼容，接口返回 HTTP 422。
+Snell V6 的 PSK 必须为 12–255 个 UTF-8 字节。面板在生成升级命令前和注册时校验。安装器也会在下载前检查服务器上的原密钥，长度不合规时停止升级，保留原配置和密钥。
+
+以上三种格式在导出时会跳过版本不兼容或 V6 密钥长度不合规的旧记录。响应头 `X-Subscription-Incompatible` 显示跳过的节点数。若所选节点全部不兼容，接口返回 HTTP 422。
 
 节点菜单提供改名、隐藏、中转记录及 Snell V5 升级 V6 命令。安装与升级命令均需在服务器执行，中转端口转发需另行配置。
 

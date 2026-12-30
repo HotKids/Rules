@@ -4,6 +4,7 @@ import { and, asc, desc, eq, like } from "drizzle-orm";
 import {
   DEFAULT_SS2022_METHOD,
   createNodeSchema,
+  isValidSnellV6Psk,
   patchNodeSchema,
   relayNodeSchema,
   type NodeProtocol,
@@ -170,6 +171,9 @@ router.get("/:id/upgrade", requireAccess, async (c) => {
   }
   if ((row.protocol ?? "snell") !== "snell") {
     return c.json({ error: "Only Snell nodes can be upgraded to V6" }, 400);
+  }
+  if (!row.psk || !isValidSnellV6Psk(row.psk)) {
+    return c.json({ error: "Snell V6 upgrade requires an existing PSK of 12–255 UTF-8 bytes" }, 409);
   }
 
   const { token, expiresAt } = await mintToken(db, row.nodeId, expectedPurpose(row), now());
