@@ -30,8 +30,10 @@
 
 可选分流（Streaming、Apple、Google、Microsoft、OneDrive、Telegram、AIGC 等）在覆写参数中逐项开关，需支持覆写参数的 Stash 版本；关闭后相关流量按后续规则处理，对应策略组同时隐藏。Speedtest 默认关闭，其余默认开启。
 
-流媒体及 IP 卡片须另行导入：
+按需单独导入以下覆写。
 
+- [去广告合集](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/BlockAds.stoverride) 每款 App 只保留一个总开关。[迁移与兼容性说明](../Surge/README.md#去广告)
+- [MTProto](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/MTProto.stoverride) 已迁至与 Surge 同名模块并排的位置。
 - [流媒体与 AI 服务卡片](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Pannel/media-check-panel.stoverride)
 - [IP 信息与风险卡片](https://raw.githubusercontent.com/HotKids/Rules/master/Surge/Module/Pannel/ip-security-panel.stoverride)
 

@@ -24,7 +24,7 @@ OUTPUTS = {
         "Clash/Sample.yaml", "Clash/Mihomo.yaml", "Clash/Script/",
         "Surge/MySurge.conf", "Surge/Balloon.lcf", "Quantumult/Sample.conf", "Surge/Surfboard.conf",
         "sing-box/config.json", "Surge/Module/Profile.sgmodule",
-        "Surge/Module/Pannel/*.stoverride", "Surge/Module/Stash/",
+        "Surge/Module/Pannel/*.stoverride", "Surge/Module/MTProto.stoverride",
     ),
 }
 

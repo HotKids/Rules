@@ -223,7 +223,7 @@ def _sync_stash_panel_metadata() -> None:
 def _sync_stash_mtproto() -> None:
     """同步 MTProto 的兼容默认值；保留 Stash 的监听方式和 IPv6 语义。"""
     source = REPO_ROOT / "Surge/Module/MTProto.sgmodule"
-    target = REPO_ROOT / "Surge/Module/Stash/MTProto.stoverride"
+    target = source.with_suffix(".stoverride")
     if not source.is_file() or not target.is_file():
         return
     declaration = re.search(r"^#!arguments=(.*)$", source.read_text(encoding="utf-8"), re.M)

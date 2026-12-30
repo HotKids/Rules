@@ -1,5 +1,6 @@
 """Module generation tests: preserve behavior, ordering, metadata and failure atomicity."""
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -374,6 +375,103 @@ h2 = true
         self.assertEqual(len(warnings), 2)
         with self.assertRaises(ValueError): self.convert('[Rule]\nDOMAIN,a.invalid,{{{missing}}}')
 
+    def test_stash_resolves_app_guards_without_weakening_other_requirements(self):
+        guard = app_controlled_line('DOMAIN,ad.invalid,REJECT', '应用')
+        script = app_controlled_line(
+            'Demo = type=http-response,pattern=^https://app,script-path=https://a.invalid/x.js,timeout=30', '应用')
+        for default in ('app', 'NO'):
+            data, warnings = self.convert(f'#!arguments=应用:{default}\n[Rule]\n{guard}\n[Script]\n{script}')
+            self.assertFalse(warnings)
+            if default == 'NO':
+                self.assertNotIn('rules', data)
+                self.assertNotIn('http', data)
+            else:
+                self.assertEqual(data['rules'], ['DOMAIN,ad.invalid${args.app_yingyong},REJECT'])
+                self.assertEqual(data['http']['script'][0]['timeout'], 30)
+        for line in ('//!IOS-ONLY DOMAIN,a.invalid,REJECT', 'DOMAIN,a.invalid,REJECT //!MACOS-ONLY'):
+            with self.assertRaisesRegex(ValueError, 'requirement'):
+                self.convert('#!arguments=应用:app\n[Rule]\n' + app_controlled_line(line, '应用'))
+
+    def test_stash_network_rules_preserve_protocol_conditions(self):
+        data, _ = self.convert('''[Rule]
+PROTOCOL,TCP,DIRECT
+AND,((PROTOCOL,UDP),(DEST-PORT,443),(DOMAIN,a.invalid)),REJECT
+AND,((PROTOCOL,QUIC),(DOMAIN,b.invalid)),REJECT
+AND,((DOMAIN,c.invalid),(NOT,((PROTOCOL,HTTPS)))),REJECT
+''')
+        self.assertEqual(data['rules'], [
+            'NETWORK,TCP,DIRECT',
+            'AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN,a.invalid)),REJECT',
+            'AND,((PROTOCOL,QUIC),(DOMAIN,b.invalid)),REJECT',
+            'AND,((DOMAIN,c.invalid),(NOT,((PROTOCOL,HTTPS)))),REJECT',
+        ])
+
+    def test_stash_blockads_matches_surge_defaults(self):
+        folder = ROOT / 'Surge/Module'
+        entries = load_rules().parse_sync_rules()['module']
+        apps = [e for e in entries if 'app' in e['overrides']]
+        self.assertEqual({e['name'] for e in apps}, {'BlockAds'})
+        meta, sections = parse_module((folder / 'BlockAds.sgmodule').read_text())
+        payloads = {}
+        rendered, warnings = render_stash((meta, sections, []), 'BlockAds.stoverride', payloads=payloads)
+        self.assertTrue(all('Surge-only options omitted' in w for w in warnings), warnings)
+        actual = (folder / 'BlockAds.stoverride').read_text()
+        self.assertNotIn('!REQUIREMENT', actual)
+        self.assertNotIn('{{{', actual)
+        data = yaml.safe_load(actual)
+        self.assertEqual(data, yaml.safe_load(rendered))
+        self.assertEqual(set(data['script-providers']), {s['name'] for s in data['http']['script']})
+        self.assertEqual(len(data['http']['script']), sum('script-path=' in line and not line.startswith(('#', '//'))
+                                                          for line in sections['Script']))
+        self.assertNotIn('cron', data)
+
+        options = data['arguments']
+        self.assertCountEqual([opt['title'] for opt in options.values()],
+                              [e['overrides']['app'].partition(':')[0] for e in apps])
+        self.assertEqual(set(re.findall(r'\$\{args\.([\w]+)\}', actual)), set(options))
+        for key, opt in options.items():
+            self.assertEqual(opt['default'], '')
+            self.assertEqual([o['label'] for o in opt['options']], ['开启', '关闭'])
+            self.assertEqual([o['value'] for o in opt['options']], ['', '.invalid'])
+        # Every HTTP matcher and route must be owned by exactly one app.
+        for kind, items in data['http'].items():
+            for item in items:
+                value = item['match'] if isinstance(item, dict) else item.split()[0]
+                self.assertEqual(value.count('${args.'), 1, value)
+                off = re.sub(r'\$\{args\.\w+\}', '.invalid', value)
+                if kind == 'mitm':
+                    self.assertTrue(off.endswith('.invalid'))
+                else:
+                    self.assertRegex(off, r'^(?:\(\?i\))?\^\.invalid')
+        for rule in data['rules']:
+            self.assertEqual(len(set(re.findall(r'\$\{args\.(\w+)\}', rule))), 1, rule)
+        for name, items in payloads.items():
+            config = data['rule-providers']
+            self.assertTrue(config[name + '.invalid']['url'].endswith('/Clash/Disabled.yaml'))
+            path = ROOT / config[name]['url'].split('/master/')[1]
+            self.assertEqual(yaml.safe_load(path.read_text())['payload'], items)
+
+    def test_switching_one_app_preserves_another_apps_shared_matches(self):
+        source = '''[Rule]
+DOMAIN-SUFFIX,app.example,REJECT
+AND,((NETWORK,TCP),(OR,((DOMAIN,app.example),(DOMAIN,cdn.example)))),DIRECT
+[Map Local]
+ad/path data-type=text data="{}"
+[MITM]
+hostname = %APPEND% app.example
+'''
+        merged = merge_modules([(name, source, {'app': name + ':example'}) for name in ['Foo', 'Bar']])
+        text, warnings = render_stash(merged, 'Both.stoverride')
+        self.assertFalse(warnings)
+        data = yaml.safe_load(text.replace('${args.app_foo}', '.invalid').replace('${args.app_bar}', ''))
+        self.assertCountEqual(data['http']['mitm'], ['app.example.invalid', 'app.example'])
+        self.assertIn('DOMAIN-SUFFIX,app.example,REJECT', data['rules'])
+        self.assertIn('DOMAIN-SUFFIX,app.example.invalid,REJECT', data['rules'])
+        self.assertIn('AND,((NETWORK,TCP),(OR,((DOMAIN,app.example.invalid),(DOMAIN,cdn.example.invalid)))),DIRECT',
+                      data['rules'])
+        hits = [bool(re.search(m['match'], 'https://app.example/ad/path')) for m in data['http']['mock']]
+        self.assertCountEqual(hits, [True, False])
+
     def test_carrier_modules_only_load_cleanup_and_settings_scripts(self):
         meta, sections = parse_module((ROOT / 'Surge/Module/BlockAds.sgmodule').read_text())
         defaults = _arguments(meta['arguments'])
@@ -423,8 +521,8 @@ h2 = true
             runner.fetch_external_modules()
             folder = Path(tmp) / 'Surge/Module'
             self.assertEqual(sorted(str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file()),
-                             ['Combined.sgmodule', 'Only.sgmodule', 'Stash/Combined.stoverride', 'Stash/OnlyStash.stoverride'])
-            output = yaml.safe_load((folder / 'Stash/Combined.stoverride').read_text())
+                             ['Combined.sgmodule', 'Combined.stoverride', 'Only.sgmodule', 'OnlyStash.stoverride'])
+            output = yaml.safe_load((folder / 'Combined.stoverride').read_text())
             self.assertEqual(output['desc'], 'first')
             self.assertEqual(len(output['rules']), 2)
             before = {p: p.read_bytes() for p in folder.rglob('*') if p.is_file()}
@@ -440,7 +538,7 @@ h2 = true
             folder.mkdir(parents=True)
             manual = {
                 'GeoLoc.sgmodule': '### fork from https://example.invalid/source\n[Rule]\nDOMAIN,manual.invalid,DIRECT\n',
-                'Stash/Manual.stoverride': 'name: Manual\nrules: ["DOMAIN,manual.invalid,DIRECT"]\n',
+                'Manual.stoverride': 'name: Manual\nrules: ["DOMAIN,manual.invalid,DIRECT"]\n',
                 'Pannel/media.sgmodule': '#!name=Panel\n[Panel]\n',
                 'Pannel/media.stoverride': 'name: Panel\n',
             }
@@ -463,7 +561,7 @@ h2 = true
                 self.assertEqual({p: p.read_bytes() for p in folder.rglob('*') if p.is_file()}, before)
                 texts['one'] = valid
                 runner.fetch_external_modules()
-                expected = set(manual) | {'renamed/Douyin.sgmodule', 'Stash/renamed/Douyin.stoverride', 'Stash/Keep.stoverride'}
+                expected = set(manual) | {'renamed/Douyin.sgmodule', 'renamed/Douyin.stoverride', 'Keep.stoverride'}
                 self.assertEqual({str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file()}, expected)
                 for name, content in manual.items():
                     self.assertEqual((folder / name).read_text(), content)

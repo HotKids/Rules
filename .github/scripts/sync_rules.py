@@ -21,6 +21,8 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import yaml
+
 from _common import prefetch_urls, write_if_changed
 from module_sync.convert import (
     GENERATED_HEADER, _rule_parts, merge_modules, module_targets,
@@ -1271,8 +1273,9 @@ def parse_sync_rules() -> dict:
                 if "=" in part:
                     k, v = part.split("=", 1)
                     overrides[k.strip()] = v.strip()
-            if "app" in overrides and (section != "module" or not name.endswith(".sgmodule")):
-                raise ValueError("#!app requires a Surge-only .sgmodule target")
+            if "app" in overrides and (section != "module" or not any(
+                    target.endswith(".sgmodule") for target in module_targets(name))):
+                raise ValueError("#!app requires a Surge module target, optionally paired with Stash")
             entry = {"url": url.strip(), "name": name, "overrides": overrides}
             if section == "clash":
                 entry["domainset"] = is_domainset
@@ -1862,15 +1865,16 @@ def fetch_external_modules(rules=None, prefetched=None, *, prepared_qx=None, pre
                                         e["url"], target, native_sources.get(e["url"]) or "")), e["overrides"])
                                 for e in sources])
         if target.endswith(".stoverride"):
-            content, warnings = render_stash(module, target)
+            payloads = {}
+            content, warnings = render_stash(module, target, payloads=payloads)
+            for name, items in payloads.items():
+                path = REPO_ROOT / "Clash/RuleSet" / Path(target).stem / f"{name}.yaml"
+                outputs[path] = GENERATED_HEADER + "\n" + yaml.safe_dump({"payload": items}, sort_keys=False)
             for warning in warnings:
                 print(f"  [{stash_diagnostic_level(warning)}] {target}: {warning}")
         else:
             content = render_surge(module)
-        output_dir = REPO_ROOT / "Surge" / "Module"
-        if target.endswith(".stoverride"):
-            output_dir /= "Stash"
-        outputs[output_dir / target] = content
+        outputs[REPO_ROOT / "Surge" / "Module" / target] = content
     prepared_loon.write_scripts()
     prepared_qx.write_scripts()
     for path, content in outputs.items():
@@ -1878,8 +1882,10 @@ def fetch_external_modules(rules=None, prefetched=None, *, prepared_qx=None, pre
         print(f"  {'✓' if changed else '·'} {path.relative_to(REPO_ROOT)} {'已更新' if changed else '无变化'}")
     # Only our exact generation marker establishes ownership. A third-party
     # 'fork from' comment also appears in hand-maintained modules.
-    for path in sorted((REPO_ROOT / "Surge" / "Module").rglob("*")):
-        if path.suffix not in (".sgmodule", ".stoverride") or path in outputs or not path.is_file() or path.is_symlink():
+    modules = (REPO_ROOT / "Surge/Module").rglob("*")
+    payloads = (REPO_ROOT / "Clash/RuleSet").glob("*/*-app_*.yaml")
+    for path in sorted([*modules, *payloads]):
+        if path.suffix not in (".sgmodule", ".stoverride", ".yaml") or path in outputs or not path.is_file() or path.is_symlink():
             continue
         if GENERATED_HEADER in path.read_text(encoding="utf-8").splitlines():
             path.unlink()

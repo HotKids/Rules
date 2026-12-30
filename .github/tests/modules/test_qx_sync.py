@@ -123,7 +123,7 @@ process.stdout.write(JSON.stringify({result, count, calls: context.calls,
         module = (self.root / "Surge/Module/Generic.sgmodule").read_text()
         self.assertIn(qx_scripts.RAW_SCRIPT_BASE, module)
         self.assertIn("requires-body=true", module)
-        self.assertFalse((self.root / "Surge/Module/Stash/Generic.stoverride").exists())
+        self.assertFalse((self.root / "Surge/Module/Generic.stoverride").exists())
         self.assertTrue((self.root / qx_scripts.OWNERS_FILE).is_file())
         before = self.snapshot()
         self.runner.fetch_external_modules(self.rules, texts, prepared_qx=plan)
@@ -154,7 +154,7 @@ process.stdout.write(JSON.stringify({result, count, calls: context.calls,
         self.assertNotIn(plain_source, bundle)
         self.runner.fetch_external_modules(self.rules, {SOURCE_URL: source}, prepared_qx=plan)
         import yaml
-        stash = yaml.safe_load((self.root / "Surge/Module/Stash/Generic.stoverride").read_text())
+        stash = yaml.safe_load((self.root / "Surge/Module/Generic.stoverride").read_text())
         jobs = stash["http"]["script"]
         self.assertEqual([job.get("binary-mode", False) for job in jobs], [True, True, False])
         self.assertTrue(all("max-size" not in job for job in jobs))

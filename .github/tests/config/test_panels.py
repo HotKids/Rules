@@ -217,7 +217,7 @@ class TileConfigurationTests(unittest.TestCase):
                             self.assertGreater(entry[field], 0)
 
     def test_mtproto_form_follows_surge_policies_and_keeps_typed_parameters(self):
-        config = yaml.safe_load((ROOT / 'Surge/Module/Stash/MTProto.stoverride').read_text())
+        config = yaml.safe_load((ROOT / 'Surge/Module/MTProto.stoverride').read_text())
         fields = config['arguments']
         self.assertTrue(fields['dc_europe']['required'])
         self.assertEqual(fields['dc_europe']['default'], '🇩🇪 Germany')
@@ -234,9 +234,9 @@ class TileConfigurationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             module = root / 'Surge/Module'
-            (module / 'Stash').mkdir(parents=True)
-            target = module / 'Stash/MTProto.stoverride'
-            original = (ROOT / 'Surge/Module/Stash/MTProto.stoverride').read_text()
+            module.mkdir(parents=True)
+            target = module / 'MTProto.stoverride'
+            original = (ROOT / 'Surge/Module/MTProto.stoverride').read_text()
             target.write_text(original)
             source = ('#!arguments=dc5-policy:Asia,dc1-policy:America,dc4-policy:Europe,'
                       'port:6789,secret:0123456789abcdef0123456789abcdef,interface:0.0.0.0,'
