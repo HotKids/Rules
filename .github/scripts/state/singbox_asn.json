@@ -17,7 +17,9 @@
   "5111": [
     "80.47.95.0/24"
   ],
-  "54625": [],
+  "54625": [
+    "2602:fed2:7e86::/48"
+  ],
   "60539": [
     "5.160.111.0/24",
     "2a13:aac0::/30",
@@ -88,67 +90,67 @@
   "_status": {
     "1012": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "14651": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "18044": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "399358": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "401111": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "5111": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "54625": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "60539": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "60842": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "61302": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "62489": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "62853": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "7257": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "7480": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "7719": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     },
     "945": {
       "failures": 0,
-      "verified": "2026-12-30"
+      "verified": "2026-12-31"
     }
   }
 }
