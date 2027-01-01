@@ -17,6 +17,10 @@ payload:
   - DOMAIN-SUFFIX,itunes.com
   - DOMAIN-SUFFIX,apple.news
   - IP-CIDR,17.0.0.0/8,no-resolve
+  - IP-CIDR6,2620:149:a44::/48,no-resolve
+  - IP-CIDR6,2403:300:a42::/48,no-resolve
+  - IP-CIDR6,2403:300:a51::/48,no-resolve
+  - IP-CIDR6,2a01:b740:a42::/48,no-resolve
   - PROCESS-NAME,com.apple.geod
   - PROCESS-NAME,mapspushd
   - PROCESS-NAME,com.apple.Maps
