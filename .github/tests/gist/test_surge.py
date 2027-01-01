@@ -12,6 +12,7 @@ from support import ROOT
 from config_sync import surge
 from config_sync.common import parse_group_line
 from config_sync.profile_module import _sections
+from gist_sync import surge as surge_gist
 import publish_gist as pub
 
 BASE = ROOT / 'Surge/MySurge.conf'
@@ -76,11 +77,13 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertNotIn('[Script]', changes['surge.conf'])
         proxies = _sections(changes['surge.conf'])['Proxy']
         self.assertEqual(proxies[0], '🔘 DIRECT = direct')
-        self.assertEqual([line for line in proxies if ' = snell,' in line],
-                         [line for line in _sections(SOURCE)['Proxy'] if line])
+        expected = [line for line in _sections(SOURCE)['Proxy'] if line]
+        expected[1] = expected[1].replace('🇸🇱 Relay', '🇭🇰 HKT Relay')
+        self.assertEqual([line for line in proxies if ' = snell,' in line], expected)
         self.assertEqual(changes['surge.conf'].count('h2 = '), 1)
-        self.assertEqual(changes['surge.conf'].count('underlying-proxy="🇸🇱 Relay"'), 2)
+        self.assertEqual(snapshot['files']['Snell.conf']['content'], SOURCE + PRIVATE)
         for key in ('mihomo.yaml', 'stash.yaml', 'sing-box.json'):
+            self.assertNotIn('🇭🇰 HKT Relay', changes[key])
             self.assertNotIn(GIST_ID, changes[key])
             self.assertNotIn('test-only', changes[key])
             self.assertNotIn('opaque', changes[key])
@@ -96,6 +99,43 @@ class SurgePublicationTests(unittest.TestCase):
         self.assertEqual(set(render(snapshot)), {'surge.conf'})
         snapshot['files']['Snell.conf']['content'] = SOURCE.replace('key=test-only','key=rotated')
         self.assertEqual(set(render(snapshot)), {'surge.conf'})
+
+    def test_hkt_dials_directly_only_on_cellular_without_a_manual_selector(self):
+        source = SOURCE.replace('HK02 =', '🇭🇰 HK hkt02 =').replace(
+            'underlying-proxy="🇸🇱 Relay"', 'underlying-proxy = 🇸🇱 Relay, tfo=true', 1)
+        shared, profile = surge_gist.render(BASE.read_text(), source, owner='Example', gist_id=GIST_ID)
+        self.assertEqual([p.get('dialer-proxy') for p in shared['proxies']], [None, '🇸🇱 Relay', '🇸🇱 Relay'])
+        sections = _sections(profile)
+        self.assertEqual(sum('🇭🇰 HKT Relay' in line for line in sections['Proxy']), 2)
+        self.assertTrue(any('🇭🇰 HKT Relay' in line and line.endswith(', tfo=true')
+                            for line in sections['Proxy']))
+        groups = [g for line in sections['Proxy Group'] if (g := parse_group_line(line))]
+        self.assertFalse(any('Cellular' in g['name'] for g in groups))
+        hkt, = [g for g in groups if g['name'] == '🇭🇰 HKT Relay']
+        self.assertEqual(hkt['type'], 'subnet')
+        self.assertEqual(hkt['params'], {
+            'default': '🇸🇱 Relay', '"TYPE:WIFI"': '🇸🇱 Relay', '"TYPE:CELLULAR"': '🔘 DIRECT', 'hidden': '1',
+        })
+        self.assertEqual(sections['Rule'], _sections(BASE.read_text())['Rule'])
+
+    def test_hkt_keeps_explicit_other_paths_and_skips_unrelated_names(self):
+        for source in (SOURCE.replace('HK HKT =', 'HK HKTV ='),
+                       SOURCE.replace('HK HKT =', 'HK XHKT ='),
+                       SOURCE.replace(', underlying-proxy="🇸🇱 Relay"', '', 1),
+                       SOURCE.replace('🇸🇱 Relay', '🇭🇰 HK Relay', 1)):
+            _, profile = surge_gist.render(BASE.read_text(), source, owner='Example', gist_id=GIST_ID)
+            self.assertNotIn('🇭🇰 HKT Relay', profile)
+            self.assertEqual([line for line in _sections(profile)['Proxy'] if ' = snell,' in line],
+                             [line for line in _sections(source)['Proxy'] if line])
+
+    def test_hkt_rejects_empty_pool_cycles_and_name_collisions(self):
+        hkt = next(line for line in SOURCE.splitlines() if line.startswith('HK HKT ='))
+        for source in ('[Proxy]\n' + hkt + '\n[MITM]\n',
+                       SOURCE.replace('HK HKT =', 'HK HKT Pro ='),
+                       SOURCE.replace('Private =', '🇭🇰 HKT Relay ='),
+                       SOURCE.replace('HK02 =', '🇭🇰 HKT Relay =')):
+            with self.assertRaises(ValueError):
+                surge_gist.render(BASE.read_text(), source, owner='Example', gist_id=GIST_ID)
 
     def test_managed_url_follows_current_gist_even_if_an_old_profile_exists(self):
         snapshot = gist(SOURCE)

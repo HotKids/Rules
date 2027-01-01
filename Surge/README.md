@@ -45,7 +45,9 @@ Loon 继续采用自动测速。地区组继承 Surge 显式设置的 `interval`
 
 **本机控制**　可在 `[General]` 中设置 `external-controller-access`、`http-api`、`http-api-mcp`、`http-api-tls` 和 `http-api-web-dashboard`。两个监听地址均限 `127.0.0.1`。持有 Gist 链接的人能读取 API 口令，建议使用独立口令。
 
-**节点与中转**　在 `[Proxy]` 中填写 Snell 节点。在需要中转的节点末尾加上 `underlying-proxy="🇸🇱 Relay"`，即可在任意网络下按延迟自动选择中转节点。主中转组筛选名称中含 `GoMaMi`、`Neburst` 或 `Pro` 的节点。香港、台湾、日本、美国和欧洲的五个地区中转组按节点顺序依次尝试。引用的中转组须有匹配的节点，且不能选中依赖自身的节点。
+**节点与中转**　在 `[Proxy]` 中填写 Snell 节点。在需要中转的节点末尾加上 `underlying-proxy="🇸🇱 Relay"`，即可按延迟自动选择中转节点。主中转组筛选名称中含 `GoMaMi`、`Neburst` 或 `Pro` 的节点。香港、台湾、日本、美国和欧洲的五个地区中转组按节点顺序依次尝试。引用的中转组须有匹配的节点，且不能选中依赖自身的节点。
+
+**HKT**　使用 `🇸🇱 Relay` 且名称含独立 `HKT` 标记的节点（如 `HK HKT`、`HK HKT02`），在 Surge 蜂窝网络下直接连接 HKT，Wi-Fi 和其他网络仍经过 `🇸🇱 Relay`。两种路径都由 HKT 出口访问目标。生成器自动添加隐藏组 `🇭🇰 HKT Relay`，无需手动添加。已指定其他中转的节点和其他客户端保持原设置。
 
 **Ponte 设备组**　在 `[Proxy Group]` 中用 `select` 引用一个 `DEVICE:设备名`，用 `subnet` 的 `default` 和 `"SSID:网络名"` 指定不同网络下的策略。设备组默认排在 `🏠 Gateway` 后，可在 [my_surge.overlay.json](../.github/scripts/templates/overlays/my_surge.overlay.json) 的 `device_groups` 中调整 `insert_after` 和 `tag`。设备组不会加入订阅候选列表。
 

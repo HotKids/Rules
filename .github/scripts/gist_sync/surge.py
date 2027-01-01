@@ -12,6 +12,10 @@ _SUBSCRIPTION_GROUPS = {'🔰 Proxy', '📺 CNTV', '🎬 Streaming', '🔴 YouTu
                         '⚫️ Netflix', '🔵 Disney+', '🟣 HBO Max', '🥷 AntiIP'}
 _DEVICE = re.compile(r'DEVICE:[A-Za-z0-9_-]+')
 _SSID = re.compile(r'"SSID:[^"]+"')
+_HKT = re.compile(r'(?<![A-Z0-9])HKT\d*(?![A-Z0-9])', re.IGNORECASE | re.ASCII)
+_RELAY = '🇸🇱 Relay'
+_HKT_RELAY = '🇭🇰 HKT Relay'
+_UNDERLYING = re.compile(r',\s*underlying-proxy\s*=\s*([^,]+)')
 
 
 def _validate_device_group(group):
@@ -142,13 +146,32 @@ def _validate_routes(sections):
             raise ValueError('Unknown Surge member')
         graph.add(name, *members)
     for name in nodes:
-        match = re.search(r',\s*underlying-proxy\s*=\s*([^,]+)', proxies[name])
+        match = _UNDERLYING.search(proxies[name])
         if match:
             target = match[1].strip().strip('"')
             if target in empty or target not in groups.keys() | proxies.keys() | {'DIRECT'}:
                 raise ValueError('Unresolved Surge relay')
             graph.add(name, target)
     graph.prepare()
+
+
+def _route_hkt(sections, nodes):
+    """Override only the Surge copy of HKT nodes using the shared relay."""
+    targets = {n['name'] for n in nodes if n.get('dialer-proxy') == _RELAY and _HKT.search(n['name'])}
+    if not targets:
+        return
+
+    # Validate the original direct references before the subnet hides an empty relay pool.
+    _validate_routes(sections)
+    groups = sections['Proxy Group']
+    anchor = next(i for i, line in enumerate(groups) if line.partition('=')[0].strip() == _RELAY)
+    groups.insert(anchor + 1, f'{_HKT_RELAY} = subnet, default={_RELAY}, '
+                  f'"TYPE:WIFI"={_RELAY}, "TYPE:CELLULAR"=🔘 DIRECT, hidden=1')
+    proxies = sections['Proxy']
+    for i, line in enumerate(proxies):
+        if line.partition('=')[0].strip().strip('"') in targets:
+            match = _UNDERLYING.search(line)
+            proxies[i] = line[:match.start(1)] + f'"{_HKT_RELAY}"' + line[match.end(1):]
 
 
 def render(template, source, *, owner, gist_id):
@@ -162,6 +185,7 @@ def render(template, source, *, owner, gist_id):
         raise ValueError('Reserved Surge proxy name')
     sections['Proxy'].extend(proxies.rstrip('\r\n').splitlines())
     sections['Proxy Group'] = _groups(sections['Proxy Group'], private_groups)
+    _route_hkt(sections, shared['proxies'])
     _validate_routes(sections)
     # Keep controller and certificate lines verbatim and local to Surge.
     overrides = {'General': general, 'MITM': mitm}

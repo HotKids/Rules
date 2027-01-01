@@ -278,7 +278,7 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 
 | 生成文件 | 处理方式 |
 |---|---|
-| `surge.conf` | 将原生节点、本机控制、设备组、订阅和 MITM 设置合入 `Surge/MySurge.conf`，保留中转组原名。首行的 `#!MANAGED-CONFIG` 用当前 Gist 的所有者和 ID 生成不含版本号的 Raw 地址，设置 `interval=86400`。 |
+| `surge.conf` | 将原生节点、本机控制、设备组、订阅和 MITM 设置合入 `Surge/MySurge.conf`，按下文处理 HKT 的蜂窝网络路径。首行的 `#!MANAGED-CONFIG` 用当前 Gist 的所有者和 ID 生成不含版本号的 Raw 地址，设置 `interval=86400`。 |
 | `mihomo.yaml` | 对 `Clash/Mihomo.yaml` 应用 `my_script.overlay.json`，移除默认关闭的策略组和规则。 |
 | `stash.yaml` | 使用 `Clash/Script/MyStash.stoverride` 的默认参数和本地节点生成完整配置，移除覆写元数据和合并标记。 |
 | `sing-box.json` | 按已校验的 Stash 节点、分组顺序和地区筛选条件替换 `sing-box/config.json` 中的示例节点。省略没有节点的地区组，对应规则改用主代理。 |
@@ -288,6 +288,8 @@ Surge 响应阶段缺少请求正文时，通用运行时可通过其稳定请�
 在 [my_surge.overlay.json](templates/overlays/my_surge.overlay.json) 中，`device_groups` 和 `subscriptions` 分别通过 `insert_after` 和 `tag` 指定设备组和订阅组的位置与标题。生成 `surge.conf` 时仅插入有内容的段落，找不到目标策略组时停止发布。私人策略组和公开模板共用图标处理逻辑。GitHub Raw 图标转为 `fastly.jsdelivr.net` 地址，订阅的 `policy-path` 保持原样。
 
 四个客户端共用 `Snell.conf` 中的中转组名称。Surge 从 `my_script.overlay.json` 继承六个中转组。`🇸🇱 Relay` 使用 `url-test`，容差为 50 毫秒。五个地区中转组使用 `fallback`。在 Surge 中，这六组启用后均每 300 秒检测一次，不区分网络类型。Mihomo 和 Stash 将 `underlying-proxy` 转为 `dialer-proxy`，sing-box 将其转为 `detour`，直连时省略 `detour`。转换时保留文本密钥的前导零，端口和开关分别保留为整数和布尔值。
+
+仅在生成 `surge.conf` 时，[gist_sync/surge.py](gist_sync/surge.py) 为使用 `🇸🇱 Relay` 且名称含独立 `HKT` 标记的节点添加一个共用的隐藏 `subnet` 组 `🇭🇰 HKT Relay`。标记忽略大小写，允许尾随数字。蜂窝网络用 `🔘 DIRECT` 直拨 HKT，Wi-Fi 和默认路径沿用 `🇸🇱 Relay`。改写前校验原中转组有候选，改写后再次检查引用、重名及循环依赖。共享节点和其他客户端均保留原中转设置。
 
 <a name="one-time-migration"></a>
 
