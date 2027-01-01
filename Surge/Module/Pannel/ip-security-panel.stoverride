@@ -5,8 +5,8 @@
 # 通知展示本地/出口 IP、地区、运营商和风险，排版与 Surge 一致。
 # 本地卡片显示直连公网 IP；首页及 IP 风险系数卡按风险值动态变色，六档等级与 Surge 一致。
 # lang 默认 zh-Hans，可选 zh-Hant / en；界面文字与 auto 默认地理来源随语言切换。
-# 本地 auto 仅对中国大陆 IP 使用本地地区来源，其余地址按 remote_geoapi 查询。
-# local_geoapi / remote_geoapi 默认 auto，显式指定来源优先，失败后尝试其余来源；运营商优先 ipinfo。
+# local_geoapi 仅适用于已确认的中国大陆 IP，其余本地 IP 使用 remote_geoapi。
+# 同一轮中两者 IP 相同时复用出口地区和运营商，IP 不同时按各自地址查询。
 # 首页补充 DNS 解析器与 rDNS；DNS 查询等待 1.5 秒，无脚本计时器时由客户端按 2 秒超时处理。rDNS 复用运营商查询。
 # 免密钥数据源、打码、旗帜参数取 Surge 默认值；Stash 不使用 IPQS/MaxMind，凭据不随源文件同步。
 # 风险评分及 IP 类型仅取自 IPPure /v1/info，保留同一 IP 的有效缓存。
@@ -39,7 +39,7 @@ arguments:
   local_geoapi:
     type: select
     title: 本地地区首选（local_geoapi）
-    description: 默认 auto。中国大陆 IP 在中文界面依次使用 bilibili、baidu 和 ipsb，英文界面依次使用 ipsb、bilibili 和 baidu。港澳台、海外及无法确认属于中国大陆的地址按 remote_geoapi 查询本地 IP。手动指定来源优先，失败后尝试其余来源。
+    description: 仅在确认本地 IP 属于中国大陆时生效。默认 auto，中文界面依次使用 bilibili、baidu 和 ipsb，英文界面依次使用 ipsb、bilibili 和 baidu。手动指定来源优先，失败后尝试其余来源。港澳台、海外或无法确认属于中国大陆时，忽略手动设置，按 remote_geoapi 查询本地 IP。
     default: auto
     options:
     - value: auto
@@ -53,7 +53,7 @@ arguments:
   remote_geoapi:
     type: select
     title: 出口地区首选（remote_geoapi）
-    description: 默认 auto：zh-Hans / zh-Hant 首选 ipapi-zh，en 首选 ipapi；显式来源优先保留，失败后尝试其余来源。ipapi-zh/ipapi 为同一接口的简体中文/英文，使用 HTTP；仅 auto 地名在繁体显示时转换。ipinfo 保留来源地名，IPPure 为额外可选源；运营商优先 ipinfo。
+    description: 默认 auto：zh-Hans / zh-Hant 首选 ipapi-zh，en 首选 ipapi；显式来源优先保留，失败后尝试其余来源。ipapi-zh/ipapi 为同一接口的简体中文/英文，使用 HTTP；仅 auto 地名在繁体显示时转换。ipinfo 保留来源地名，IPPure 为额外可选源；运营商优先 ipinfo。按出口数据源查询本地 IP 时，地址相同则复用本轮已有的出口地区查询，地址不同则分别查询。单独刷新本地 IP 卡片时，无需额外检测出口。
     default: auto
     options:
     - value: auto

@@ -2931,7 +2931,7 @@ test('Stash summary and notifications never substitute third-party scores or Sur
   }
 });
 
-test('Surge and Stash explicit local geography selection skips Baidu and respects the selected source',async()=>{
+test('Surge and Stash explicit mainland geography selection skips Baidu and respects the selected source',async()=>{
   for(const client of ['surge','stash']) for(const source of ['bilibili','ipsb']) {
     const r=await ipPanel({client,now:100000000,argument:`tile=local&local_geoapi=${source}`,intercept(o,cb){
       if(o.url.includes('ip.sb')){cb(null,{status:200},JSON.stringify({country_code:'CN',country:'China',city:'Selected City',organization:'Selected ISP'}));return true;}
@@ -2949,12 +2949,13 @@ const ipApiGeoRequests=requests=>requests.filter(({url})=>{
 
 test('Non-mainland local geography follows the exit source order for the local IP and reuses shared lookups',async()=>{
   const localIP='203.0.113.2';
-  for(const client of ['surge','stash']) for(const [lang,sameIP,source,infoFails] of [
+  for(const client of ['surge','stash']) for(const localSource of ['auto','bilibili','baidu','ipsb'])
+  for(const [lang,sameIP,source,infoFails] of [
     ['zh-Hans',true,'auto',false],['en',false,'auto',false],
     ['zh-Hant',false,'ipinfo',false],['zh-Hans',false,'ipinfo',true]
   ]) {
     const outIP=sameIP?localIP:'198.51.100.10';
-    const r=await ipPanel({client,localIP,outIP,argument:`tile=summary&lang=${lang}&remote_geoapi=${source}`,
+    const r=await ipPanel({client,localIP,outIP,argument:`tile=summary&lang=${lang}&local_geoapi=${localSource}&remote_geoapi=${source}`,
       recentRequests:[{URL:'https://1.1.1.1/cdn-cgi/trace',policyName:'DIRECT'}],
       intercept(o,cb){
         const url=new URL(o.url);
@@ -2976,7 +2977,10 @@ test('Non-mainland local geography follows the exit source order for the local I
     const city=source==='ipinfo'&&!infoFails?'Info':'API', isp=infoFails?'API':'Info';
     assert.ok(local.includes('Local '+city+' City, Local Region, HK'),local);
     assert.ok(local.includes('Local '+isp+' ISP'),local);
-    if(sameIP) assert.deepEqual(local.split('\n').slice(1),exit.split('\n').slice(1));
+    if(sameIP) {
+      assert.deepEqual(local.split('\n').slice(1),exit.split('\n').slice(1));
+      assert.ok(!r.requests.some(o=>o.url.includes('api.ip.sb/geoip/')));
+    }
     else assert.match(exit,/Exit .* City, Exit Region, US[\s\S]*Exit Info ISP/);
     assert.equal(r.requests.filter(o=>o.url==='https://ipinfo.io/'+localIP+'/json').length,1);
     const queries=ipApiGeoRequests(r.requests).filter(o=>o.url.includes(localIP));
@@ -2986,18 +2990,47 @@ test('Non-mainland local geography follows the exit source order for the local I
   }
 });
 
-test('Automatic local geography requires mainland evidence before using mainland sources',async()=>{
+test('Network-change notifications reuse the Hong Kong exit lookup even with a fixed local source',async()=>{
+  for(const client of ['surge','stash']) {
+    const store=new Map(),ip='203.0.113.6';
+    const argument=(client==='surge'?'TYPE=EVENT&event_delay=0.001':'task=monitor')+
+      '&notify=true&local_geoapi=bilibili&remote_geoapi=ipinfo';
+    const options={client,store,argument,scriptType:'cron',virtualTimers:client==='surge'};
+    await ipPanel(options);
+    const r=await ipPanel({...options,localIP:ip,outIP:ip,
+      recentRequests:[{URL:'https://1.1.1.1/cdn-cgi/trace',policyName:'DIRECT'}],
+      intercept(o,cb) {
+        if(o.url.includes('bilibili')) {
+          cb(null,{status:200},JSON.stringify({data:{addr:ip,country:'香港特别行政区'}}));return true;
+        }
+        if(o.url.includes('ipinfo.io')) {
+          cb(null,{status:200},JSON.stringify({country:'HK',city:'大埔墟',org:'AS64500 Example ISP'}));return true;
+        }
+      }});
+    assert.equal(r.notifications.length,1);
+    const lines=r.notifications[0][2].split('\n').filter(line=>line.includes(ip));
+    assert.equal(lines.length,2);
+    for(const line of lines)assert.match(line,/大埔墟.*Example ISP/);
+    assert.equal(r.requests.filter(o=>o.url==='https://ipinfo.io/'+ip+'/json').length,1);
+    assert.equal(ipApiGeoRequests(r.requests).length,0);
+  }
+});
+
+test('Every local geography preference requires mainland evidence before using mainland sources',async()=>{
   const localIP='203.0.113.2';
   for(const client of ['surge','stash']) for(const [code,country,province,localSource,usesLocal] of [
     ['', '中国','广东省','auto',true],['XX','中国','广东省','auto',true],['XX','中国','香港特别行政区','auto',false],
     ['', '中国','澳门特别行政区','auto',false],['', '中国','台湾省','auto',false],
-    ['ZZ','','','auto',false],['HK','中国','香港特别行政区','baidu',true]
+    ['ZZ','','','auto',false],['HK','中国','香港特别行政区','baidu',false],
+    ['CN','中国','香港特别行政区','bilibili',false],['CN','中國','澳門','ipsb',false],
+    ['CN','中国','臺灣','baidu',false],['CN','新加坡','','baidu',false],
+    ['HK','','','ipsb',false],['','','','baidu',false],['CN','','','baidu',true]
   ]) {
     const r=await ipPanel({client,localIP,argument:`tile=local&mode=home&local_geoapi=${localSource}`,intercept(o,cb){
       if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:localIP,country,province}}));return true;}
       if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},JSON.stringify({country_code:code}));return true;}
     }});
-    assert.equal(r.requests.some(o=>o.url.includes('opendata.baidu')),localSource==='baidu');
+    assert.equal(r.requests.some(o=>o.url.includes('opendata.baidu')),usesLocal && localSource==='baidu');
     assert.equal(r.requests.some(o=>o.url==='https://ipinfo.io/'+localIP+'/json'),!usesLocal);
     if(province==='广东省')assert.match(r.output.content,/🇨🇳/);
   }
@@ -3025,7 +3058,7 @@ test('Stash uses preferred IPPure geography for the local IP only when the respo
 test('Stash standalone local geography accepts only the matching direct IPPure probe',async()=>{
   const localIP='203.0.113.2';
   for(const probeIP of [localIP,'2001:db8::9']) {
-    const r=await ipPanel({localIP,argument:'tile=local&mode=home&remote_geoapi=ippure&proxy=UserProxy',intercept(o,cb){
+    const r=await ipPanel({localIP,argument:'tile=local&mode=home&remote_geoapi=ippure&proxy=UserProxy'+stashForm({local_geoapi:'baidu'}),intercept(o,cb){
       if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:localIP,country:'美国'}}));return true;}
       if(o.url.includes('api.ip.sb/geoip/')){cb(null,{status:200},'{"country_code":"US"}');return true;}
       if(o.url==='https://my.ippure.com/v1/info'){
@@ -3213,7 +3246,7 @@ test('IP language unknown risk and type notification labels stay localized after
   }
 });
 
-test('Both local selectors try the preferred source then every remaining source once',async()=>{
+test('Both mainland selectors try the preferred source then every remaining source once',async()=>{
   const orders={baidu:['baidu','bilibili','ipsb'],bilibili:['bilibili','baidu','ipsb'],ipsb:['ipsb','bilibili','baidu']};
   for(const client of ['surge','stash']) for(const [preferred,order] of Object.entries(orders)) {
     for(let success=0;success<order.length;success++) {
@@ -3231,6 +3264,12 @@ test('Both local selectors try the preferred source then every remaining source 
             {country_code:'CN',country:'China',city:'Sb City',organization:'Sb ISP'}:{}));return true;
         }
       }});
+      if(!working.has('bilibili') && !working.has('ipsb')) {
+        // Baidu alone cannot establish mainland eligibility.
+        assert.ok(!r.requests.some(o=>o.url.includes('opendata.baidu')));
+        assert.ok(r.requests.some(o=>o.url==='https://ipinfo.io/203.0.113.2/json'));
+        continue;
+      }
       assert.deepEqual(r.logs.filter(line=>line.startsWith('本地地区：尝试 ')).map(line=>line.split(' ').at(-1)),order.slice(0,success+1));
       const expected={baidu:/BaiduCity[\s\S]*BaiduISP/,bilibili:/Bili City[\s\S]*Bili ISP/,ipsb:/Sb City[\s\S]*Sb ISP/};
       assert.match(r.output.content,expected[order[success]]);
@@ -4042,21 +4081,20 @@ test('Surge optional ipinfo and ip.sb enrichments cannot hold a settled panel',a
   const mainland=await ipPanel({client:'surge',virtualTimers:true,intercept:o=>o.url.includes('api.ip.sb/geoip/')});
   assert.equal(mainland.elapsed,0);assert.match(mainland.output.content,/本地 IP：203\.0\.113\.2\n地区：🇨🇳 深圳, 广东, 中国\n运营商：中国电信/);
   assert.ok(mainland.logs.includes('本地地区：采用 bilibili'));
-  // Without mainland evidence ip.sb still decides, within its 2.5 second cap, for automatic and explicit sources.
+  // A known overseas location need not wait for ip.sb. An unknown one waits at most 2.5 s.
   for(const source of ['auto','bilibili']) {
     const foreign=await ipPanel({client:'surge',virtualTimers:true,argument:'local_geoapi='+source,intercept(o,cb,{schedule}){
       if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:'203.0.113.2',country:'新加坡',isp:'Singtel'}}));return true;}
       if(o.url.includes('api.ip.sb/geoip/')){schedule(()=>cb(null,{status:200},JSON.stringify({country_code:'SG',country:'Singapore'})),2000);return true;}
     }});
-    assert.equal(foreign.elapsed,2000,source);
-    // Automatic mode then follows the exit sources for the local IP; an explicit source takes the ip.sb country code.
-    assert.equal(foreign.requests.some(o=>o.url==='https://ipinfo.io/203.0.113.2/json'),source==='auto',source);
-    if(source!=='auto')assert.match(foreign.output.content.split('\n\n')[2],/🇸🇬/,source);
+    assert.equal(foreign.elapsed,0,source);
+    assert.ok(foreign.requests.some(o=>o.url==='https://ipinfo.io/203.0.113.2/json'),source);
     const silent=await ipPanel({client:'surge',virtualTimers:true,argument:'local_geoapi='+source,intercept(o,cb){
-      if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:'203.0.113.2',country:'新加坡',isp:'Singtel'}}));return true;}
+      if(o.url.includes('bilibili')){cb(null,{status:200},JSON.stringify({data:{addr:'203.0.113.2'}}));return true;}
       return o.url.includes('api.ip.sb/geoip/');
     }});
     assert.equal(silent.elapsed,2500,source);assert.match(silent.output.content,/本地 IP：203\.0\.113\.2/,source);
+    assert.ok(silent.requests.some(o=>o.url==='https://ipinfo.io/203.0.113.2/json'),source);
   }
 });
 

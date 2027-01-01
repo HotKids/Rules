@@ -1,15 +1,15 @@
 /**
  * IP 安全检测；Surge 汇总面板 / Stash 独立卡片或汇总。
- * @version 6.5.17 (2026-12-16)
+ * @version 6.5.18 (2027-01-01)
  * @changelog (latest 3 versions)
+ * - 6.5.18 (2027-01-01)
+ *   Surge 和 Stash 仅对中国大陆 IP 应用本地来源设置。其他地区使用出口查询接口，同 IP 复用本轮结果。
  * - 6.5.17 (2026-12-16)
  *   Surge 事件延迟不再占用检测时限，IPv6 与可选的运营商查询不再拖慢面板；评分和类型按出口 IP 缓存多条。
  *   点击切换打码改用 $trigger 判定，mask_ip 变更后重置；Stash 共享日志每轮合并写入；入口地址支持 IPv6。
  * - 6.5.16 (2026-12-12)
  *   Stash 使用整数秒 HTTP 超时。Surge 限制单项等待，并行查询 DNS 和入口地区。
  *   按网卡活动选择流量统计，校验 DNS 解析器，分开记录通知和检测完成状态。
- * - 6.5.15 (2026-12-12)
- *   Surge 与 Stash 在中国大陆默认优先使用哔哩哔哩查询本地地区，百度次之。英文仍优先使用 ip.sb。
  * @source https://github.com/HotKids/Rules/blob/master/Surge/Module/Scripts/ip-security.js
  * @reference https://github.com/StashNetworks/misc/tree/main/collapsed-tiles
  *            https://ip-api.com/docs/api:json
@@ -17,7 +17,7 @@
  *
  * 参数：
  * - lang：zh-Hans（默认）/ zh-Hant / en，控制显示文案及自动地区来源。
- * - local_geoapi：auto（默认）在中国大陆按语言选择，其他地区及无法确认时跟随 remote_geoapi。bilibili / baidu / ipsb 可固定本地首选来源。
+ * - local_geoapi：仅对中国大陆生效，auto（默认）按语言选择，也可指定 bilibili / baidu / ipsb。其他地区及无法确认时跟随 remote_geoapi。
  * - remote_geoapi：auto（默认）简体/繁体首选 ipapi-zh，英文首选 ipapi，入口使用相同首选；亦可指定 ipinfo / maxmind / maxmind-zh。
  *   出口依既有顺序回退，MaxMind 无凭据跳过；Stash 不使用 MaxMind，可额外选择 ippure。
  * - risk_api（仅 Surge）：ipqs / proxycheck / ippure / scamalytics 指定优先源；Surge 自动按上述顺序回退，缺 Key 跳过 IPQS。
@@ -36,7 +36,7 @@
  * 数据与兼容：
  * - 本地 IP 使用 bilibili DIRECT；Surge 出口使用 Cloudflare trace → ip.sb，Stash 使用 IPPure，缺 IPv4 时回退 ipify。
  * - 大陆本地地区中文默认 bilibili → 百度 → ip.sb，英文默认 ip.sb → bilibili → 百度。出口中文默认 ip-api 中文 → 英文 → ipinfo → MaxMind，Stash 不含 MaxMind。
- *   auto 仅按语言调整首选；指定来源始终优先。出口运营商优先 ipinfo，地区与运营商每轮查询，不复用历史字段。
+ *   出口运营商优先 ipinfo，地区与运营商每轮查询，不复用历史字段。
  * - Surge 风险及完整类型按出口 IP 缓存 24 小时，保留最近若干个出口；未知或错误不缓存，事件未完成时下次重试。
  *   类型使用 IPPure info → card → ProxyCheck；Stash 保留同一 IP 的有效评分与类型字段，失败不延长旧字段时间。
  * - Surge 从近期请求中的出口探测读取策略与入口，/v1/geoip 只补缺失的国家/ASN；Stash 不调用 Surge API。
@@ -67,7 +67,7 @@ const localGeoSources = ["bilibili", "baidu", "ipsb"];
 const remoteGeoDefaults = isStash ? ["ipapi-zh", "ipapi", "ipinfo"] : ["ipapi-zh", "ipapi", "ipinfo", "maxmind"];
 const remoteGeoSources = [...remoteGeoDefaults, isStash ? "ippure" : "maxmind-zh"];
 const CONFIG = {
-  VERSION: "6.5.17",
+  VERSION: "6.5.18",
   surgeCacheVersion: 2, // 已核对 IPPure 目标地址的结果及事件基线
   timeout: isStash ? 20000 : 10000, // Surge 看门狗须小于 sgmodule 面板的 timeout=15；Stash 兼容无 JS 定时器的运行时
   maxEventDelay: 15, // 事件延迟上限（秒）：延迟 + timeout 须小于 sgmodule 事件脚本的 timeout=30
@@ -944,44 +944,47 @@ async function withSurgeGeoFallback(ip, info) {
   return result;
 }
 
-function isMainlandLocalIP(sb, zone) {
-  if (sb?.country_code) return sb.country_code === "CN";
+// true 为中国大陆，false 为其他地区，只有未知时才用 ip.sb 判定。
+function mainlandFromZone(zone) {
   // 直连探针有时将港澳台放在省份字段，country 仍然为“中国”。
   const area = [zone?.country, zone?.province, zone?.city].join(" ");
-  if (/香港|澳[门門]|[台臺][湾灣]|Hong\s*Kong|Macau|Macao|Taiwan/i.test(area)) return false;
-  return /^(?:中国(?:大陆)?|中國(?:大陸)?|中华人民共和国|中華人民共和國|CN|China|Mainland China)$/i.test(String(zone?.country || "").trim());
+  if (/香港|澳[门門]|[台臺][湾灣]|Hong\s*Kong|Macau|Macao|Taiwan|\b(?:HK|MO|TW)\b/i.test(area)) return false;
+  const country = String(zone?.country || "").trim();
+  if (!validGeoText(country) || /^(?:XX|ZZ|-+)$/i.test(country)) return null;
+  return /^(?:中国(?:大陆)?|中國(?:大陸)?|中华人民共和国|中華人民共和國|CN|China|Mainland China)$/i.test(country);
+}
+
+async function probeLocalGeo(ip, policy, mainlandZone) {
+  const timeout = isStash && mainlandZone && !args.localGeoAuto ? 5000 : CONFIG.optionalTimeout;
+  const data = await httpJSON(CONFIG.urls.ipSbGeo(ip), policy, null, Date.now() + timeout);
+  if (data?.ip && stashCacheIP(data.ip) !== ip) return null;
+  const sb = normalizeIpSb(data);
+  if (!sb) return null;
+  sb.country_code = validCountryCode(String(sb.country_code));
+  if (mainlandZone === false && sb.country_code === "CN") return null;
+  return sb;
 }
 
 async function getLocalGeo(local, outboundLookup) {
   const ip = local?.data?.addr;
   if (!ip) return { info: null, source: "" };
+  const policy = isStash ? "DIRECT" : undefined;
+  const mainlandZone = mainlandFromZone(local.data);
+  // 已知非大陆且与出口同 IP 时，直接复用出口查询，不另查 ip.sb。
+  const sbPromise = mainlandZone === false ? null : probeLocalGeo(ip, policy, mainlandZone);
+  const mainland = mainlandZone ?? ((await sbPromise)?.country_code === "CN");
+  if (!mainland) {
+    const outbound = await outboundLookup;
+    const sameIP = outbound?.ip === ip;
+    IPLog.log(sameIP ? "本地地区：与出口 IP 相同，复用本轮出口地区和运营商" : "本地地区：按本地 IP 查询出口数据源");
+    const result = await (sameIP ? outbound.geography :
+      getOutboundGeo(ip, sbPromise || probeLocalGeo(ip, policy, mainlandZone), null, true));
+    return { info: result.info, source: "remote" };
+  }
+
   const preferred = args.localGeoApi;
   const order = localGeoSources.includes(preferred)
     ? [preferred, ...localGeoSources.filter(source => source !== preferred)] : localGeoSources;
-  const policy = isStash ? "DIRECT" : undefined;
-  // ip.sb 同时补充国家代码；bilibili 复用本轮获取本地 IP 的响应。
-  // Surge 面板不为它久等；Stash 指定来源时保留 5 秒。
-  const sbPromise = httpJSON(CONFIG.urls.ipSbGeo(ip), policy, null,
-    Date.now() + (args.localGeoAuto || !isStash ? CONFIG.optionalTimeout : 5000))
-    .then(data => {
-      if (data?.ip && stashCacheIP(data.ip) !== ip) return null;
-      const sb = normalizeIpSb(data);
-      if (!sb) return null;
-      sb.country_code = validCountryCode(String(sb.country_code));
-      return sb;
-    });
-  // 直连探针已明确给出中国大陆时不等 ip.sb；它只在探针无法判定时参与判断。
-  const mainlandZone = isMainlandLocalIP(null, local.data);
-  if (args.localGeoAuto && !mainlandZone) {
-    const sb = await sbPromise;
-    if (!isMainlandLocalIP(sb, local.data)) {
-      const outbound = await outboundLookup;
-      const sameIP = outbound?.ip === ip;
-      IPLog.log(sameIP ? "本地地区：与出口 IP 相同，复用本轮出口地区和运营商" : "本地地区：按本地 IP 查询出口数据源");
-      const result = await (sameIP ? outbound.geography : getOutboundGeo(ip, sb, null, true));
-      return { info: result.info, source: "remote" };
-    }
-  }
   let info = null, source = "";
   for (source of order) {
     IPLog.log("本地地区：尝试 " + source);
@@ -993,8 +996,7 @@ async function getLocalGeo(local, outboundLookup) {
   }
   if (info) {
     if (source !== "ipsb" && /^(移动|联通|电信|广电)$/.test(info.org)) info.org = "中国" + info.org;
-    // 所选来源没有国家代码时才需要 ip.sb；探针已判定中国大陆则直接补 CN。
-    if (!info.country_code) info.country_code = mainlandZone ? "CN" : (await sbPromise)?.country_code || "";
+    if (!info.country_code) info.country_code = "CN";
   }
   if (info) IPLog.log("本地地区：采用 " + source);
   const remoteInfo = info;
@@ -1039,8 +1041,9 @@ async function getOutboundGeo(ip, probeInfo, pureInfo, forLocalIP = false) {
     IPLog.log(label + source + " 无有效地区，继续回退");
   }
   if (!info && probeInfo) {
-    info = probeInfo;
-    IPLog.log(label + "回退来源均无有效结果，保留本轮探测地区");
+    // 本地 IP 的 ip.sb 兜底与出口来源并行，成功时不等待兜底。
+    info = await probeInfo;
+    if (info) IPLog.log(label + "回退来源均无有效结果，保留本轮探测地区");
   }
   const org = await orgPromise, orgInfo = normalizeIpInfo(org);
   if (info && orgInfo?.org) info.org = orgInfo.org;
